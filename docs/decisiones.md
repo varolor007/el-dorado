@@ -891,6 +891,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   publicar, su sitio en Cortex, los dibujos de la guía, vigilar el precio y lo legal de las fuentes. Fuera, por decisión
   del PM: el asiento revisor y los vuelos en vivo.
 
+- **La hoja y el plan, versión 3, escritos y juntos** (30-nov, 0.8; una sesión de obra con ese encargo). Lo que decidió
+  la sesión, a la vista del PM en el 0.9: las columnas de la hoja ya no son momentos sino «lo que haces» (once: la
+  portada y tu panel, el conductor, empezar, el viaje entero, el alojamiento, las actividades, los requisitos, los
+  vuelos, cambios, cerrar y la guía); dos estados nuevos en el plan, «aparcado» (cuenta como sin empezar) y «fuera» (no
+  cuenta para su bloque); un bloque nuevo, el 17, los motores sueltos; y seis tandas (7 a 12). En violeta, nuevo: quién
+  lee la captura de un vuelo (un asiento o el conductor), con qué puerta y lo que gasta.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

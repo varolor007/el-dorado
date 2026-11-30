@@ -343,6 +343,7 @@ h3 { font-family: var(--display); font-weight: 600; font-size: 16px; line-height
 .estado.hecho { color: var(--accent-ink); }
 .estado.parte, .estado.siguiente { color: var(--gate); }
 .estado.decidir { color: var(--flux-ink); background: var(--flux-tint); }
+.estado.aparcado, .estado.fuera { color: var(--ink-faint); background: transparent; box-shadow: inset 0 0 0 1px var(--rule); }
 .aqui { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); padding: 13px 16px; max-width: 110ch; }
 .aqui b { font-family: var(--display); }
 .puntos { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }

@@ -30,6 +30,14 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**La hoja y el plan, versión 3, juntos (30-nov, 0.8).** Mandan desde hoy. La hoja ya no va por momentos: sus once
+columnas son «lo que haces en El Dorado» (entre ellas el conductor, los requisitos y los vuelos, que no son un motor), y
+tiene apartados nuevos: «El conductor y los tres motores», «Los viajes de varias bases» y «Aparcado, y fuera». El plan
+conserva sus números, añade el bloque 17 (los motores sueltos, 17.1 a 17.4), los estados «aparcado» y «fuera», y seis
+tandas: 7 que no se pare; 8 el conductor; 9 los motores; 10 varias bases; 11 en seco y el ensayo; 12 compartir y
+enseñarlo. Falta el 0.9: que el PM la mire ya escrita. Por decidir, nuevo: quién lee la captura de un vuelo. Más abajo,
+esta memoria sigue hablando de «momentos» y de las tandas con su número de antes: vale como historia.
+
 **Firmado todo, y la obra en marcha con sesiones de obra (30-nov, por la tarde).** El PM firmó la hoja versión 3 (por
 escribir), empezar el 16.1, la regla de la lista y los viajes de varias bases, y dio independencia para repartir la obra
 entre sesiones («Firmo todo si, tienes independencia [...]»). Esta sesión orquesta desde la rama

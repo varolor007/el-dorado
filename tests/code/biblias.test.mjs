@@ -40,7 +40,7 @@ test("la hoja tiene las mismas columnas en todas sus filas y en su flujo", () =>
 });
 
 test("cada punto del plan tiene su número de bloque y un estado conocido, sin repetirse", () => {
-  const estados = new Set(["hecho", "parte", "siguiente", "pendiente", "decidir"]);
+  const estados = new Set(["hecho", "parte", "siguiente", "pendiente", "decidir", "aparcado", "fuera"]);
   const vistos = new Set();
   for (const b of plan.bloques) {
     assert.ok(estados.has(b.estado), `bloque ${b.n}`);
@@ -53,11 +53,12 @@ test("cada punto del plan tiene su número de bloque y un estado conocido, sin r
   }
 });
 
+// Lo que queda fuera no cuenta para el estado de su bloque, y lo aparcado cuenta como sin empezar (versión 3, 30-nov).
 test("el estado de un bloque del plan sale de los de sus puntos, y no se queda atrás", () => {
   const atras = [];
   for (const b of plan.bloques) {
-    const estados = b.puntos.map((p) => p.estado);
-    const sinEmpezar = estados.every((e) => e === "pendiente" || e === "decidir");
+    const estados = b.puntos.map((p) => p.estado).filter((e) => e !== "fuera");
+    const sinEmpezar = estados.every((e) => e === "pendiente" || e === "decidir" || e === "aparcado");
     const debe = estados.every((e) => e === "hecho") ? "hecho" : sinEmpezar ? "pendiente" : "parte";
     if (b.estado !== debe) atras.push(`el bloque ${b.n} dice «${b.estado}» y por sus puntos es «${debe}»`);
   }

@@ -2,17 +2,17 @@
 
 > La segunda biblia: cómo se construye El Dorado. Se genera de sus datos, [paginas/plan.datos.mjs](paginas/plan.datos.mjs), con `node docs/paginas/pinta.mjs`, igual que su página, [paginas/plan.html](paginas/plan.html), publicada en https://claude.ai/artifact/UKjEhSMnxTU5bj9Eeddy6t. No se edita a mano.
 
-Plan de El Dorado, versión 2, firmado el 23 de noviembre de 2026.
+Plan de El Dorado, versión 3, sale de la hoja firmada el 30 de noviembre de 2026.
 
-**La hoja dice qué es El Dorado; este plan, cómo se construye, y sale de ella.** Cada caja de la hoja tiene aquí el punto que la construye. Los bloques agrupan la obra por lo que es (los cimientos, las herramientas, el agente, la web); **las tandas dicen en qué orden se hace y dónde te pido el visto bueno**, con tres criterios: lo que se usa va antes que lo que lo usa, lo que tiene más riesgo va antes y lo que ves, cuanto antes. Cada punto lleva su estado, y cada bloque, lo que deja, cómo se prueba sin gastar y si lleva tu visto bueno.
+**La hoja dice qué es El Dorado; este plan, cómo se construye, y sale de ella.** Cada caja de la hoja tiene aquí el punto que la construye. Los bloques agrupan la obra por lo que es (los cimientos, las herramientas, el agente, la web, el conductor, los motores); **las tandas dicen en qué orden se hace y dónde te pido el visto bueno**, con tres criterios: lo que se usa va antes que lo que lo usa, lo que tiene más riesgo va antes y lo que ves, cuanto antes. Cada punto lleva su estado, y cada bloque, lo que deja, cómo se prueba sin gastar y si lleva tu visto bueno. Lo aparcado se dice como aparcado, y lo que dejaste fuera, como fuera. Cada número de antes se conserva, porque los commits lo citan.
 
-**Estamos aquí: el 30-nov lo firmaste todo: el conductor (bloque 16), los viajes de varias bases (bloque 15), una hoja versión 3 que lo diga todo junto y la regla de la lista. En obra, con sesiones de obra: que no se pare (16.1), las acciones de la casa (16.2) y la hoja versión 3.** **El 30-nov pediste un diagnóstico y darle una vuelta.** Dijiste que tu ensayo se para cada dos por tres. El diagnóstico, sin tocar código y sin gastar: un asiento que no contesta una vez para la investigación entera (el que escucha, el de la ruta, el que elige los sitios, el que cruza y el que explica), el conductor casi nunca lo salva, y tres fuentes rompen la casa si fallan una vez. Al ver el mapa de lo construido dijiste dos cosas: que ayudaría un orquestador con el que hablas todo el rato, y que usarlo por momentos con mandos separados te complica. **La propuesta está en la hoja, y la firmaste ese día** (bloque 16): el conductor, contigo en cada pantalla, que lanza lo que le pides con las acciones de la casa; los mandos de un toque siguen; la casa vuelve a llamar sola lo que falla una vez; y un cuaderno de arreglos por asiento, al que ya dijiste que sí. Nada de esto está construido todavía. **Lo que falta va en cinco tandas, en este orden**: la 7, que no se pare (16.1); la 8, el conductor (16.2 a 16.7); la 9, los viajes de varias bases (bloque 15, que sigue a tu firma); la 10, en seco y el ensayo, con todo lo que falta por ver con IA de verdad; y la 11, enseñarlo. Las tandas que faltaban se han vuelto a numerar con este orden. Sigue pendiente saber qué te pasa a ti de verdad: las dos órdenes que leen tu servidor. **Tu ensayo, en marcha (26-nov, por la tarde).** La casa está instalada en tu servidor, el del ensamblador, y tu web habla con ella. Tu primer viaje, Indonesia en tres semanas, sacó tres cosas, arregladas y subidas: tu cuenta te pedía una clave que no te hace falta; al confirmar, «no he sacado nada que guardar» parecía que no se había guardado lo que marcaste; y los sitios de un país entero no acababan a tiempo, cogían los de sus vecinos y daban el propio país como sitio. Después se paró, como está hecho, porque hoy solo se termina un viaje de una base: **la propuesta de los viajes de varias bases está en la hoja, a tu firma** (bloque 15). Y con tu regla de que mientras trabaja la IA siempre haya algo que mirar, **el carrusel (10.11) está hecho**, en cada espera. **El 26-nov decidiste hacer tú el ensayo, con una prueba de verdad**, y cerrar la sesión que llevaba la obra para seguir en otra. Para tu prueba, la casa tiene que correr en tu servidor: se instala con la guía de `agent/arranque/guia.md`, que no se ha probado nunca en un servidor, y la sesión que siga te acompaña paso a paso. Lo que verás por primera vez: los tres asientos nuevos de las capas con IA de verdad, si el servicio de lectura de OpenStreetMap contesta desde tu servidor, y lo que cuesta una investigación con ellos. Cómo se lleva la obra queda escrito en `docs/obra.md`, para que la sesión nueva siga sin la conversación de antes. **Falta tu visto bueno a la tanda 6 bis**, que no has dado con esas palabras. **El 25-nov firmaste las capas del destino** («integra las capas, y cuando estén le damos el try»). Al repasar lo que falta para que el agente sea funcional viste que faltaban: tu viaje no sabía lo que cuesta cada entrada ni cuándo abre, cómo se mueve uno allí y lo que cuesta, ni lo que conviene saber del destino, y su total solo sumaba dormir y llegar. Están en la hoja y aquí, en el bloque 14: tres asientos nuevos (el de moverse, el que conoce el destino y el de las entradas), cada uno con su puerta, y el presupuesto entero, que es código. **Están construidas, revisadas y arregladas** (25-nov), en una tanda propia, la 6 bis: su suelo; el de moverse, el que conoce el destino y el de las entradas, cada uno con su contrato y su puerta; el presupuesto entero; su web, con la pestaña «Allí», y su guía; y los demás momentos (un sitio que añades, el aviso de un día que cierra, los enlaces a las entradas al cerrar y lo que rehace cada cambio). Todo con una sola cuenta: la tarjeta de una parada, «Allí», las cuentas y la guía dicen siempre la misma cifra. Probado con datos inventados y mirado en la web, en ancho y en móvil, en claro y en oscuro, sin IA de verdad. **Las revisaron tres adversarios** que no las hicieron, y encontraron tres bloqueantes, los tres arreglados: un adulto podía coger un precio que solo vale para unas edades, y una entrada salía gratis para todos; el taxi salía por persona en «Allí» y por coche en las cuentas; y una dirección escrita de forma rara pasaba las puertas sin que el asiento hubiera abierto esa página, y podía llegar como «dónde reservar». Arreglado también lo demás que importaba: la guía de un viaje con un día libre, que no salía; las comidas, que no decían que son por persona; las frases de un asiento en un idioma sin lista de palabras, que ya no llegan a la pantalla; y la web de los datos abiertos, que se enseñaba como «oficial». Cada arreglo lleva su prueba, y la batería pasó de 860 a 1.035. **Dos cosas salieron al hacerlas**: al leer las condiciones de OpenStreetMap se vio que su API es la de editar y no admite usos de solo lectura, y se cambió por su servicio de lectura, que desde la nube donde se trabaja casi nunca contesta; y el techo de gasto solo queda arreglado con la clave de un viajero: con tu cuenta de Claude sigue como antes. Su informe, en `revisiones/tanda-6-bis.md`, y sus pantallas, en la página de su revisión (https://claude.ai/artifact/JnxABFxPan41bg2yWJHGhY). **Lo tuyo de esta tanda**: qué instancias del servicio de lectura de OpenStreetMap se usan; si en el ensayo se prueba a cortar a Claude con cuidado para que diga lo gastado; qué precio se coge si valen varios; sus números de partida; y lo que el registro apunta en «Pendientes». Tu mensaje se lee también como el visto bueno a la tanda 6, con lo suyo pendiente en el registro. **No se lee como el sí a gastar**: cuando las capas estén, el ensayo espera tu adelante. Sigue por decidir si se recomiendan sitios concretos donde comer. **El 25-nov diste el visto bueno a las tandas 4 y 5** («yo creo que ok, seguimos para lo siguiente»), con un cambio: donde la guía no sale en un idioma, no se dice que se niega, sino que todavía no está disponible en ese idioma. Hecho. Lo que quedaba a tu decisión de las dos tandas se queda como está construido mientras no digas otra cosa, y sigue apuntado en el registro, en «Pendientes»: el arranque con dos botones, la frase del conductor sin enseñar, la puerta 8 que avisa y no impide, los enlaces sin marca de afiliado y los números de partida. Lo que gasta sigue esperando tu sí: otro ensayo entero, y las frases del cierre y la primera guía con IA de verdad. **La tanda 6, por momentos, ha empezado**: usar el viaje a ratos, cambiando el alojamiento, el transporte o un día sin rehacerlo todo. Va en dos pasos. **El primero, su cimiento (8.1), está hecho y junto**: lo que eliges se guarda en la casa y vuelve al abrir tu viaje; la casa dice lo que deja de valer con un cambio antes de rehacer nada; se rehace solo eso, sin volver a pagar lo demás; y cada cambio deja una versión, con volver a la de antes. **El segundo también está construido y junto**, con una sesión de obra para cada momento: **el alojamiento (8.2)**, desde su ficha (dormir aquí, tus gustos, buscar otra vez y preguntar por él); **el transporte (8.3)**, desde tus cuentas (el que tienes, buscarlo otra vez movido a otro día, otro aeropuerto u otro horario, y lo que cambia cada opción); **los cambios (8.5)**, con un botón en tu viaje que abre tus respuestas del principio ya contestadas; y **el día a día (8.6)**, con tu mensaje para tus días al pie de ellos. Los cuatro se han mirado en la web con el viaje del ensayo, sin gastar y sin dar ningún adelante: lo que cambiaría y lo que costaría sale antes de tu botón. Ese viaje no lleva vuelo, porque la fuente no tiene precios guardados para sus fechas: la pantalla lo dice, y al buscar otra vez tampoco salió nada, así que las opciones de vuelo solo se han visto con datos inventados. Al juntarlos, cerrar un viaje lleva a la vez el alojamiento y el transporte que elijas, con su prueba. La batería pasó de 795 a 839 pruebas. **La revisaron tres adversarios que no la hicieron**, y encontraron un bloqueante: si un cambio se paraba a medias, tu viaje se quedaba atascado y la web dejaba de enseñarlo. Está arreglado: tu viaje sigue a la vista, como estaba, y encima se dice que el cambio se paró. Arreglado también lo demás que importaba: lo que eliges y lo que pides ya pasa a la versión siguiente; una respuesta por un alojamiento no puede hablar de dinero ni traer números que no estén en lo que se le dio; antes de tu botón ves lo seguro y lo más que puede costar; y todo lo que gasta tiene su tope al día. Cada arreglo lleva su prueba, y la batería pasó de 839 a 860. Sus pantallas, en ancho y en móvil, en claro y en oscuro, están en la página de su revisión (https://claude.ai/artifact/KMBqFEhTmYD1HNH787LHqb): las de Lisboa, de verdad y sin pulsar ningún «Adelante», y las de un viaje inventado con una casa que no gasta, para ver lo de después. **Lo tuyo de esta tanda**: si te vale que el alojamiento y el transporte se cambien con mandos y no con un mensaje, como dice la hoja; lo que gasta más de lo que dicen sus filas (otro vuelo, otro alojamiento, otro día o añadir algo a lo que buscas); si lo que pides tiene que durar cuando cambias otra cosa; qué ves mientras se rehace; si un día que no cabe debe impedir cerrar; los aeropuertos de otro país; y sus números de partida. **Falta** verlo con IA de verdad, que es un gasto y espera tu sí. Vigilar el precio (8.7) es tuyo y espera. **La tanda 5 está construida y junta** (25-nov; empezó con tu «Seguimos?», mientras miras la 4). Las dos sesiones de obra entregaron: cerrar el viaje, con los precios de hoy, el orden de las reservas, la puerta 8 y los enlaces (8.4 y 3.13); y la guía, con el que la escribe, su puerta 10 y el cuaderno (12.1 y 12.2). Están revisadas y juntas, con la batería en verde aquí y en GitHub. **Se han probado con el viaje de verdad del ensayo, sin gastar**: al cerrarlo, la fuente dio el precio de hoy y el enlace de reserva respondió; y su guía sale con sus catorce paradas y sus fotos dentro, con el texto de un asiento de mentira. De esa prueba salieron tres arreglos: la hora de entrada, que se leía doce horas antes; que comprobar un enlace no pueda mandar a la casa a su propia red; y el nombre del autor de algunas fotos. **La revisaron tres adversarios que no la hicieron**: la seguridad, sin bloqueantes; la mecánica y las biblias, con uno cada una, los dos arreglados (seguir un cierre podía cerrar una versión vieja encima de otra nueva, y la guía enseñaba los precios de la investigación y no los del cierre). Cada arreglo lleva su prueba, y la batería pasó de 706 a 779. Sus pantallas, en la página de su revisión (https://claude.ai/artifact/7Hi7Rv6reMNjkJH8rmGNfb). **Falta** lo que gasta: las frases del que explica al cerrar y la primera guía, con IA de verdad, que esperan tu sí. **Lo tuyo de esta tanda**: si los enlaces llevan nuestra marca de afiliado (3.9); que el precio de LiteAPI no tiene página pública donde reservarlo, y hoy se enseña al lado el de otro vendedor; los números del cierre; los dibujos de la guía (12.3); si la guía cuenta dónde comer y lo que te pierdes en autobús, que no están en el viaje; si vale que el PDF salga del navegador; en qué idiomas se vende, porque la guía solo sale de momento en inglés y en español; y la puerta 8, que hoy avisa de lo que no cuadra y no impide cerrar, cuando su fila de la hoja dice más. **La tanda 4, la casa en vivo y tu cuenta, está hecha**: entras, buscas un destino, contestas, confirmas lo que se ha entendido y la investigación corre de verdad con tu cuenta de Claude, en vivo, hasta el viaje en el mapa, con sus avisos de fechas y de papeles. El ensayo entero desde la web se hizo el 24-nov: unos 18 minutos de trabajo y el equivalente a 7,19 dólares. Se paró una vez, porque el filtro de seguridad del modelo marcó el mensaje de un asiento; el conductor lo contó en la pantalla y, al repetir ese asiento tal cual, pasó. Después la revisaron tres adversarios que no la hicieron: sin bloqueantes en la mecánica ni en la seguridad, y uno en las biblias que es tuyo. Lo suyo está arreglado con sus pruebas. **Lo construido después del ensayo se ha probado con asientos de mentira y todavía no con IA de verdad**: «Volver a intentarlo», que repite solo lo que falló; las fechas, contadas por el que explica; los papeles, que se miran mientras se busca; y los frenos de la puerta. Otro ensayo entero lo comprobaría, y es un gasto: espera tu sí. **Para cerrar la tanda 4 faltan tres cosas tuyas**: el arranque (un botón o dos), si la frase del conductor se enseña al viajero, y tu visto bueno. Sus pantallas, en ancho y en móvil, en claro y en oscuro, están en la página de su revisión (https://claude.ai/artifact/XhWTz37RrGYU4gYHejZ77H); al mirarlas salieron dos fallos pequeños de la web, ya arreglados: el reloj de la investigación en vivo y un correo largo en el móvil. Lo demás que espera tu decisión no frena nada y está en el registro, en «Pendientes». **Cómo se lleva la obra** (24-nov): esta sesión orquesta y la reparte entre sesiones de obra, cada una con sus puntos y en su rama; lo que traen se revisa y se junta aquí, y la hoja y el plan los lleva quien orquesta.
+**Estamos aquí: la hoja y el plan versión 3 (0.8), a tu firma (0.9); y en obra a la vez, que no se pare (16.1) y las acciones de la casa (16.2).** **El 30-nov lo firmaste todo**: el conductor, contigo en cada pantalla (bloque 16); tres motores que se usan sueltos o juntos, los requisitos, el alojamiento y las actividades (bloque 17); los viajes de varias bases, con sus cuatro números de partida (bloque 15); los vuelos, un dato que verificas tú y no un motor (3.7); compartir un viaje (11.5); lo aparcado hasta que el agente funcione; y la regla de la lista. **Esta es la versión 3 de la hoja y del plan**: lo dice todo junto, sin cajas pegadas encima, y deja aquí solo lo que falta, en el orden que firmaste. Espera tu firma (0.9). **Lo construido**, en las tandas 1 a 6 bis: el agente hace un viaje entero de una base, con sus días, sus tres maneras, sus palancas, sus capas del destino y su presupuesto; la web lo enseña en vivo y en el mapa; y se usa a ratos, con mandos: el alojamiento, el transporte, un día, los cambios, cerrar con los precios de hoy y tu guía. Todo, probado con datos inventados; con IA de verdad, en tus ensayos del 24 y del 26-nov. Falta tu visto bueno a la tanda 6 bis, que no has dado con esas palabras. **En obra (30-nov)**, cada uno en su sesión de obra: que no se pare (16.1), las acciones de la casa (16.2) y esta hoja. **Lo que sigue, en este orden**: la tanda 8, el conductor; la 9, los motores sueltos; la 10, los viajes de varias bases; la 11, en seco y tu ensayo; y la 12, compartir un viaje y enseñarlo. **Lo tuyo**: tu firma a esta versión; lo que está en violeta en la hoja; las dos órdenes que leen tu servidor, para saber qué te pasa de verdad; y lo de «Pendientes» en el registro. Lo que gasta de la cuenta de Claude de la casa (un run, una prueba con un modelo) sigue esperando tu sí. **Lo de antes**, tanda a tanda, está en la memoria (`docs/memoria.md`), en el registro (`docs/decisiones.md`) y en cada revisión (`docs/revisiones/`).
 
 ## El estado
 
 | Bloque | Estado |
 |---|---|
-| 0. El orden | hecho |
+| 0. El orden | en parte |
 | 1. Los planos | en parte |
 | 2. Los cimientos | en parte |
 | 3. Las herramientas | en parte |
@@ -29,10 +29,11 @@ Plan de El Dorado, versión 2, firmado el 23 de noviembre de 2026.
 | 14. Las capas del destino | hecho |
 | 15. Los viajes de varias bases | pendiente |
 | 16. El conductor, contigo en cada pantalla | pendiente |
+| 17. Los motores sueltos | pendiente |
 
 ## Por dónde vamos, y por qué en este orden
 
-Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y la siguiente no empieza sin tu visto bueno. Dentro de cada una, lo que no te necesita va seguido, cada punto con su commit y la batería en verde. Al cerrar cada bloque, lo revisan tres adversarios que no lo hicieron.
+Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar. Desde el 30-nov la obra firmada va con independencia: la sesión que orquesta la reparte entre sesiones de obra, seguidas o a la vez, sin esperar tu visto bueno entre tandas; lo que gasta sigue esperando tu sí. Dentro de cada una, cada punto con su commit y la batería en verde. Al cerrar cada bloque, lo revisan tres adversarios que no lo hicieron. Y la regla de la lista: con una tanda en marcha no entra nada nuevo en ella; va a «La lista» del registro y se mira al cerrarla.
 
 | Tanda | Puntos | Por qué ahora | Lo que ves al acabar |
 |---|---|---|---|
@@ -42,12 +43,14 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 4. La casa en vivo y tu cuenta (hecha) | 1.2, 2.1, 2.2, 2.5 a 2.9, 3.5, 4.4 y los bloques 5 y 11 | Para que arranque de tu búsqueda y corra con tu cuenta de Claude. Es la primera que gasta de ella: pide tu adelante | Entras, buscas un destino y la investigación corre de verdad, en vivo |
 | 5. Cerrar el viaje y la guía (hecha) | 3.13, 8.4 y el bloque 12 | Es lo que te llevas | Los enlaces de reserva con los precios de hoy, y tu cuaderno |
 | 6. Por momentos (hecha) | El resto del bloque 8 | Es la segunda parte: usarlo a ratos | Cambiar el hotel, el vuelo o un día de un viaje ya hecho |
-| 6 bis. Las capas del destino (hecha, a tu visto bueno) | El bloque 14 | Antes del ensayo: así los tres viajes de verdad ya las llevan y se mide lo que cuestan | Tu viaje con lo que cuesta y cuándo abre cada sitio, cómo moverte, lo que conviene saber y el presupuesto entero |
-| 7. Que no se pare (la siguiente; era parte de la 7 ter) | 16.1, y la memoria de la casa en tu servidor | Es lo más corto y lo que más paradas quita: hoy un asiento que no contesta una vez, o una fuente que falla una vez, para tu viaje entero | Tu ensayo sigue aunque algo falle una vez, y se sabe por qué se paraba en tu servidor |
-| 8. El conductor, contigo en cada pantalla (firmada el 30-nov; era la 7 ter) | 16.2 a 16.7, con lo tuyo del 16.8 | Cambia cómo se usa El Dorado, y lo demás se prueba ya con él. Primero su suelo, las acciones de la casa (16.2); después, a la vez, el conductor (16.3), su chat en la web (16.4) y arreglar con su cuaderno (16.7); y al final lo nuevo que se le pide (16.5 y 16.6) | Hablas con El Dorado en cualquier pantalla y él lanza lo que toca: añade un alojamiento que has visto, cambia la ruta o un sitio, y arregla lo que se rompe |
-| 9. Los viajes de varias bases (firmada el 30-nov; era la 7 bis) | El bloque 15 | Un país entero pide varias bases, y hoy solo se termina un viaje de una. Va detrás del conductor, para que cambiar una base ya se pida hablando | Un viaje por un país, de base en base, con sus traslados, en el mapa |
-| 10. En seco y el ensayo (era la 7) | Los bloques 6 y 7, y lo que falta por ver con IA de verdad: 2.7, 3.4, 3.14, 4.11, 5.2 a 5.4, 8.2 a 8.6, 11.2, 11.4, 12.1 y 12.2 | Primero se construye y después se prueba; lo que más gasta, al final, y ya con el conductor y las varias bases dentro | Tres viajes tuyos de verdad, con lo que tardan y lo que cuestan, y los pesos ajustados |
-| 11. Enseñarlo (era la 8) | Los bloques 9 y 13; los cabos sueltos: 1.2, 2.8, 2.9, 5.1, 5.5, 10.7, 10.8 y 11.3; y lo que pediste añadir: compartir un viaje (11.5) y vigilar el precio (8.7) | Lo último: lo legal, el precio, dónde corre, el vídeo y su sitio en Cortex | El Dorado, listo para enseñar |
+| 6 bis. Las capas del destino (hecha, a tu visto bueno) | El bloque 14 | Antes del ensayo: así los viajes de verdad ya las llevan y se mide lo que cuestan | Tu viaje con lo que cuesta y cuándo abre cada sitio, cómo moverte, lo que conviene saber y el presupuesto entero |
+| 7. Que no se pare (en obra) | 16.1, y la memoria de la casa en tu servidor; y a la vez, la hoja y el plan versión 3 (0.8), con tu firma (0.9) | Es lo más corto y lo que más paradas quita: hoy un asiento que no contesta una vez, o una fuente que falla una vez, para tu viaje entero | Tu viaje sigue aunque algo falle una vez, y se sabe por qué se paraba en tu servidor |
+| 8. El conductor, contigo en cada pantalla | 16.2 a 16.7, con lo tuyo del 16.8; y la media de los vuelos (3.7) | Cambia cómo se usa El Dorado, y lo demás se prueba ya con él. Primero su suelo, las acciones de la casa hechas como motores (16.2, ya en obra); después, a la vez, el conductor (16.3), su chat en la web (16.4) y arreglar con su cuaderno (16.7); y al final lo nuevo que se le pide (16.5 y 16.6), con los vuelos (3.7), porque tu captura entra con el 16.5 | Hablas con El Dorado en cualquier pantalla y él lanza lo que toca: añade un alojamiento que has visto o un vuelo con su captura, cambia la ruta o un sitio, y arregla lo que se rompe |
+| 9. Los motores sueltos | El bloque 17 | Va sobre las acciones hechas como motores (16.2) y detrás del conductor, para que un motor también se pida hablando | Solo los papeles, solo dónde dormir o solo qué ver, sin un viaje entero, cada uno con su pantalla |
+| 10. Los viajes de varias bases | El bloque 15 | Un país entero pide varias bases, y hoy solo se termina un viaje de una. Va detrás del conductor y de los motores, para que cambiar una base ya se pida hablando | Un viaje por un país, de base en base, con sus traslados, en el mapa |
+| 11. En seco y tu ensayo | Los bloques 6 y 7, y lo que falta por ver con IA de verdad: 2.7, 3.4, 3.14, 4.11, 5.2 a 5.4, 8.2 a 8.6, 11.2, 11.4, 12.1 y 12.2 | Primero se construye y después se prueba; lo que más gasta, al final, y ya con el conductor, los motores y las varias bases dentro. El ensayo lo haces tú, y el viaje entero lo revisas tú | Tus viajes de verdad, con lo que tardan y lo que cuestan, y los pesos ajustados |
+| 12. Compartir un viaje y enseñarlo | Compartir un viaje (11.5); los bloques 9 y 13; y los cabos sueltos: 1.2, 2.8, 2.9, 5.1, 5.5, 10.7, 10.8 y 11.3 | Lo último: que lo vea quien viaja contigo, y que se vea fuera | El Dorado, listo para enseñar |
+| Aparcado, hasta que el agente funcione | 3.9, 8.7, 9.1, 9.3, 9.4, 12.3 y 13.2 | El afiliado, vigilar el precio, lo legal de las fuentes, el precio y el cobro, dónde corre la casa al publicar, los dibujos de la guía y su sitio en Cortex. Fuera, por tu decisión: el asiento revisor (7.4) y los vuelos en vivo (3.7) | Se mira cuando el agente funcione |
 
 - **CRITERIO 1. Lo que se usa, antes.** Un contrato tiene que saber qué hace ya el código: por eso la búsqueda fue antes que el asiento que mira, y la forma del viaje va antes que la web y que el agente.
 - **CRITERIO 2. El riesgo, antes.** Lo que puede no salir se prueba pronto, para que falle barato: el primer asiento de IA fue el primero, y la web se enseña en seco antes de enchufarla.
@@ -55,11 +58,11 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 
 ## 0. El orden
 
-*hecho.* Antes de construir, cada cosa en su sitio y las reglas por escrito.
+*en parte.* Antes de construir, cada cosa en su sitio y las reglas por escrito.
 
 - **Deja**: el repositorio con sus reglas, su memoria, su registro, su mapa, la batería y las dos biblias
 - **Se prueba**: la prueba del repositorio, dentro de la batería
-- **Tu visto bueno**: la hoja y el plan (0.5), y su versión 2 (0.7)
+- **Tu visto bueno**: la hoja y el plan (0.5), su versión 2 (0.7) y su versión 3 (0.9)
 
 | Punto | Qué | Estado |
 |---|---|---|
@@ -70,6 +73,8 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 0.5 | **Tu firma de la hoja y del plan.** Con ella mandan: lo que se construya tiene que caber en ellas. Firmadas el 23-nov, con tu «dale, sí». | hecho |
 | 0.6 | **La hoja y el plan, versión 2.** Con la web entera, como la contaste el 23-nov: nueve momentos, el día a día diseñado, la guía, la cuenta y la clave. Antes se miró cómo presenta Cortex a sus agentes, la portada de DaVi, y las webs de mapas y de viajes premiadas. | hecho |
 | 0.7 | **Tu firma de la versión 2.** Firmada el 23-nov, con tu «okay». El primer vistazo, sin cuenta: lo dejaste «a lo que veas», y va sin cuenta. | hecho |
+| 0.8 | **La hoja y el plan, versión 3.** Lo que firmaste el 30-nov, dicho todo junto y sin cajas sueltas: El Dorado es el mapa y el conductor; tres motores que se usan sueltos o juntos (los requisitos, el alojamiento y las actividades); el viaje entero, su suma, con una base o con varias; los vuelos, un dato que verificas; que no se pare y el cuaderno de arreglos; compartir un viaje; y lo aparcado, con su porqué. Las columnas de la hoja dejan de ser momentos en fila y pasan a ser lo que haces, con un toque o pidiéndoselo al conductor. El plan conserva cada número y añade el bloque 17, los motores sueltos, con las tandas en el orden firmado. Escrita por una sesión de obra propia (30-nov). | hecho |
+| 0.9 | **Tu firma de la versión 3.** A la hoja y al plan ya escritos. Firmaste el 30-nov lo que dicen; falta tu visto bueno a cómo lo dicen, y a lo que la sesión decidió con lo más prudente, que está en violeta. | pendiente |
 
 ## 1. Los planos
 
@@ -123,9 +128,9 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 3.4 | **Parallel.** Las ofertas de otros vendedores por zona, casadas por posición y por nombre. Desde la tanda 3 la investigación pide las ofertas de cada zona de la ruta. Falta ver con varios viajes de verdad cuántas casan: en el primero, dos de cinco. | en parte |
 | 3.5 | **El buscador y el lector de webs.** Con la memoria de lo consultado, para que ninguna nota cite lo que no se leyó. Hecho por una sesión de obra, revisado y junto (24-nov): son los de la propia IA, y solo los recibe el asiento que lleva `INTERNET.md` en su contrato, con sus topes de partida (8 búsquedas y 12 páginas, en `agent/data/internet.ts`). La casa guarda en el run lo que buscó y lo que abrió de verdad (`consultado/<puesto>.json`, sin lo que decían las páginas), y la puerta de todos da rojo a la nota o al dato que cite una página que no se abrió. A un asiento con internet no se le manda un material que lleve un correo o una clave. Las búsquedas cuentan en el gasto. Estrenado con tu cuenta con una llamada mínima: una búsqueda y una página abierta en 23 segundos, unos 5 céntimos de equivalente. Estrenado después con dos asientos enteros, el del calendario (5.3) y el de los papeles (5.4), solos y dentro de una investigación. Sin estrenar con la llamada directa (la de la clave de un viajero). Arreglado al hacer las capas (25-nov): en una vuelta de más, la entrega que se le devuelve al asiento no cuenta como su material, así que una página que escribió sin abrirla sigue en rojo; y la que abrió en una vuelta de antes le sigue valiendo. Los topes son de partida y los firmas tú. | hecho |
 | 3.6 | **Las fotos.** Elige y baja, fuera del repositorio, las de la habitación de ese precio (las ocho primeras, con el dormitorio, el baño y la vista por delante) y las del hotel (hasta dieciséis, repartidas por toda su lista), y dice cuántas da de cuántas hay. Solo baja imágenes de verdad y de direcciones de fiar. Probado con un finalista de Lisboa: treinta y cinco fotos en un segundo. Las del hotel vienen sin pie y solo en grande: verlas todas pide encogerlas, que es una decisión. Desde el 24-nov, cada foto se encoge al bajarla y se guarda como JPEG; lo que no se puede leer como imagen, no pasa. | hecho |
-| 3.7 | **Los vuelos en vivo.** Elegir de dónde sale el precio de ahora, con sus escalas y su maleta. Tu decisión del 30-nov: no hace falta en vivo. Si hay precio guardado para tus fechas, ese; si no, una media de los días de alrededor, dicha como una cuenta y no como un precio; y siempre se te pide verificarlo: lo buscas tú en un comparador y, si quieres, aportas una captura con el precio de verdad. El Dorado no es un buscador de vuelos: lo suyo es cruzarlo con el viaje y sus alternativas. Falta construir la media, el aviso de verificar y leer tu captura (va con el 16.5). | pendiente |
+| 3.7 | **Los vuelos en vivo.** Tu decisión del 30-nov: no hay fuente en vivo, y los vuelos no son un motor. Si hay precio guardado para tus fechas, ese; si no, una media de los días de alrededor, dicha como una cuenta y no como un precio, con los días de los que sale; y siempre se te pide verificarlo: lo buscas tú en un comparador y, si quieres, pasas una captura con el precio de verdad. El Dorado no es un buscador de vuelos: lo suyo es cruzarlo con el viaje y sus alternativas. Por construir: la media, el aviso de verificar en tu viaje y en tus cuentas, y lo que dice cada precio (guardado, cuenta o tuyo). Leer tu captura va con el 16.5, en la misma tanda. | pendiente |
 | 3.8 | **Las distancias.** En `agent/tools/distancias.ts`: lo que se anda entre dos sitios, en línea recta y con un margen, y los minutos que lleva a paso de ciudad; la media hasta varios sitios y el centro de unos puntos. Lo usan igual el ritmo, el cruce, las zonas de la ruta y la web. La ruta exacta se deja a Google Maps. Desde el 24-nov dice también, de cada trayecto, las maneras de ir que tienen sentido por su distancia (a pie, en transporte, en coche) y lo que se tarda con la que se cuenta: andando si se anda, y si no, una cuenta aproximada. | hecho |
-| 3.9 | **Los enlaces de afiliado.** Si cada enlace lleva nuestra marca. Va con lo legal. Tu respuesta del 30-nov: todavía no; cuando se comercialice. | por decidir |
+| 3.9 | **Los enlaces de afiliado.** Si cada enlace lleva nuestra marca. Va con lo legal. Tu respuesta del 30-nov: todavía no; cuando se comercialice. Aparcado. | aparcado |
 | 3.10 | **Los sitios que ver.** En `agent/tools/sitios.ts`, de datos abiertos y en el momento: lo que hay en una caja del mapa (Wikidata), con dónde está y cuánto se habla de él; lo que dice su artículo (Wikipedia), y su foto con su autor y su licencia (Wikimedia Commons). Qué es un sitio que ver lo dice la clase de la que desciende en la fuente (`agent/data/sitios.ts`), no cómo se llama ni en qué idioma: entran los de ciudad y los de naturaleza, y quedan fuera las divisiones del mapa y lo que no se va a ver. De un destino pequeño se pide cada vez menos fama. Probado con una capital europea, una ciudad de Asia, una de África y un pueblo de montaña. OpenStreetMap, sin enchufar todavía. En tu ensayo con Indonesia (26-nov), la caja de un país entero no acababa a tiempo y la investigación se paró; además cogía los sitios de sus vecinos y daba el propio país como un sitio. Ahora una caja grande se pide por trozos de cinco grados, primero lo más conocido de cada uno y después los datos solo de lo elegido; un país o una región, solo de su país si no te vale salir de él; un país nunca es un sitio; y si la fuente se satura, se vuelve a pedir una vez. Con Wikidata de verdad, Indonesia da 80 sitios suyos en unos tres minutos. | hecho |
 | 3.11 | **El mapa y el buscador de lugares.** El mapa abierto (MapLibre con OpenFreeMap) y el buscador que completa lo que escribes (Photon). Sin clave y sin coste; si un día fallan, se cambian sin tocar lo demás. Hechos con la web, en la tanda 2 (10.4), y el buscador deja elegir también un sitio de naturaleza desde la tanda 3. En tu ensayo (26-nov), «Tailandia» daba un pueblo de Colombia y «Thailand», el país escrito en tailandés: el buscador no entiende el español. Ahora un país se encuentra por su nombre en tu idioma o en inglés (los nombres, del propio navegador o servidor, para todos los países), sale primero y con su nombre en tu idioma, y lo grande sale antes que lo pequeño: «Londres» da primero London. | hecho |
 | 3.12 | **Las palancas.** En `agent/tools/palancas.ts`: pide a la fuente el precio de los mismos alojamientos con las fechas cambiadas (las mismas noches movidas uno o dos días, y una noche más o una menos) y, si el viaje lleva transporte, el de esas fechas. Cada cambio se pide entero: un precio de otras fechas no vale, y lo que una fuente no contesta queda sin precio, con su motivo. El precio de los otros finalistas y el de otra zona ya están en la búsqueda: las restas las hace la tabla del cruce (4.6). | hecho |
@@ -186,7 +191,7 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 
 ## 7. El ensayo
 
-*pendiente.* Con IA y con viajes de verdad. Es lo que gasta, y por eso va al final de la primera versión.
+*pendiente.* Con IA y con viajes de verdad. Es lo que gasta, y por eso va al final, ya con el conductor, los motores y las varias bases dentro. El ensayo lo haces tú, con una prueba de verdad (26-nov), y el viaje entero lo revisas tú (30-nov).
 
 - **Deja**: lo que tarda y lo que cuesta un viaje, y los pesos ajustados
 - **Se prueba**: con tres viajes tuyos y con el banco
@@ -197,11 +202,11 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 7.1 | **El banco.** Hoteles juzgados a mano, papeles sabidos y búsquedas con la respuesta sabida, para medir si cada asiento acierta. | pendiente |
 | 7.2 | **Tres viajes de verdad.** De punta a punta, midiendo cada asiento. | pendiente |
 | 7.3 | **Ajustar.** Los pesos, los mínimos y los topes, con lo que salga. | pendiente |
-| 7.4 | **El revisor del viaje entero.** Si hace falta, tras ver los ensayos. Tu respuesta del 30-nov: el viaje entero lo revisas tú en el ensayo, y para eso necesitas el conductor y que todo funcione; no se hace un asiento revisor. | por decidir |
+| 7.4 | **El revisor del viaje entero.** Fuera, por tu decisión del 30-nov: el viaje entero lo revisas tú en el ensayo, y para eso necesitas el conductor y que todo funcione; no se hace un asiento revisor. | fuera |
 
 ## 8. Por momentos
 
-*en parte.* Lo que pasa después del primer viaje: volver a una pieza y cambiarla, elegir, cambiar algo y volver otro día.
+*en parte.* Lo que pasa después del primer viaje: volver a una pieza y cambiarla, elegir, cambiar algo y volver otro día. En la versión 3 cada uno de estos momentos es algo que pides al conductor o haces con un mando: lo construido aquí son las acciones que él lanza (16.2).
 
 - **Deja**: el viaje que se usa a ratos, con lo de antes sin pisar
 - **Se prueba**: con una semana de ejemplo, en seco
@@ -215,7 +220,7 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 8.4 | **Cerrar el viaje.** Los precios de hoy, el orden de las reservas y la puerta 8. Hecho por una sesión de obra, revisado y junto (25-nov): «Me quedo con este», solo su dueño y con el viaje en el mapa, con la manera elegida y los días que tienes delante. La casa vuelve a pedir cada precio a su fuente y dice lo que cambió; si el total sube un 10 % o más, o una pieza se queda sin precio, para y te pregunta antes de seguir. El orden de las reservas y los plazos de los papeles los saca el código; el que explica solo escribe una frase de cada cosa, que pasa la puerta 7, y sin IA el viaje se cierra igual, sin frases y diciéndolo. La puerta 8 lo vuelve a contar todo desde lo que dio cada fuente: las noches, la llegada frente a la hora de entrada, lo que respondió cada enlace y la edad de cada precio. El viaje cerrado queda como una versión más, con el precio de ese día. **Probado con un viaje de verdad** (el del ensayo, sin IA y sin gastar): el precio de hoy llegó de la fuente, y el enlace respondió. De ahí salieron dos arreglos: la hora de entrada, que la fuente escribe «03:00 PM» y se leía como las tres de la madrugada; y que comprobar un enlace no pueda mandar a la casa a su propia red. El precio de hoy es el más barato que tiene la fuente, y puede ser de otra habitación: el cierre lo mira por su nombre y, si es otra, lo dice y lo deja sin confirmar. En tres cierres seguidos del mismo viaje, la misma habitación fue de 261 a 281 euros: el precio de la fuente se mueve de una llamada a otra. Tras su revisión: seguir un cierre que esperaba tu sí ya no puede cerrar una versión vieja encima de otra nueva; un cierre a medias no se queda colgado; la edad de un precio se mide al cerrar de verdad, y si al seguir ya caducó se vuelve a pedir; y arriba va un solo total, el del día que cerraste. **Falta**: las frases del que explica con IA de verdad y un viaje con vuelo; y tus números: la edad máxima de un precio (un día el pedido ahora, siete el guardado), la subida que pregunta (10 %) y los enlaces que se comprueban (doce). | en parte |
 | 8.5 | **Cambios.** Lo que se rehace con cada cambio, con tu adelante si gasta. Hecho por una sesión de obra, revisado y junto (25-nov). Cambias lo que pediste desde tu viaje, o desde una parada, con tus respuestas de empezar ya contestadas: tus fechas, quién va y sus habitaciones, lo que quieres gastar, lo que buscas y lo que te importa donde duermes. Antes de rehacer nada, la casa dice el impacto sin IA y lo que costaría; si gasta, das el adelante. Se rehace solo lo que deja de valer, cada paso por su dueño y por sus puertas, y queda una versión nueva; la de antes se queda, y si había un cierre o una guía, se dice que se quedaron atrás. Un viajero más con un pasaporte que ya estaba rehace la búsqueda y no los papeles. Otro destino es un viaje nuevo. Una primera investigación parada se empieza otra vez con lo cambiado. Probado con el caso inventado (unas fechas nuevas, un viajero más, un gusto nuevo y un gasto menor) y mirado en la web. **Tras su revisión** (25-nov): cambiar no acepta otro idioma (rehace solo al que explica, y hay más textos en tu idioma), ni campos de más, ni tus palabras tocadas fuera de las citas de los gustos; y empezar otra vez mira el tope de investigaciones del viaje. **Falta**: verlo con IA de verdad; tus números (seis cambios por viaje y día, de partida); si te vale que otro destino sea un viaje nuevo y que un gusto que tocas quede como cita entre tus palabras; si se puede cambiar el idioma; y mirar solo a los finalistas nuevos cuando viaja uno más, que hoy se mira a todos otra vez. | en parte |
 | 8.6 | **El día a día, a ratos.** Abrir un día, mover el ritmo, quitar, añadir o mover una parada (cada una dice si la quitaste, la añadiste o la moviste; lo que quitas no vuelve solo), y pedir un cambio con tus palabras. Hecho por una sesión de obra, revisado y junto (25-nov). Tu mensaje se ve antes con lo que cambia y lo que costaría; con tu botón, si pides algo que no estaba (playas, mercados, miradores), el código vuelve a los datos abiertos por ello, y el del día a día vuelve a elegir y a ordenar tus sitios y explica lo que ha cambiado y por qué, que pasa la puerta de palabras. El ritmo reparte otra vez, la puerta 9 lo mira, y cada día dice qué alojamiento te deja más cerca. El que cruza y el que explica solo se vuelven a lanzar si cambia lo que deciden: un turno de IA por mensaje cuando no. Deja una versión nueva, con tus elecciones; la de antes se queda. Probado con el caso inventado y, en la web, con el viaje del ensayo: la caja del mensaje y lo que cambiaría, sin dar el adelante. **Tras su revisión** (25-nov): antes de tu botón ves lo seguro y lo más que puede costar, si también hay que rehacer lo que quizá cambie; un mensaje acepta techo de gasto; cada mensaje cuenta solo lo que encontró; el que cruza y el que explica se conservan solo si lo que leerían ahora es lo mismo que leyeron, así que un mensaje que cambia paradas casi siempre los vuelve a lanzar; y tus días pasan las cuentas de la puerta 9: el que no cabe, porque moviste o añadiste una parada, se dice en ese día y, al cerrar, queda entre lo que no está confirmado, sin impedirlo. **Falta**: el del calendario con un mensaje, verlo con IA de verdad, y lo tuyo: tus números (3 mensajes al día por viaje, 300 letras), si el del día a día sale al buscador, y si un día que no cabe debe impedir cerrar. | en parte |
-| 8.7 | **Vigilar el precio.** Avisarte sin que entres. Tu respuesta del 30-nov: sí, por añadir. Pide algo que hoy no hay: que la casa mire sola cada cierto tiempo y un servicio para avisarte. | pendiente |
+| 8.7 | **Vigilar el precio.** Avisarte sin que entres. Pide algo que hoy no hay: que la casa mire sola cada cierto tiempo y un servicio para avisarte. Aparcado hasta que el agente funcione (30-nov). | aparcado |
 
 ## 9. Antes de vender
 
@@ -227,10 +232,10 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 
 | Punto | Qué | Estado |
 |---|---|---|
-| 9.1 | **Lo legal de las fuentes.** La IA sobre sus fotos, cruzar sus datos y guardar resultados; y los acuerdos con las grandes. | pendiente |
+| 9.1 | **Lo legal de las fuentes.** La IA sobre sus fotos, cruzar sus datos y guardar resultados; con qué derechos se enseñan las fotos; y los acuerdos con las grandes. Aparcado hasta que el agente funcione (30-nov): es un MVP sin uso comercial. | aparcado |
 | 9.2 | **Las claves de producción.** Precios de verdad, con los datos de la empresa. | pendiente |
-| 9.3 | **El precio y el cobro.** Lo que cuesta El Dorado y cómo se cobra. La IA va aparte: Claude, con la clave de cada viajero (tu decisión del 23-nov). Tu respuesta del 30-nov: cuando el agente funcione. | por decidir |
-| 9.4 | **Dónde corre.** La web, en Vercel, en tu equipo (tu decisión del 23-nov), protegida mientras no esté publicada. Falta dónde corre la casa y con qué dirección se abre al público. Tu respuesta del 30-nov: ya se verá. | por decidir |
+| 9.3 | **El precio y el cobro.** Lo que cuesta El Dorado y cómo se cobra. La IA va aparte: Claude, con la clave de cada viajero (tu decisión del 23-nov). Tu respuesta del 30-nov: cuando el agente funcione. Aparcado. | aparcado |
+| 9.4 | **Dónde corre.** La web, en Vercel, en tu equipo (tu decisión del 23-nov), protegida mientras no esté publicada. Para tus pruebas, la casa ya corre en tu servidor (2.9). Falta dónde corre al publicar y con qué dirección se abre al público. Tu respuesta del 30-nov: ya se verá. Aparcado hasta que el agente funcione. | aparcado |
 | 9.5 | **La carpeta de entrega.** El README, el mapa y cómo conectarlo. | pendiente |
 
 ## 10. La web
@@ -269,7 +274,7 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 11.2 | **Tu clave de IA.** La pestaña donde pegas tu clave de Claude: se comprueba, se guarda cifrada, no se enseña entera y se borra cuando quieras. Hecho: la clave se guarda en tu cuenta cifrada con un secreto que vive en el entorno de la casa, no en la mesa; la pantalla la pone, la cambia y la borra, y solo enseña cómo acaba; solo se descifra para lanzar tu investigación. Sin cuenta, la pantalla te lleva a crearla. Y se comprueba contra la IA al ponerla, sin gastar: si Claude no la admite, no se guarda y se te dice; si no se llega a Claude, tampoco se guarda. Falta verlo con una clave de verdad, con la primera llamada (2.7). En tu ensayo (26-nov), la página de tu cuenta te pedía una clave aunque tu correo piensa con la cuenta de la casa: ahora lo dice, y no la pide. | en parte |
 | 11.3 | **Tu panel.** Tus viajes, cada uno dibujado y donde lo dejaste, y la puerta para empezar otro; con el carril que lleva de una parte del panel a otra. Hecho en seco, con el viaje grabado; adelantado a la tanda 2 por tu aviso del 23-nov: el mapa solo no basta. Con tu cuenta, tus viajes son los tuyos, traídos de la casa: el que ya está en el mapa se dibuja y se abre, y el que no, dice cómo está; el grabado se queda como ejemplo. | en parte |
 | 11.4 | **El gasto de tu clave.** Lo que ha gastado cada viaje, y lo que va a gastar lo siguiente. Hecho por una sesión de obra, revisado y junto (`agent/launcher/gasto.ts`): la casa suma lo que apuntó cada llamada de todas las investigaciones de cada viaje, con cuántas fueron, si se sabe entero y cuándo fue la última, y el total de tu cuenta; sin IA. Lo siguiente es lo que costó de media una investigación entera tuya (la que acabó en el mapa y de la que se sabe todo lo que gastó); si aún no hay ninguna, se dice que no se sabe, sin cifra. Sale por su propia ruta de la puerta, solo a su dueño. En la web, la pestaña de la clave enseña cada viaje con su gasto y el total, y a quien piensa con la cuenta de la casa le dice que es lo que habría costado con una clave, no un cobro; y Tus viajes lleva el gasto de cada uno. Probado con el caso inventado y por la puerta, y mirado con capturas. Falta verlo con gasto de verdad, y decir lo que va a costar junto al botón de empezar. | en parte |
-| 11.5 | **Compartir un viaje.** Un enlace para que lo vea quien viaja contigo, sin poder cambiarlo. Lo propone la sesión. Tu respuesta del 30-nov: hay que añadirlo. | pendiente |
+| 11.5 | **Compartir un viaje.** Un enlace para que lo vea quien viaja contigo, sin poder cambiarlo: tu viaje en el mapa, sus días y sus cuentas. Tu respuesta del 30-nov: «hay que añadirlo, debería ser fácil». Va con la última tanda, la 12. | pendiente |
 
 ## 12. La guía
 
@@ -283,7 +288,7 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 |---|---|---|
 | 12.1 | **El que escribe la guía.** Su contrato y la puerta 10: solo cuenta lo que hay en tu viaje. Hecho por una sesión de obra, revisado y junto (25-nov): el asiento, sin internet, cuenta de cada parada qué es, por qué se va y a qué hora conviene; de cada tramo, lo que se anda; y lo que hay que llevar hecho. No ve ningún precio. La puerta 10, con sus trampas: cada sitio, cada número y cada hora son los del viaje cerrado, y nombrar un sitio que no es del viaje es rojo; y en el cuaderno, cada foto con su autor y su licencia, cada precio con su fecha, y sus avisos. Tras su revisión: una palabra con mayúscula que no está en el viaje ya no es un rojo, porque el código no distingue un sitio inventado de «Gótico» o «Navidad»; queda como aviso para quien lo revise. Y la guía solo sale, de momento, en inglés y en español, que son los idiomas que tienen sus rótulos y sus palabras prohibidas. Probado con un asiento de mentira, también sobre el viaje del ensayo. **Falta** su primera guía con IA de verdad, que es un gasto y espera tu sí; y dos cosas de la hoja que no están en el viaje y son tuyas: dónde parar a comer y lo que te pierdes en autobús. | en parte |
 | 12.2 | **La maqueta.** El cuaderno: la portada, el viaje de un vistazo y una doble página por día, pintado como una página y guardado como documento. Hecho y junto (25-nov): cada día con su croquis, que dibuja el código sin mapas de pago ni claves; dónde duermes, cómo llegas, dónde se reserva, lo que hay que llevar hecho con su plazo, tus papeles y lo que no se sabe. Es una página que se basta sola: se ve en la web, se imprime o se guarda como PDF desde el navegador y se descarga con sus fotos dentro, para leerla sin internet. Se guarda con la versión del viaje, y dice si se ha quedado atrás. Solo su dueño, con el viaje cerrado. Toma del cierre la manera y los días con que te quedaste, el precio de hoy de cada pieza y los enlaces que respondieron: el que no respondió no sale, y el de otro vendedor va con su precio del día que se buscó. Cada papel se dice con el nombre de su país y con cómo está. Su gasto cuenta en tu cuenta. **Falta**: tu sí a que el PDF salga del navegador (que lo haga la casa pide una pieza de fuera). | en parte |
-| 12.3 | **Los dibujos.** Una colección propia o generados para cada viaje. | por decidir |
+| 12.3 | **Los dibujos.** Una colección propia o generados para cada viaje. Aparcado hasta que el agente funcione (30-nov). | aparcado |
 
 ## 13. Enseñarlo
 
@@ -296,7 +301,7 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | Punto | Qué | Estado |
 |---|---|---|
 | 13.1 | **El vídeo.** Una pieza corta que enseña la investigación y el viaje en el mapa. | pendiente |
-| 13.2 | **Su sitio en Cortex.** Su tarjeta entre los agentes, con el enlace a su web. Se hace en el repositorio de las webs, que desde aquí solo se lee: pide tu permiso. Tu respuesta del 30-nov: ya se verá. | por decidir |
+| 13.2 | **Su sitio en Cortex.** Su tarjeta entre los agentes, con el enlace a su web. Se hace en el repositorio de las webs, que desde aquí solo se lee: pide tu permiso. Tu respuesta del 30-nov: ya se verá. Aparcado hasta que el agente funcione. | aparcado |
 
 ## 14. Las capas del destino
 
@@ -318,7 +323,7 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 
 ## 15. Los viajes de varias bases
 
-*pendiente.* Para recorrer un país durmiendo en varios sitios. Salió en tu ensayo del 26-nov con Indonesia: el de la ruta propuso cinco bases y la investigación se paró, porque hoy solo termina un viaje de una base. Propuesta del 26-nov, a tu firma: está en la hoja, arriba, en «Los viajes de varias bases».
+*pendiente.* Para recorrer un país durmiendo en varios sitios. Salió en tu ensayo del 26-nov con Indonesia: el de la ruta propuso cinco bases y la investigación se paró, porque hoy solo termina un viaje de una base. Propuesto el 26-nov y firmado el 30-nov, con sus números de partida: está en la hoja, en «Los viajes de varias bases». Va en la tanda 10, detrás de los motores sueltos.
 
 - **Deja**: tu viaje por un país, de base en base, con sus traslados, sus alojamientos y sus días, en el mapa
 - **Se prueba**: cada pieza, con un caso inventado de varias bases; después, con un país de verdad, que gasta
@@ -334,11 +339,11 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | 15.6 | **Las tres maneras con varias bases.** La tabla con un alojamiento por base, y su total con dormir, llegar, volver y los traslados; el que cruza y el que explica, con ella. | pendiente |
 | 15.7 | **Las capas, el presupuesto, cerrar y tu guía, por base.** Moverse allí con la cama de cada día y lo de una base a otra, en la web; el presupuesto con los traslados; cerrar con el precio de hoy de cada alojamiento en sus fechas; tu guía por base; y cambiar el alojamiento de una base sin rehacer las demás. | pendiente |
 | 15.8 | **La web de varias bases.** Cada base en el mapa, con sus días y la línea de cada traslado; tus cuentas, por base; y un alojamiento por base en cada manera. | pendiente |
-| 15.9 | **Lo tuyo de varias bases.** El tope de miradas (dos por base y diez en total, de partida), el ferri sin fuente, las horas de traslado que caben en un día y las búsquedas del de moverse. | por decidir |
+| 15.9 | **Lo tuyo de varias bases.** Firmados el 30-nov, de partida: dos alojamientos mirados por base y diez en todo el viaje; de un ferri sin fuente, «no se sabe»; medio día de traslado como mucho; y las mismas búsquedas para el de moverse. Siguen siendo tuyos: se cambian cuando digas, sobre todo tras el ensayo. | por decidir |
 
 ## 16. El conductor, contigo en cada pantalla
 
-*pendiente.* Para hablar con El Dorado en cualquier pantalla y que él sepa qué lanzar, y para que una investigación no se pare por un fallo que se pasa solo. Salió el 30-nov, del diagnóstico de por qué se para tu ensayo y de tu repaso de lo construido. Firmado el 30-nov: está en la hoja, arriba, en «El conductor, contigo en cada pantalla». Va en dos tandas: la 7, que tu viaje no se pare (16.1), y la 8, el conductor (16.2 a 16.7).
+*pendiente.* Para hablar con El Dorado en cualquier pantalla y que él sepa qué lanzar, y para que una investigación no se pare por un fallo que se pasa solo. Salió el 30-nov, del diagnóstico de por qué se para tu ensayo y de tu repaso de lo construido. Firmado el 30-nov: está en la hoja, en su columna, «El conductor», y en «El conductor y los tres motores». Va en dos tandas: la 7, que tu viaje no se pare (16.1), y la 8, el conductor (16.2 a 16.7), con las acciones de la casa hechas como motores, que son el suelo de los motores sueltos (bloque 17).
 
 - **Deja**: un chat que te acompaña en todas las pantallas, lanza lo que le pides con las acciones de la casa y arregla lo que se rompe
 - **Se prueba**: cada pieza, con el viaje inventado y un conductor de mentira; después, contigo, que gasta
@@ -347,19 +352,34 @@ Por tandas: una tanda es un trozo de obra que acaba en algo que puedes mirar, y 
 | Punto | Qué | Estado |
 |---|---|---|
 | 16.1 | **Volver a llamar, sin IA.** La casa vuelve a lanzar una vez, con el mismo material, al asiento que no entregó (no contestó, se cortó o lo marcó el filtro del modelo), y vuelve a pedir una vez los sitios, la lista de alojamientos y sus precios cuando fallan, antes de parar. Hoy un solo fallo así para la investigación entera: lo midió el diagnóstico del 30-nov. | pendiente |
-| 16.2 | **Las acciones de la casa, como herramientas.** Una lista cerrada de lo que la casa sabe hacer, cada acción con lo que pide, lo que la casa comprueba antes de hacerla y si gasta. Es el suelo del conductor: lo demás se apoya en ella. | pendiente |
+| 16.2 | **Las acciones de la casa, como herramientas.** Una lista cerrada de lo que la casa sabe hacer, cada acción con lo que pide, lo que la casa comprueba antes de hacerla y si gasta, hecha como un motor: con lo mínimo que pide, sin exigir un viaje entero. Es el suelo del conductor y de los motores sueltos: lo demás se apoya en ella. | pendiente |
 | 16.3 | **El conductor en el chat.** Su contrato nuevo; lo que ve cada vez (tu viaje y sus versiones, por dónde va la investigación, lo gastado, lo que espera de ti, lo hablado y la pantalla en la que estás); cómo elige una acción y cómo la comprueba la casa; y su puerta de palabras. | pendiente |
 | 16.4 | **El chat en la web.** En todas las pantallas, con lo que tienes delante; lo que gasta cada mensaje, dicho antes de mandarlo; el botón al que te lleva lo que gasta; y los mandos de un toque, donde están. | pendiente |
 | 16.5 | **Un alojamiento que has visto tú.** Se lo pasas y entra en tu viaje: el código lo busca en la fuente, el que mira lo mira, se le pone precio para tus fechas y queda como uno más, marcado como tuyo. También un vuelo que has buscado tú: aportas su captura, se lee, y entra en tu viaje con su precio, marcado como tuyo (tu decisión del 30-nov sobre los vuelos, 3.7). | pendiente |
 | 16.6 | **La ruta y los sitios, con un mensaje.** Cambiar la ruta diciéndolo (un sitio al que no quieres ir, otro por el que quieres pasar) y añadir o quitar un sitio desde cualquier pantalla; se rehace solo lo que deja de valer. | pendiente |
 | 16.7 | **Arreglar en el momento y el cuaderno de arreglos.** El conductor repite un asiento con su indicación, con un tope por paso y bajo tu techo; cada arreglo que funcionó se guarda en el cuaderno de ese asiento, que lo recibe la próxima vez. Solo de los rojos de las puertas, sin tocar contratos, puertas ni código; lo que pediría cambiarlos, a una lista para ti. | pendiente |
-| 16.8 | **Lo tuyo del conductor.** Firmaste con esto de partida: dos vueltas de más por paso; de un alojamiento tuyo que la fuente no tiene, se dice que no está; el que escucha sigue aparte; lo hablado se guarda con tu viaje; y los viajes de varias bases, detrás. Se cambia cuando digas. Tu «okay» del 30-nov. | por decidir |
+| 16.8 | **Lo tuyo del conductor.** Firmaste con esto de partida: dos vueltas de más por paso; de un alojamiento tuyo que la fuente no tiene, se dice que no está; el que escucha sigue aparte; lo hablado se guarda con tu viaje; y los viajes de varias bases, detrás. Se cambia cuando digas. Tu «okay» del 30-nov. Y uno que no está dicho: quién lee la captura de un vuelo (16.5), con qué puerta y lo que gasta. | por decidir |
+
+## 17. Los motores sueltos
+
+*pendiente.* Para usar una parte de El Dorado sin un viaje entero: solo los requisitos, solo dónde dormir o solo qué ver. Lo dijiste el 30-nov («al final esto va a ser un agente con varios motores [...] tiene que ser una página como muy flexible») y lo firmaste ese día. Los vuelos no son un motor (3.7). Se apoya en las acciones de la casa hechas como motores (16.2), y va detrás del conductor, para que un motor también se pida hablando.
+
+- **Deja**: tres motores que se usan sueltos, cada uno con su pantalla, y que juntos son el viaje entero
+- **Se prueba**: cada motor, con el caso inventado y sus asientos de mentira; después, con IA de verdad, en el ensayo
+- **Tu visto bueno**: firmado el 30-nov; tu visto bueno al verlos
+
+| Punto | Qué | Estado |
+|---|---|---|
+| 17.1 | **La forma común de un motor.** Lo que comparten los tres: lo mínimo que pide cada uno, lo que deja (con la misma forma que su parte de un viaje entero), sus puertas, lo que gasta dicho antes, y su hueco en la web: elegirlo al empezar o pedírselo al conductor. Es el suelo: lo demás se apoya en él. | pendiente |
+| 17.2 | **El motor de los requisitos.** El de los papeles, sus plazos y la puerta 2, sin un viaje detrás: con los pasaportes y las edades, el destino y los días, la tabla de cada viajero con su fuente y su fecha. Con su pantalla. | pendiente |
+| 17.3 | **El motor del alojamiento.** La búsqueda, las cribas, el que mira y las puertas 4 y 5, sin un viaje detrás: con dónde, cuándo y quiénes, dónde dormir, cada alojamiento con su ficha de cómo es, su precio con su fecha y su enlace. Con su pantalla. | pendiente |
+| 17.4 | **El motor de las actividades.** Los sitios, el del día a día, el de las entradas, el ritmo y las puertas 9 y 13, sin un viaje detrás: con dónde, cuándo y qué buscas, qué merece tu tiempo, lo que cuesta y cuándo abre, repartido en tus días. Con su pantalla. | pendiente |
 
 ## Cada caja de la hoja, en su punto
 
 Cada caja del flujo de la hoja, con el punto que la construye. La prueba del repositorio comprueba que no falta ninguna y que cada punto existe.
 
-| Momento | Caja de la hoja | Puntos |
+| Columna de la hoja | Caja | Puntos |
 |---|---|---|
 | La portada y tu panel | Tú llegas | 10.8 |
 | La portada y tu panel | El viaje de ejemplo | 10.3, 10.8 |
@@ -368,10 +388,20 @@ Cada caja del flujo de la hoja, con el punto que la construye. La prueba del rep
 | La portada y tu panel | Tu panel: donde lo dejaste | 11.3 |
 | La portada y tu panel | Los precios de hoy | 8.4, 8.7 |
 | La portada y tu panel | El gasto de tu clave | 2.7, 11.4 |
-| La portada y tu panel | Retomas | 11.3 |
+| La portada y tu panel | Retomas | 11.3, 16.4 |
+| La portada y tu panel | Tú compartes un viaje | 11.5 |
+| El conductor | Tú le escribes | 16.4 |
+| El conductor | El conductor | 2.5, 16.3 |
+| El conductor | Las acciones de la casa | 16.2 |
+| El conductor | Tu botón | 16.2, 16.4 |
+| El conductor | La puerta de las palabras del conductor | 16.3 |
+| El conductor | Volver a llamar, sin IA | 16.1 |
+| El conductor | El conductor, al arreglar | 2.5, 16.7 |
+| El conductor | El cuaderno de arreglos | 16.7 |
 | Empezar | Tú, el mapa del mundo | 10.4 |
 | Empezar | El buscador de lugares | 3.11, 10.4 |
 | Empezar | El primer vistazo | 5.5, 10.4 |
+| Empezar | Tú, el viaje entero o una parte | 17.1 |
 | Empezar | Tú, «Empezar la investigación» | 2.2, 10.4 |
 | Empezar | Tú, cinco toques | 5.1, 10.5 |
 | Empezar | Tú, la caja libre | 5.1 |
@@ -382,56 +412,82 @@ Cada caja del flujo de la hoja, con el punto que la construye. La prueba del rep
 | Empezar | El de los papeles | 5.4 |
 | Empezar | Puerta 2: ¿algún papel bloquea? | 5.4 |
 | Empezar | Tú, las fechas | 5.3 |
-| La investigación | La investigación, en vivo | 1.5, 2.6, 10.5 |
-| La investigación | El de la ruta | 4.5 |
-| La investigación | Puerta 3: ¿las noches suman? | 4.5 |
-| La investigación | El de moverse | 14.1, 14.2 |
-| La investigación | Puerta 11: ¿cada manera de moverse, con su precio y su página? | 14.2 |
-| La investigación | El que conoce el destino | 14.1, 14.3 |
-| La investigación | Puerta 12: ¿lo del destino, con su página y sin promesas? | 14.3 |
-| La investigación | La búsqueda de alojamiento | 3.2, 4.1 |
-| La investigación | La búsqueda de transporte | 3.3, 3.7, 4.4 |
-| La investigación | Los sitios que ver | 3.10 |
-| La investigación | Puerta 4: ¿la búsqueda es de fiar? | 4.1 |
-| La investigación | Las tres cribas | 1.4, 4.3 |
-| La investigación | El que mira el alojamiento | 2.3, 2.4, 3.6, 4.2, 4.11 |
-| La investigación | Puerta 5: ¿cada nivel, con su prueba? | 4.2 |
-| La investigación | El del día a día | 4.9 |
-| La investigación | El de las entradas | 14.1, 14.4 |
-| La investigación | Puerta 13: ¿cada entrada y cada horario, con su página? | 14.4 |
-| La investigación | El ritmo | 3.8, 4.10 |
-| La investigación | Puerta 9: ¿cada día cabe? | 4.9 |
-| La investigación | El cruce | 3.4, 3.12, 4.6 |
-| La investigación | El que cruza | 4.6 |
-| La investigación | Puerta 6: ¿cada número sale de la tabla? | 4.6 |
-| La investigación | El presupuesto entero | 14.5 |
-| La investigación | El que explica | 4.7 |
-| La investigación | Puerta 7: ¿sin promesas y con su aviso? | 4.7 |
-| La investigación | El viaje, en el mapa | 1.5, 4.8, 10.6 |
-| La investigación | Sale tu viaje, en el mapa | 10.6 |
+| El viaje entero | La investigación, en vivo | 1.5, 2.6, 10.5 |
+| El viaje entero | El de la ruta | 4.5, 15.2 |
+| El viaje entero | Puerta 3: ¿las noches suman? | 4.5 |
+| El viaje entero | El de moverse | 14.1, 14.2 |
+| El viaje entero | Puerta 11: ¿cada manera de moverse, con su precio y su página? | 14.2 |
+| El viaje entero | El que conoce el destino | 14.1, 14.3 |
+| El viaje entero | Puerta 12: ¿lo del destino, con su página y sin promesas? | 14.3 |
+| El viaje entero | La búsqueda de alojamiento | 3.2, 4.1 |
+| El viaje entero | La búsqueda de transporte | 3.3, 3.7, 4.4 |
+| El viaje entero | Los sitios que ver | 3.10 |
+| El viaje entero | Puerta 4: ¿la búsqueda es de fiar? | 4.1 |
+| El viaje entero | Las tres cribas | 1.4, 4.3 |
+| El viaje entero | El que mira el alojamiento | 2.3, 2.4, 3.6, 4.2, 4.11 |
+| El viaje entero | Puerta 5: ¿cada nivel, con su prueba? | 4.2 |
+| El viaje entero | El del día a día | 4.9 |
+| El viaje entero | El de las entradas | 14.1, 14.4 |
+| El viaje entero | Puerta 13: ¿cada entrada y cada horario, con su página? | 14.4 |
+| El viaje entero | El ritmo | 3.8, 4.10 |
+| El viaje entero | Puerta 9: ¿cada día cabe? | 4.9 |
+| El viaje entero | El cruce | 3.4, 3.12, 4.6 |
+| El viaje entero | El que cruza | 4.6 |
+| El viaje entero | Puerta 6: ¿cada número sale de la tabla? | 4.6 |
+| El viaje entero | El presupuesto entero | 14.5 |
+| El viaje entero | El que explica | 4.7 |
+| El viaje entero | Puerta 7: ¿sin promesas y con su aviso? | 4.7 |
+| El viaje entero | El viaje, en el mapa | 1.5, 4.8, 10.6 |
+| El viaje entero | Sale tu viaje, en el mapa | 10.6, 15.8 |
 | El alojamiento | Tú abres el alojamiento | 8.2, 10.7 |
 | El alojamiento | Tú, tus gustos | 8.2 |
 | El alojamiento | La búsqueda de alojamiento, otra vez | 4.1, 8.2 |
+| El alojamiento | Tú, uno que has visto | 16.5 |
+| El alojamiento | Un alojamiento tuyo | 16.5 |
+| El alojamiento | El motor del alojamiento, suelto | 17.1, 17.3 |
 | El alojamiento | Los gustos | 4.3 |
 | El alojamiento | El que mira el alojamiento | 4.2, 8.2 |
 | El alojamiento | El que cruza | 8.2 |
 | El alojamiento | Las puertas 4 y 5, otra vez | 8.2 |
 | El alojamiento | Tu elección | 8.1 |
-| El transporte | Tú abres el transporte | 8.3, 10.7 |
-| El transporte | La búsqueda de transporte, otra vez | 4.4, 8.3 |
-| El transporte | El que cruza | 8.3 |
-| El transporte | El de los papeles | 8.3 |
-| El transporte | Las puertas 2 y 6, otra vez | 8.3 |
-| El transporte | Tu elección | 8.1 |
-| El día a día | Tú abres un día | 8.6, 10.6 |
-| El día a día | Tú, el ritmo | 4.10, 10.6 |
-| El día a día | Tú quitas, añades o mueves | 8.6 |
-| El día a día | Los sitios que ver, otra vez | 3.10, 8.6 |
-| El día a día | El del día a día | 4.9, 8.6 |
-| El día a día | El de las entradas | 14.7 |
-| El día a día | El ritmo, otra vez | 4.10 |
-| El día a día | El del calendario | 8.6 |
-| El día a día | La puerta 9, otra vez | 4.9 |
+| Las actividades | Tú abres un día | 8.6, 10.6 |
+| Las actividades | Tú, el ritmo | 4.10, 10.6 |
+| Las actividades | Tú quitas, añades o mueves | 8.6 |
+| Las actividades | Tú, un sitio desde donde estés | 16.6 |
+| Las actividades | El motor de las actividades, suelto | 17.1, 17.4 |
+| Las actividades | Los sitios que ver, otra vez | 3.10, 8.6 |
+| Las actividades | El del día a día | 4.9, 8.6 |
+| Las actividades | El de las entradas | 14.7 |
+| Las actividades | El ritmo, otra vez | 4.10 |
+| Las actividades | El del calendario | 8.6 |
+| Las actividades | La puerta 9, otra vez | 4.9 |
+| Los requisitos | Tú, los papeles | 5.4, 17.2 |
+| Los requisitos | El de los papeles | 5.4 |
+| Los requisitos | Los plazos | 5.4 |
+| Los requisitos | Puerta 2: ¿algún papel bloquea? | 5.4 |
+| Los requisitos | El motor de los requisitos, suelto | 17.1, 17.2 |
+| Los requisitos | Sale tu tabla de papeles | 17.2 |
+| Los vuelos | Tú abres el transporte | 8.3, 10.7 |
+| Los vuelos | La búsqueda de transporte, otra vez | 4.4, 8.3 |
+| Los vuelos | La media de los días de alrededor | 3.7 |
+| Los vuelos | Tú lo verificas | 3.7, 16.5 |
+| Los vuelos | Quien lee tu captura | 16.5 |
+| Los vuelos | El que cruza | 8.3 |
+| Los vuelos | El de los papeles | 8.3 |
+| Los vuelos | Las puertas 2 y 6, otra vez | 8.3 |
+| Los vuelos | Tu elección | 8.1 |
+| Cambios | Tú cambias algo | 8.5 |
+| Cambios | Tú, la ruta con un mensaje | 16.6 |
+| Cambios | El impacto | 8.1 |
+| Cambios | Tu adelante | 8.5 |
+| Cambios | El de la ruta | 4.5, 16.6 |
+| Cambios | El del calendario | 8.5 |
+| Cambios | El de los papeles | 8.5 |
+| Cambios | El de las entradas | 14.7 |
+| Cambios | Las búsquedas, otra vez | 8.5 |
+| Cambios | El que cruza | 8.5 |
+| Cambios | El ritmo, otra vez | 4.10, 8.5 |
+| Cambios | La versión | 8.1 |
 | Cerrar el viaje | Tú, «Me quedo con este» | 8.4 |
 | Cerrar el viaje | Los precios de hoy | 8.4 |
 | Cerrar el viaje | El que explica | 8.4 |
@@ -443,16 +499,6 @@ Cada caja del flujo de la hoja, con el punto que la construye. La prueba del rep
 | La guía | La maqueta de la guía | 12.2, 12.3 |
 | La guía | Puerta 10: ¿la guía dice lo que dice el viaje? | 12.1 |
 | La guía | Sale tu guía | 12.2 |
-| Cambios | Tú cambias algo | 8.5 |
-| Cambios | El impacto | 8.1 |
-| Cambios | Tu adelante | 8.5 |
-| Cambios | El del calendario | 8.5 |
-| Cambios | El de los papeles | 8.5 |
-| Cambios | El de las entradas | 14.7 |
-| Cambios | Las búsquedas, otra vez | 8.5 |
-| Cambios | El que cruza | 8.5 |
-| Cambios | El ritmo, otra vez | 4.10, 8.5 |
-| Cambios | La versión | 8.1 |
 
 ## Las reglas de la obra
 
