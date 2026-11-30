@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join } from "node:path";
 import { topesDeInternet, USD_POR_BUSQUEDA } from "../data/internet.ts";
 import { ENTREGA, INTERNET, PASOS } from "../gates/puerta_metodo.ts";
-import { errorDeUnCortado, ordenDeApertura, type Gasto, type Lanzador } from "./asiento.ts";
+import { conSuClase, errorDeUnCortado, ordenDeApertura, sinRemedio, type Gasto, type Lanzador } from "./asiento.ts";
 import { guardarConsultado, loQueNoPuedeSalir, NADA_CONSULTADO, type Consultado } from "./consultado.ts";
 import { runDe, type Puesto } from "./puesto.ts";
 
@@ -169,14 +169,14 @@ export function peticionDe(puesto: Puesto, sena: string = randomBytes(8).toStrin
       partes.push({ texto: `${abre(`in/${ruta}`)}\n${readFileSync(archivo, "utf8")}\n${cierra}` });
     } else {
       // Lo que no se sabe mandar no se calla ni se recorta: se dice, y no se llama.
-      throw new Error(`en el material hay un archivo que no se sabe mandar a la IA: in/${ruta}`);
+      throw sinRemedio(new Error(`en el material hay un archivo que no se sabe mandar a la IA: in/${ruta}`));
     }
   }
   if (internet === null) return { contrato, partes };
   // Lo que no debe salir nunca en una búsqueda no se le da a un asiento que sale a internet.
   const noPuede = loQueNoPuedeSalir(partes.flatMap((x) => ("texto" in x ? [x.texto] : [])));
   if (noPuede !== null)
-    throw new Error(`el material de un asiento que sale a internet lleva ${noPuede}, y no se le manda`);
+    throw sinRemedio(new Error(`el material de un asiento que sale a internet lleva ${noPuede}, y no se le manda`));
   return { contrato, partes, internet };
 }
 
@@ -233,7 +233,8 @@ export function gastoDe(
   porBusqueda: number = USD_POR_BUSQUEDA,
 ): Gasto {
   const dicho = typeof r.usd === "number" && Number.isFinite(r.usd) && r.usd >= 0 ? r.usd : null;
-  if (dicho === null && precio === null) throw new Error("no se sabe lo que costó: ni lo dijo la IA ni hay precio");
+  if (dicho === null && precio === null)
+    throw sinRemedio(new Error("no se sabe lo que costó: ni lo dijo la IA ni hay precio"));
   const turnos = typeof r.turnos === "number" && Number.isInteger(r.turnos) && r.turnos > 0 ? r.turnos : 1;
   // Las búsquedas se cobran aparte: las que diga la IA y, si no lo dice, las que se ven en lo consultado.
   const dichas = typeof r.busquedas === "number" && Number.isFinite(r.busquedas) && r.busquedas >= 0;
@@ -252,7 +253,9 @@ export function precioDe(entorno: Record<string, string | undefined>): Precio {
   const entrada = Number(entorno.ELDORADO_PRECIO_ENTRADA);
   const salida = Number(entorno.ELDORADO_PRECIO_SALIDA);
   if (!(entrada > 0) || !(salida > 0) || !Number.isFinite(entrada + salida))
-    throw new Error("falta el precio de la IA en el entorno: ELDORADO_PRECIO_ENTRADA y ELDORADO_PRECIO_SALIDA");
+    throw sinRemedio(
+      new Error("falta el precio de la IA en el entorno: ELDORADO_PRECIO_ENTRADA y ELDORADO_PRECIO_SALIDA"),
+    );
   return { entrada, salida };
 }
 
@@ -294,7 +297,8 @@ export function lanzadorDirecto(pensar: Pensar, precio: Precio | null): Lanzador
       } catch {
         gasto = null;
       }
-      throw errorDeUnCortado(mensaje, gasto, cotaDeLoSinContar(parcial.sinContar, precio));
+      // Si quien piensa dijo que el fallo no tiene remedio (pasó de sus topes de internet), lo dice igual (16.1).
+      throw conSuClase(errorDeUnCortado(mensaje, gasto, cotaDeLoSinContar(parcial.sinContar, precio)), e);
     }
     const gasto = gastoDe(r, precio);
     const consultado = r.consultado ?? NADA_CONSULTADO;
@@ -306,12 +310,16 @@ export function lanzadorDirecto(pensar: Pensar, precio: Precio | null): Lanzador
     }
     // Un asiento que no tenía internet y salió, o que se pasó de sus topes, no entrega: algo falló en quien piensa.
     if (!peticion.internet && salio)
-      throw Object.assign(new Error("un asiento sin internet salió a internet"), { gasto });
+      throw sinRemedio(Object.assign(new Error("un asiento sin internet salió a internet"), { gasto }));
     if (peticion.internet) {
       if (consultado.busquedas.length > peticion.internet.busquedas)
-        throw Object.assign(new Error(`buscó más de ${peticion.internet.busquedas} veces, su tope`), { gasto });
+        throw sinRemedio(
+          Object.assign(new Error(`buscó más de ${peticion.internet.busquedas} veces, su tope`), { gasto }),
+        );
       if (consultado.paginas.length + consultado.fallidas.length > peticion.internet.paginas)
-        throw Object.assign(new Error(`abrió más de ${peticion.internet.paginas} páginas, su tope`), { gasto });
+        throw sinRemedio(
+          Object.assign(new Error(`abrió más de ${peticion.internet.paginas} páginas, su tope`), { gasto }),
+        );
     }
     // Una negativa o una respuesta cortada por larga no son una entrega: no se escribe nada en el puesto.
     if (r.fin === "refusal") throw Object.assign(new Error("la IA no quiso contestar"), { gasto });

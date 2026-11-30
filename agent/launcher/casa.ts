@@ -20,9 +20,18 @@ import { conducir } from "./conductor.ts";
 import { pararRun, sigue, type Estado, type Fuentes } from "./investigar.ts";
 import { guardarJson } from "./mesa.ts";
 import { porDondeVa } from "./pasos.ts";
-import { puestosDe } from "./puesto.ts";
+import { apartadas, tocaOtraLlamada, volverAMontar } from "./llamadas.ts";
+import { puestosDe, type Puesto } from "./puesto.ts";
 import { aplicarReintento } from "./reintentar.ts";
-import { acaboSinEntregar, apuntarTrabajo, gastoDe, gastoParaElTecho, trabajosDe, type EnMarcha } from "./trabajos.ts";
+import {
+  acaboSinEntregar,
+  apuntarTrabajo,
+  gastoDe,
+  gastoParaElTecho,
+  trabajosDe,
+  type EnMarcha,
+  type Trabajo,
+} from "./trabajos.ts";
 
 export const ADELANTE = "adelante.json";
 
@@ -157,9 +166,13 @@ function pasoDe(run: string, puesto: string): string {
 
 /**
  * Lo que quedó a medias si la casa se cortó con asientos trabajando: el que llegó a entregar está hecho, y el que
- * no, falló. Un puesto se lanza una sola vez: no se vuelve a lanzar por encima de lo que dejó escrito.
+ * no, falló. Un puesto se lanza una sola vez: no se vuelve a lanzar por encima de lo que dejó escrito. Al que falló
+ * así, como a cualquiera que no entregó por algo que se pasa solo, se le monta otra vez su puesto con lo mismo, si le
+ * queda su llamada de más y se puede gastar con lo de la cortada contado (16.1); la casa lo lanza después, como a
+ * cualquiera que espera.
  */
 function cerrarLosCortados(run: string, ahora: () => Date, o: AlLlevar): void {
+  const fallidos: { puesto: Puesto; trabajo: Trabajo }[] = [];
   const puestos = puestosDe(run);
   for (const t of trabajosDe(run)) {
     if (t.estado !== "queued" && t.estado !== "working") continue;
@@ -169,13 +182,24 @@ function cerrarLosCortados(run: string, ahora: () => Date, o: AlLlevar): void {
     const entregado = puesto !== undefined && existsSync(join(puesto.carpeta, "out", "delivery.json"));
     // Con la misma regla que lo que acaba en esta casa: una capa así cuenta su cota, si la hay (14.7).
     const cota = t.cota ?? cotaDelTrabajo(t.asiento, t.gasto, null, o);
-    apuntarTrabajo(run, {
+    const trabajo: Trabajo = {
       ...t,
       estado: entregado ? "done" : "failed",
       hasta: ahora().toISOString(),
       fallo: entregado ? null : "la casa se cortó mientras trabajaba",
       ...(cota === null ? {} : { cota }),
-    });
+    };
+    apuntarTrabajo(run, trabajo);
+    if (!entregado && puesto !== undefined) fallidos.push({ puesto, trabajo });
+  }
+  // Con el viaje ya hecho, lo que se cortó ya no le hace falta a nadie: no se le vuelve a llamar.
+  if (existsSync(join(run, "viaje.json"))) return;
+  for (const { puesto, trabajo } of fallidos) {
+    if (!tocaOtraLlamada(run, puesto, { sePasaSolo: true, fueraDeTope: false })) continue;
+    const adelante = adelanteDe(run);
+    const contado = gastoParaElTecho(run);
+    const sePuede = adelante !== null && (adelante.techo === null || (contado !== null && contado < adelante.techo));
+    if (sePuede) volverAMontar(run, puesto, trabajo);
   }
 }
 
@@ -202,10 +226,38 @@ async function llevarlo(run: string, f: Fuentes, lanzador: Lanzador, o: AlLlevar
   // Si el viajero pidió otra vuelta del paso que paró el run, es ahora cuando se quita la parada y se sigue.
   aplicarReintento(run);
 
+  /**
+   * Lanza un puesto y apunta su trabajo. Si acaba sin entregar por algo que se pasa solo, la casa le vuelve a llamar
+   * ella sola, con lo mismo, si le queda su llamada de más y se puede gastar con lo de la fallida ya contado (16.1).
+   */
   const lanzarUno = async (id: string): Promise<void> => {
-    const puesto = puestosDe(run).find((p) => p.id === id);
-    if (puesto === undefined) throw new Error(`falta el puesto ${id}`);
-    const base = { puesto: id, asiento: puesto.asiento, desde: ahora().toISOString(), hasta: null, gasto: null };
+    for (;;) {
+      const puesto = puestosDe(run).find((p) => p.id === id);
+      if (puesto === undefined) throw new Error(`falta el puesto ${id}`);
+      const { hecho, sePuede, apartable } = await llamarUnaVez(puesto);
+      // Con el viaje ya hecho, lo de detrás que no entregó ya no le hace falta a nadie: no se gasta otra llamada.
+      if (!sePuede || existsSync(join(run, "viaje.json"))) return;
+      // Lo gastado en la fallida cuenta ya, y con su cota, si la dijo: así el techo no se pasa por contar de menos.
+      apuntarTrabajo(run, apartable);
+      if (!sePuedeGastar() || volverAMontar(run, puesto, apartable) === null) {
+        apuntarTrabajo(run, hecho);
+        return;
+      }
+    }
+  };
+
+  /** Una llamada a un puesto, de punta a punta: lo que queda apuntado, y si le toca otra llamada. */
+  const llamarUnaVez = async (puesto: Puesto): Promise<{ hecho: Trabajo; sePuede: boolean; apartable: Trabajo }> => {
+    const id = puesto.id;
+    const llamada = apartadas(run, id) + 1;
+    const base = {
+      puesto: id,
+      asiento: puesto.asiento,
+      desde: ahora().toISOString(),
+      hasta: null,
+      gasto: null,
+      ...(llamada > 1 ? { llamada } : {}),
+    };
     apuntarTrabajo(run, { ...base, estado: "working", fallo: null });
     // Mientras trabaja, lo que su lanzador dice que lleva cuenta para el techo; si con ello se llega, las capas que
     // sigan trabajando se cortan: son opcionales, y el viaje sale sin ellas (14.7).
@@ -233,14 +285,20 @@ async function llevarlo(run: string, f: Fuentes, lanzador: Lanzador, o: AlLlevar
     const fallo = estado === "done" ? null : (r.error ?? "acabó sin dejar su entrega");
     // Una capa cuenta para el techo su cota, acabe como acabe (14.7).
     const cota = cotaDelTrabajo(puesto.asiento, r.gasto, r.cota, o);
-    apuntarTrabajo(run, {
+    const hecho: Trabajo = {
       ...base,
       estado,
       hasta: ahora().toISOString(),
       gasto: r.gasto,
       fallo,
       ...(cota === null ? {} : { cota }),
-    });
+    };
+    apuntarTrabajo(run, hecho);
+    // La llamada que se aparta cuenta para el techo lo que su lanzador dijo que pudo quedar sin contar, si lo dijo,
+    // sea o no de una capa: con ello se puede volver a llamar sin seguir a ciegas (16.1).
+    const deLaFallida = cota ?? (r.gasto?.cortado === true ? r.cota : null);
+    const apartable: Trabajo = deLaFallida === null ? hecho : { ...hecho, cota: deLaFallida };
+    return { hecho, apartable, sePuede: estado !== "done" && tocaOtraLlamada(run, puesto, r) };
   };
 
   /** Si se puede gastar: con el adelante del viajero y sin pasar de su techo, ni seguir a ciegas. */

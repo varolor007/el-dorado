@@ -30,6 +30,16 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**El 16.1, construido y junto (30-nov).** La casa vuelve a llamar una vez, ella sola, al asiento que no entrega por un
+fallo que se pasa solo (`agent/launcher/llamadas.ts`; la clase del fallo la dice quien lanza, en `asiento.ts`, `ia.ts` e
+`ia_de_claude_code.ts`), y vuelve a pedir una vez a las fuentes (`agent/tools/fuentes/http.ts` y `sitios.ts`, con sus
+números en `agent/data/fuentes.ts`). Lo apartado queda en `llamadas/` del run, y el acta lo cuenta en `vuelto_a_llamar`.
+La casa no pasa de seis asientos a la vez contando los de detrás (`LANZAMIENTOS_A_LA_VEZ`,
+`ELDORADO_ASIENTOS_A_LA_VEZ`). Sus pruebas, en `tests/code/volver_a_llamar.test.ts`; la prueba del diagnóstico, repetida
+al juntar, da el viaje hecho con un fallo en cada uno de los diez asientos. Falta ponerlo en el servidor del PM
+(`casa.sh actualizar`, desde la rama de todos, que no es la que tiene clonada) y verlo con IA de verdad. Lo del PM, en
+el registro.
+
 **La hoja y el plan, versión 3, juntos (30-nov, 0.8).** Mandan desde hoy. La hoja ya no va por momentos: sus once
 columnas son «lo que haces en El Dorado» (entre ellas el conductor, los requisitos y los vuelos, que no son un motor), y
 tiene apartados nuevos: «El conductor y los tres motores», «Los viajes de varias bases» y «Aparcado, y fuera». El plan

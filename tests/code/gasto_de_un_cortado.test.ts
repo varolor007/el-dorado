@@ -302,17 +302,22 @@ test("una capa cortada que dice lo gastado, con techo: el viaje sigue, y el tech
     assert.equal(t?.estado, "stopped");
     assert.deepEqual(t?.gasto, { ...HASTA_EL_CORTE, cortado: true });
     assert.equal(t?.cota, 0.1);
-    // Lo gastado cuenta lo del cortado, y dice que es de un cortado; para el techo, con lo que pudo quedar fuera.
+    // Se le acabó el tiempo, que se pasa solo: la casa le volvió a llamar una vez (16.1), y se volvió a cortar. La
+    // llamada apartada lleva lo suyo, y cuenta igual.
+    const apartada = trabajosDe(run).find((x) => x.puesto === "moverse-v1-llamada-1");
+    assert.deepEqual(apartada?.gasto, { ...HASTA_EL_CORTE, cortado: true });
+    assert.equal(apartada?.cota, 0.1);
+    // Lo gastado cuenta lo de los cortados, y dice que es de cortados; para el techo, con lo que pudo quedar fuera.
     const g = gastoDe(run);
     assert.equal(g.sabido, false);
-    assert.ok(cerca(g.deCortados, 0.2));
-    assert.ok(cerca(g.usd, sabidos(run) * GASTO.usd + 0.2));
-    assert.ok(cerca(gastoParaElTecho(run) ?? -1, sabidos(run) * GASTO.usd + 0.2 + 0.1));
+    assert.ok(cerca(g.deCortados, 0.4));
+    assert.ok(cerca(g.usd, sabidos(run) * GASTO.usd + 0.4));
+    assert.ok(cerca(gastoParaElTecho(run) ?? -1, sabidos(run) * GASTO.usd + 2 * (0.2 + 0.1)));
     // En el acta, y en la de su dueño, el trabajo dice que es de un cortado.
     const acta = actaDe(run);
     assert.equal(acta.trabajos.find((x) => x.puesto === "moverse-v1")?.cortado, true);
-    assert.ok(cerca(acta.total.de_cortados, 0.2));
-    assert.equal(actaDeCara(acta).trabajos.filter((x) => x.cortado).length, 1);
+    assert.ok(cerca(acta.total.de_cortados, 0.4));
+    assert.equal(actaDeCara(acta).trabajos.filter((x) => x.cortado).length, 2);
     assert.equal((leerJson(join(run, "viaje.json")) as Viaje).moverse?.falta, "late");
   });
 });
@@ -323,8 +328,9 @@ test("dos capas cortadas: cuentan las dos, y el viaje sale sin ellas", async () 
     const lanzador = cortanDiciendo(["getting-around", "local-knowledge"], HASTA_EL_CORTE, 0.1);
     const r = await llevar(run, fuentesInventadas(), lanzador, { tope });
     assert.equal(r.hecho, true);
-    assert.ok(cerca(gastoDe(run).deCortados, 0.4));
-    assert.ok(cerca(gastoParaElTecho(run) ?? -1, sabidos(run) * GASTO.usd + 2 * (0.2 + 0.1)));
+    // Cada una, con su llamada de más (16.1): cuatro cortes.
+    assert.ok(cerca(gastoDe(run).deCortados, 0.8));
+    assert.ok(cerca(gastoParaElTecho(run) ?? -1, sabidos(run) * GASTO.usd + 4 * (0.2 + 0.1)));
     const v = leerJson(join(run, "viaje.json")) as Viaje;
     assert.equal(v.moverse?.falta, "late");
     assert.equal(v.saber?.falta, "late");
@@ -384,6 +390,7 @@ test("una capa que la casa cierra por cortada lleva la misma regla: cuenta su co
     apuntarTrabajo(run, { ...t, estado: "working", gasto: null, hasta: null });
     rmSync(join(run, "puestos", "moverse-v1", "out", "delivery.json"), { force: true });
     await llevar(run, fuentesInventadas(), lanzadorDeMentira(), { tope, cota: () => 0.4 });
+    // Se cierra como fallida, con su cota. Con el viaje ya hecho, no se le vuelve a llamar: no hay a quién le falte.
     const cerrado = trabajosDe(run).find((x) => x.puesto === "moverse-v1");
     assert.equal(cerrado?.estado, "failed");
     assert.equal(cerrado?.cota, 0.4);

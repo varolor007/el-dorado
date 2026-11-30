@@ -10,6 +10,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { LO_MAS_DE_UNA_PAGINA, VUELTAS_CON_INTERNET } from "../data/internet.ts";
+import { sinRemedio } from "./asiento.ts";
 import type { Busqueda, Consultado, Pagina } from "./consultado.ts";
 import type { Internet, Parcial, Parte, Pensar, Peticion, Respuesta } from "./ia.ts";
 
@@ -41,7 +42,7 @@ export function mensajesDe(p: Peticion): Anthropic.MessageParam[] {
   const bloque = (parte: Parte): Anthropic.ContentBlockParam => {
     if ("texto" in parte) return { type: "text", text: parte.texto };
     if (!FOTOS.includes(parte.foto.tipo as TipoDeFoto))
-      throw new Error(`una foto de una clase que la IA no mira: ${parte.foto.tipo}`);
+      throw sinRemedio(new Error(`una foto de una clase que la IA no mira: ${parte.foto.tipo}`));
     return {
       type: "image",
       source: { type: "base64", media_type: parte.foto.tipo as TipoDeFoto, data: parte.foto.base64 },
@@ -126,11 +127,16 @@ function finDe(parada: Anthropic.Message["stop_reason"]): Respuesta["fin"] {
 
 /** Un fallo de la IA, dicho para quien lleva el run y sin nada de la clave dentro. */
 function falloDe(e: unknown): Error {
-  if (e instanceof Anthropic.AuthenticationError) return new Error("la IA no admite esa clave");
-  if (e instanceof Anthropic.PermissionDeniedError) return new Error("esa clave no tiene permiso para ese modelo");
-  if (e instanceof Anthropic.NotFoundError) return new Error("la IA no conoce el modelo que dice el entorno");
-  if (e instanceof Anthropic.RateLimitError) return new Error("la IA dice que se le pide demasiado seguido");
-  if (e instanceof Anthropic.BadRequestError) return new Error("la IA no admite lo que se le mandó");
+  // Los que no se pasan solos lo dicen (16.1): la clave, el permiso, el modelo, el límite y lo que no admite. Del
+  // límite, la librería ya espera y repite: si aun así lo dice, volver a llamar daría lo mismo.
+  if (e instanceof Anthropic.AuthenticationError) return sinRemedio(new Error("la IA no admite esa clave"));
+  if (e instanceof Anthropic.PermissionDeniedError)
+    return sinRemedio(new Error("esa clave no tiene permiso para ese modelo"));
+  if (e instanceof Anthropic.NotFoundError)
+    return sinRemedio(new Error("la IA no conoce el modelo que dice el entorno"));
+  if (e instanceof Anthropic.RateLimitError)
+    return sinRemedio(new Error("la IA dice que se le pide demasiado seguido"));
+  if (e instanceof Anthropic.BadRequestError) return sinRemedio(new Error("la IA no admite lo que se le mandó"));
   if (e instanceof Anthropic.APIUserAbortError) return new Error("la llamada a la IA se cortó");
   if (e instanceof Anthropic.APIConnectionError) return new Error("no se llega a la IA");
   if (e instanceof Anthropic.APIError) return new Error(`la IA contestó con un fallo ${e.status ?? "sin número"}`);

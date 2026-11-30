@@ -3,6 +3,7 @@
 // (Wikimedia Commons). No se guarda una base propia: se pide cada vez. Son datos libres y piden citar la fuente: cada
 // sitio la lleva. Aquí no se elige qué merece el tiempo del viajero: eso es de un asiento.
 
+import { OTRA_VEZ_A_UNA_FUENTE } from "../data/fuentes.ts";
 import { ATRACCION, BLANDAS, DIVISIONES, GENERICA, NO_SE_VA_A_VER, NUNCA_UN_SITIO, RAICES } from "../data/sitios.ts";
 import { nombreDeFuera } from "../gates/textos.ts";
 import type { Encuadre, Foto, Punto } from "../output/viaje.ts";
@@ -409,9 +410,9 @@ async function pedir(url: string, o: Salida): Promise<unknown> {
     try {
       r = await traer(url);
     } catch (error) {
-      // Sin respuesta a tiempo: se vuelve a pedir una vez, como con 502 y 504.
-      if (intento >= 2) throw error;
-      await dormir(5000);
+      // Sin respuesta, o no a tiempo: se vuelve a pedir una vez, como con un fallo suyo (16.1).
+      if (intento > OTRA_VEZ_A_UNA_FUENTE.veces) throw error;
+      await dormir(OTRA_VEZ_A_UNA_FUENTE.segundos * 1000);
       continue;
     }
     if (r.estado === 200) {
@@ -421,9 +422,12 @@ async function pedir(url: string, o: Salida): Promise<unknown> {
         throw new Error("los datos abiertos no contestan con datos");
       }
     }
-    // Con 502 y 504 la fuente estaba saturada o no acabó a tiempo: se vuelve a pedir una vez, no más.
+    // Con un fallo suyo (un 5xx) la fuente estaba saturada o no acabó a tiempo: se vuelve a pedir una vez, no más
+    // (16.1). El 503, como el 429, dice que se espere: se espera y se repite, unas pocas veces.
     const reintentable =
-      r.estado === 429 || r.estado === 503 || ((r.estado === 502 || r.estado === 504) && intento < 2);
+      r.estado === 429 ||
+      r.estado === 503 ||
+      (r.estado >= 500 && r.estado <= 599 && intento <= OTRA_VEZ_A_UNA_FUENTE.veces);
     if (!reintentable || intento >= intentos) throw new Error(`los datos abiertos contestan ${r.estado}`);
     await dormir(Math.min(60, r.esperar ?? 5 * intento) * 1000);
   }

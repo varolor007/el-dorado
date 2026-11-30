@@ -23,6 +23,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import { join } from "node:path";
+import { conSuClase, sinRemedio, type Gasto } from "./asiento.ts";
 import { paginaDeFuera, type Busqueda, type Consultado, type Pagina } from "./consultado.ts";
 import type { Internet, Parcial, Pensar, Respuesta } from "./ia.ts";
 import { mensajesDe, type ConQue } from "./ia_de_verdad.ts";
@@ -120,19 +121,41 @@ function tapado(texto: string, token: string | undefined): string {
     .slice(0, 200);
 }
 
-/** Por qué no contestó, por lo que dice: el límite de la cuenta, el token o lo demás. */
-function porQue(dicho: string): string {
+/**
+ * Por qué no contestó, por lo que dice: el límite de la cuenta, el token, el modelo o lo demás. Los tres primeros no
+ * se pasan solos, y lo dice (16.1): volver a llamar daría lo mismo. Lo demás, sí.
+ */
+function porQue(dicho: string): { texto: string; sinRemedio: boolean } {
   if (
     /usage limit|rate limit|hit your limit|limit reached|out of (extra )?usage|spend limit|5-hour limit|quota/i.test(
       dicho,
     )
   )
-    return "a la cuenta de Claude de la casa se le ha acabado el límite de uso por ahora";
+    return { texto: "a la cuenta de Claude de la casa se le ha acabado el límite de uso por ahora", sinRemedio: true };
   if (/oauth|token|log ?in|not logged|authenticat|unauthori[sz]ed|\b401\b|\b403\b|invalid api key/i.test(dicho))
-    return "Claude Code no admite el token de la cuenta de la casa";
+    return { texto: "Claude Code no admite el token de la cuenta de la casa", sinRemedio: true };
   if (/model/i.test(dicho) && /not (found|available|exist)|unknown|invalid/i.test(dicho))
-    return "Claude Code no conoce el modelo que dice el entorno";
-  return "Claude Code no llegó a contestar";
+    return { texto: "Claude Code no conoce el modelo que dice el entorno", sinRemedio: true };
+  return { texto: "Claude Code no llegó a contestar", sinRemedio: false };
+}
+
+/**
+ * Lo que costó un resultado que es un fallo, si lo dice (16.1): con ello, lo gastado en una llamada que no entregó
+ * sigue contando, y el techo del viajero deja volver a llamar sin seguir a ciegas. Si no lo dice, nada.
+ */
+function gastoDelFallo(resultado: Record<string, unknown>): { gasto: Gasto } | Record<string, never> {
+  const usd = resultado.total_cost_usd;
+  if (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0) return {};
+  const uso = objeto(resultado.usage) ?? {};
+  const turnos = resultado.num_turns;
+  return {
+    gasto: {
+      turnos: typeof turnos === "number" && Number.isInteger(turnos) && turnos > 0 ? turnos : 1,
+      entrada: numero(uso.input_tokens) + numero(uso.cache_creation_input_tokens) + numero(uso.cache_read_input_tokens),
+      salida: numero(uso.output_tokens),
+      usd,
+    },
+  };
 }
 
 const numero = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : 0);
@@ -244,7 +267,12 @@ export function leerSalida(salida: string, token?: string, internet = false): Re
   if (resultado.is_error === true || resultado.subtype !== "success") {
     const motivo = [dicho, ...errores, String(resultado.subtype ?? "")].join(" ");
     const detalle = tapado(motivo, token);
-    throw new Error(`${porQue(motivo)}${detalle === "" ? "" : ` (${detalle})`}`);
+    const por = porQue(motivo);
+    const error = Object.assign(
+      new Error(`${por.texto}${detalle === "" ? "" : ` (${detalle})`}`),
+      gastoDelFallo(resultado),
+    );
+    throw por.sinRemedio ? sinRemedio(error) : error;
   }
   const usd = resultado.total_cost_usd;
   if (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0) throw new Error("Claude Code no dijo lo que costó");
@@ -350,7 +378,7 @@ export function pensarConClaudeCode(o: OpcionesDeClaudeCode): Pensar {
   return async (p, corte) => {
     const entorno = o.entorno ?? process.env;
     const token = o.token;
-    if (token.trim() === "") throw new Error("falta el token de la cuenta de Claude de la casa");
+    if (token.trim() === "") throw sinRemedio(new Error("falta el token de la cuenta de Claude de la casa"));
     // Lo que se le manda se monta antes de lanzar nada: una foto que no se sabe mandar no gasta una vuelta.
     const mensaje = JSON.stringify({
       type: "user",
@@ -370,6 +398,8 @@ export function pensarConClaudeCode(o: OpcionesDeClaudeCode): Pensar {
       return await new Promise<Respuesta>((resuelve, falla) => {
         let acabado = false;
         let porQueSeCorto: string | null = null;
+        // Si se le cortó por pasar de sus topes o pedir lo que no tiene, no se le vuelve a llamar (16.1).
+        let cortadoSinRemedio = false;
         const trozos: Buffer[] = [];
         let peso = 0;
         const internet = p.internet ?? null;
@@ -415,17 +445,21 @@ export function pensarConClaudeCode(o: OpcionesDeClaudeCode): Pensar {
               continue;
             }
             const motivo = contar(suceso);
-            if (motivo !== null) return cortar(motivo);
+            if (motivo !== null) {
+              if (porQueSeCorto === null && !acabado) cortadoSinRemedio = true;
+              return cortar(motivo);
+            }
           }
         });
         // Si deja de leer su entrada antes de tiempo, lo que cuenta es cómo acaba, no el fallo al escribirle.
         hijo.stdin.on("error", () => undefined);
         hijo.on("error", (e: NodeJS.ErrnoException) => {
           acaba();
+          // Sin Claude Code en la máquina no hay a quién volver a llamar; si no se pudo lanzar, puede pasarse (16.1).
           falla(
-            new Error(
-              e.code === "ENOENT" ? "no se encuentra Claude Code en esta máquina" : "no se pudo lanzar Claude Code",
-            ),
+            e.code === "ENOENT"
+              ? sinRemedio(new Error("no se encuentra Claude Code en esta máquina"))
+              : new Error("no se pudo lanzar Claude Code"),
           );
         });
         hijo.on("close", (codigo) => {
@@ -436,13 +470,17 @@ export function pensarConClaudeCode(o: OpcionesDeClaudeCode): Pensar {
             return falla(
               Object.assign(new Error(porQueSeCorto), {
                 parcial: parcialDeClaudeCode(Buffer.concat(trozos).toString("utf8"), internet !== null),
+                ...(cortadoSinRemedio ? { sinRemedio: true as const } : {}),
               }),
             );
           try {
             resuelve(leerSalida(Buffer.concat(trozos).toString("utf8"), token, internet !== null));
           } catch (e) {
             const motivo = e instanceof Error ? e.message : "Claude Code no dio su resultado";
-            falla(new Error(codigo === 0 ? motivo : `${motivo}; salió con ${codigo ?? "una señal"}`));
+            // Con lo que dijo que costó y con su clase, si los dijo (16.1).
+            const gasto = (e as { gasto?: Gasto } | null)?.gasto;
+            const error = new Error(codigo === 0 ? motivo : `${motivo}; salió con ${codigo ?? "una señal"}`);
+            falla(conSuClase(gasto === undefined ? error : Object.assign(error, { gasto }), e));
           }
         });
         hijo.stdin.end(`${mensaje}\n`);

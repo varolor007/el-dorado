@@ -43,14 +43,15 @@ import { impactoDe, type EstimadoPorAsiento, type Impacto } from "../scripts/imp
 import type { TablaDeCaminos } from "../tools/caminos.ts";
 import { elegirFotos } from "../tools/fotos.ts";
 import type { Minimos } from "../tools/fuentes/tipos.ts";
-import { lanzarAsiento, ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
+import { ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
 import { sinPalabras } from "./escuchar.ts";
 import { apuntar, guardarJson, leerVersion, viajesDe, type ViajeEnLaMesa } from "./mesa.ts";
 import { DIRECCIONES, materialDe, type Quien, type Recogido } from "./mirar.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
 import { loPedidoDe, rehechoDe } from "./rehacer.ts";
-import { acaboSinEntregar, apuntarTrabajo, gastoDe, trabajosDe } from "./trabajos.ts";
+import { lanzarConOtraLlamada } from "./llamadas.ts";
+import { acaboSinEntregar, gastoDe, trabajosDe } from "./trabajos.ts";
 
 const ASIENTO = "lodging-viewer";
 const hay = (carpeta: string, nombre: string): boolean => existsSync(join(carpeta, nombre));
@@ -500,13 +501,16 @@ export async function llevarLaPregunta(
       return parar(carpeta, [{ donde: "spend", que: "lo gastado llegó al techo que aceptó el viajero, o no se sabe" }]);
     const puesto = puestosDe(carpeta).find((p) => p.id === e.espera);
     if (puesto === undefined) throw new Error(`falta el puesto ${e.espera}`);
-    const base = { puesto: puesto.id, asiento: puesto.asiento, desde: ahora().toISOString(), hasta: null, gasto: null };
-    apuntarTrabajo(carpeta, { ...base, estado: "working", fallo: null });
-    const r = await lanzarAsiento(puesto, lanzador, o.tope ?? TOPE_DE_UN_ASIENTO);
-    const entregado = existsSync(join(puesto.carpeta, "out", "delivery.json"));
-    const estado = r.fueraDeTope ? "stopped" : r.error !== null || !entregado ? "failed" : "done";
-    const fallo = estado === "done" ? null : (r.error ?? "acabó sin dejar su entrega");
-    apuntarTrabajo(carpeta, { ...base, estado, hasta: ahora().toISOString(), gasto: r.gasto, fallo });
+    // Si no entrega por algo que se pasa solo, se le llama otra vez, con lo mismo y bajo el mismo techo (16.1).
+    const puedeGastar = (): boolean => {
+      const g = gastoDe(carpeta);
+      return adelante.techo === null || (g.sabido && g.usd < adelante.techo);
+    };
+    await lanzarConOtraLlamada(carpeta, puesto, lanzador, {
+      ahora,
+      tope: o.tope ?? TOPE_DE_UN_ASIENTO,
+      puedeGastar,
+    });
   }
   const e = siguePregunta(v, n);
   return e.estado === "working" ? parar(carpeta, [{ donde: "house", que: "la respuesta no salió en sus vueltas" }]) : e;

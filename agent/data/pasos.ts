@@ -69,3 +69,19 @@ export function topeDe(asiento: string, tope: { segundos: number }): { segundos:
 }
 export const ASIENTOS_A_LA_VEZ = 6;
 export const VUELTAS_DE_LA_CASA = 40;
+
+/**
+ * Las llamadas de más a un asiento que acabó sin entregar por algo que puede pasarse solo (16.1): no contestó, el
+ * proceso murió, se le acabó su tope de tiempo o el filtro del modelo marcó el mensaje. La casa le monta otra vez su
+ * puesto, con el mismo contrato y el mismo material, y lo lanza ella sola antes de parar o de dar lo suyo por perdido.
+ * No es una vuelta: una vuelta lleva lo que estaba mal de una entrega, y esta llamada no tuvo entrega que mirar.
+ */
+export const LLAMADAS_DE_MAS = 1;
+
+/**
+ * Lo más que tiene en marcha la casa a la vez, contando lo que corre por detrás y los demás momentos (16.1): cada
+ * lanzamiento es un proceso de la IA, y la casa tiene la memoria que tiene. Lo de detrás no frena el camino: solo
+ * espera su hueco. Se puede bajar desde el entorno, nunca subir, con la variable que va debajo.
+ */
+export const LANZAMIENTOS_A_LA_VEZ = 6;
+export const VARIABLE_DE_LOS_LANZAMIENTOS = "ELDORADO_ASIENTOS_A_LA_VEZ";

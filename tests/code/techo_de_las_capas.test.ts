@@ -39,11 +39,16 @@ test("una capa cortada por su tope, con techo: se da por perdida, se sigue y cue
     assert.equal(t?.estado, "stopped");
     assert.equal(t?.gasto, null);
     assert.equal(t?.cota, 0.4);
-    // Lo gastado no se inventa: lo que se sabe, aparte; para el techo, con la cota.
+    // Se le volvió a llamar una vez, porque se le acabó el tiempo (16.1), y se volvió a cortar: las dos cuentan.
+    const apartada = trabajosDe(run).find((x) => x.puesto === "moverse-v1-llamada-1");
+    assert.equal(apartada?.estado, "stopped");
+    assert.equal(apartada?.cota, 0.4);
+    assert.equal(t?.llamada, 2);
+    // Lo gastado no se inventa: lo que se sabe, aparte; para el techo, con la cota de cada llamada.
     const sabidos = trabajosDe(run).filter((x) => x.gasto !== null).length;
     assert.equal(gastoDe(run).sabido, false);
     assert.ok(Math.abs(gastoDe(run).usd - sabidos * GASTO.usd) < 1e-9);
-    assert.ok(Math.abs((gastoParaElTecho(run) ?? 0) - (sabidos * GASTO.usd + 0.4)) < 1e-9);
+    assert.ok(Math.abs((gastoParaElTecho(run) ?? 0) - (sabidos * GASTO.usd + 0.8)) < 1e-9);
     // El viaje sale sin ella, y lo dice.
     const v = leerJson(join(run, "viaje.json")) as Viaje;
     assert.equal(v.moverse?.falta, "late");

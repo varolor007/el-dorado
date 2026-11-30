@@ -494,10 +494,12 @@ test("un run parado: el conductor lo cuenta por claves, y el acta del run la pid
       assert.deepEqual(
         acta.cuerpo.record.trabajos
           .filter((t: Objeto) => t.paso !== "calendar" && t.paso !== "papers")
-          .map((t: Objeto) => [t.paso, t.vuelta, t.estado]),
+          .map((t: Objeto) => [t.paso, t.vuelta, t.llamada, t.estado]),
         [
-          ["route", 1, "failed"],
-          ["conductor", 1, "done"],
+          // La casa le volvió a llamar una vez (16.1), y tampoco entregó: después, el conductor.
+          ["route", 1, 1, "failed"],
+          ["route", 1, 2, "failed"],
+          ["conductor", 1, 1, "done"],
         ],
       );
       // Ni el porqué de un fallo, ni una ruta del disco, ni el nombre de un asiento o de un puesto.

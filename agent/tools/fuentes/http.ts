@@ -1,6 +1,8 @@
 // La única salida a internet de las fuentes. Las claves no están en el código ni en el repositorio: se leen del
 // entorno y, donde un proxy las pone solo, viaja un valor de relleno que el proxy cambia por la de verdad.
 
+import { OTRA_VEZ_A_UNA_FUENTE } from "../../data/fuentes.ts";
+
 export type Pedido = {
   metodo?: "GET" | "POST";
   cuerpo?: unknown;
@@ -35,6 +37,12 @@ export const REINTENTOS = { veces: 3, segundos: [2, 6, 15], tope: 30 };
 /** Para las pruebas: cómo se espera. */
 export const reloj = { dormir: (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)) };
 
+/** Si la red no siguió una redirección porque se le dijo que no (con la clave dentro): no es un corte. */
+function esUnaRedireccion(e: unknown): boolean {
+  const causa = (e as { cause?: { message?: unknown } } | null)?.cause;
+  return typeof causa?.message === "string" && /redirect/i.test(causa.message);
+}
+
 export async function pedirJson(fuente: string, url: string, p: Pedido = {}): Promise<unknown> {
   // Un pedido con cabeceras lleva la clave de su fuente: los tres enchufes la mandan así en cada pedido, y son los
   // únicos que mandan alguna (los datos abiertos salen por su propia puerta, en `tools/sitios.ts`, y sin clave). Si
@@ -42,8 +50,17 @@ export async function pedirJson(fuente: string, url: string, p: Pedido = {}): Pr
   // llevan su propio nombre. Por eso, con cabeceras, una redirección no se sigue: es un fallo de la fuente. Sin
   // cabeceras no viaja nada que guardar, y se pide como siempre, redirija o no.
   const conClave = Object.keys(p.cabeceras ?? {}).length > 0;
+  // Las veces de más que se le ha pedido por un fallo que se pasa solo (16.1): un corte, un tiempo agotado o un 5xx.
+  let otra = 0;
+  const otraVez = async (): Promise<boolean> => {
+    if (otra >= OTRA_VEZ_A_UNA_FUENTE.veces) return false;
+    otra++;
+    await reloj.dormir(OTRA_VEZ_A_UNA_FUENTE.segundos * 1000);
+    return true;
+  };
   for (let intento = 0; ; intento++) {
     let respuesta: Response;
+    let texto: string;
     try {
       respuesta = await fetch(url, {
         method: p.metodo ?? "GET",
@@ -52,10 +69,12 @@ export async function pedirJson(fuente: string, url: string, p: Pedido = {}): Pr
         signal: AbortSignal.timeout(p.esperaMs ?? 60_000),
         ...(conClave ? { redirect: "error" as const } : {}),
       });
+      texto = await respuesta.text();
     } catch (e) {
+      // Una redirección que no se sigue no es un corte: pedirla otra vez daría lo mismo.
+      if (!esUnaRedireccion(e) && (await otraVez())) continue;
       throw new ErrorDeFuente(fuente, 0, `no responde (${(e as Error).message})`);
     }
-    const texto = await respuesta.text();
     // Si la fuente dice que se le pide demasiado seguido, se espera lo que diga, o un poco más cada vez, y se repite.
     if ((respuesta.status === 429 || respuesta.status === 503) && intento < REINTENTOS.veces) {
       const dicho = Number(respuesta.headers.get("retry-after"));
@@ -63,6 +82,8 @@ export async function pedirJson(fuente: string, url: string, p: Pedido = {}): Pr
       await reloj.dormir(Math.min(segundos, REINTENTOS.tope) * 1000);
       continue;
     }
+    // Un fallo suyo (un 5xx; el 503 ya se esperó arriba) se pide otra vez, una sola. Un 4xx no: se le pidió mal.
+    if (respuesta.status >= 500 && respuesta.status !== 503 && (await otraVez())) continue;
     if (!respuesta.ok) throw new ErrorDeFuente(fuente, respuesta.status, texto.slice(0, 300));
     try {
       return JSON.parse(texto);

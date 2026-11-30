@@ -153,6 +153,8 @@ test("si de un asiento no se sabe lo que gastó y hay techo, no se sigue a ciega
 });
 
 test("un asiento que falla sin entregar para la investigación y dice cuál: no se lanza otra vez", async () => {
+  // «calla» dice lo que gastó: la casa le vuelve a llamar una vez (16.1), y como vuelve a callar, para. «rompe» no lo
+  // dice: con techo no se sigue a ciegas, y no se le vuelve a llamar.
   for (const falla of ["rompe", "calla"] as const) {
     await conRun(async (run) => {
       darElAdelante(run, 5);
@@ -165,12 +167,18 @@ test("un asiento que falla sin entregar para la investigación y dice cuál: no 
       assert.equal(r.parado?.rojos[0].donde, "ruta-v1");
       assert.equal(r.parado?.rojos[0].que, falla === "rompe" ? "la IA no contestó" : "acabó sin dejar su entrega");
       await esperarLoDeDetras(run);
-      assert.deepEqual(estados(run), { "calendario-v1": "done", "papeles-v1": "done", "ruta-v1": "failed" });
+      const llamada = falla === "calla" ? { "ruta-v1-llamada-1": "failed" } : {};
+      assert.deepEqual(estados(run), {
+        "calendario-v1": "done",
+        "papeles-v1": "done",
+        "ruta-v1": "failed",
+        ...llamada,
+      });
       // Lo que gastó hasta fallar también cuenta.
       assert.deepEqual(trabajosDe(run).find((t) => t.puesto === "ruta-v1")?.gasto, falla === "calla" ? GASTO : null);
       const otra = await llevar(run, fuentesInventadas(), lanzador, sin);
       assert.equal(otra.parado?.en, "route");
-      assert.equal(lanzador.ordenes.length, 3);
+      assert.equal(lanzador.ordenes.length, falla === "calla" ? 4 : 3);
     });
   }
 });
@@ -200,12 +208,15 @@ test("si uno de los que miran falla, el viaje se hace igual: ese alojamiento que
     assert.deepEqual(r.parado, null);
     assert.equal(r.hecho, true);
     assert.equal(estados(run)["a3-p1"], "failed");
-    // Lo que gastó hasta fallar cuenta en el total, que por eso se sabe entero.
+    // Falló las dos llamadas (16.1): la apartada queda con lo suyo.
+    assert.equal(estados(run)["a3-p1-llamada-1"], "failed");
+    // Lo que gastó hasta fallar cuenta en el total, que por eso se sabe entero: las dos llamadas.
     assert.deepEqual(trabajosDe(run).find((t) => t.puesto === "a3-p1")?.gasto, GASTO);
+    assert.deepEqual(trabajosDe(run).find((t) => t.puesto === "a3-p1-llamada-1")?.gasto, GASTO);
     assert.equal(r.gasto.sabido, true);
-    assert.equal(r.gasto.turnos, 42);
+    assert.equal(r.gasto.turnos, 45);
     assert.equal(Object.values(estados(run)).filter((e) => e === "done").length, 13);
-    assert.equal(lanzador.ordenes.length, 14);
+    assert.equal(lanzador.ordenes.length, 15);
     // Se dice, aunque se dijera en una vuelta de antes; y en lo que se cuenta en vivo, ese alojamiento se empezó a
     // mirar y no se acabó.
     const suyo = leerJson(join(run, "mirar.json")).quienes.find((q: Objeto) => q.puesto === "a3-p1");
@@ -241,9 +252,10 @@ test("si la casa se cortó con un asiento trabajando, al volver lo cierra: hecho
     gasto: null,
     fallo: null,
   });
-  // No llegó a entregar: falló, y la investigación se para sin lanzarlo otra vez sobre lo que dejó.
+  // No llegó a entregar y no se sabe lo que gastó: falló y, con techo, no se le vuelve a llamar a ciegas. La
+  // investigación se para sin lanzarlo otra vez sobre lo que dejó.
   await conRun(async (run) => {
-    darElAdelante(run, null);
+    darElAdelante(run, 5);
     await sigue(run, fuentesInventadas());
     trabaja(run, "papeles-v1");
     await sigue(run, fuentesInventadas());
@@ -254,6 +266,21 @@ test("si la casa se cortó con un asiento trabajando, al volver lo cierra: hecho
     assert.equal(trabajosDe(run)[0].fallo, "la casa se cortó mientras trabajaba");
     assert.equal(r.parado?.en, "route");
     assert.deepEqual(lanzador.ordenes, []);
+  });
+  // Sin techo, el que no llegó a entregar tiene su llamada de más (16.1): se aparta lo que dejó, se le monta otra vez
+  // su puesto con lo mismo, y la investigación sigue hasta el final.
+  await conRun(async (run) => {
+    darElAdelante(run, null);
+    await sigue(run, fuentesInventadas());
+    trabaja(run, "papeles-v1");
+    await sigue(run, fuentesInventadas());
+    apuntarTrabajo(run, cortado(run));
+    const r = await llevar(run, fuentesInventadas(), lanzadorDeMentira(), { conductor: false });
+    assert.equal(r.hecho, true);
+    assert.equal(estados(run)["ruta-v1-llamada-1"], "failed");
+    assert.equal(estados(run)["ruta-v1"], "done");
+    assert.equal(trabajosDe(run).find((t) => t.puesto === "ruta-v1")?.llamada, 2);
+    assert.ok(existsSync(join(run, "llamadas", "ruta-v1-llamada-1", "puesto")));
   });
   // Llegó a entregar: está hecho, y la investigación sigue hasta el final sin volver a lanzarlo.
   await conRun(async (run) => {
