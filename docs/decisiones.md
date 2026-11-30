@@ -865,6 +865,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   sin coste es dar a las acciones de la casa (16.2) forma de motor, cada una con lo mínimo que pide y sin exigir un
   viaje entero; la propuesta en la hoja, cuando el PM lo diga.
 
+- **Los vuelos, sin fuente en vivo** (el PM: «se sacan si hay de lo que tenemos, si no se hace una media de los días
+  alrededor y siempre se pide verificar al usuario y listo, que busque en google flights o un comparador y aporte una
+  captura con la información»; «no se puede usar como buscador de vuelos [...] más que el posterior cruce con todo el
+  viaje en general y alternativas»). Cierra el 3.7: precio guardado si lo hay; si no, una media de los días de
+  alrededor, dicha como cuenta; siempre se pide verificar; y el viajero puede aportar su captura, que se lee y entra
+  como suya (16.5). De los motores sueltos, los vuelos quedan fuera.
+
 ## Pendientes
 
 - **Del conductor, contigo en cada pantalla** (firmado el 30-nov; bloque 16). Lo suyo del 16.8 quedó con lo de partida,
