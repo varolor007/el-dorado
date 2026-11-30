@@ -4,6 +4,7 @@
 
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -94,6 +95,28 @@ export function montarPuesto(run: string, id: string, asiento: string, piezas: P
   mkdirSync(dirname(sello), { recursive: true });
   const apuntado: Sello = { asiento, archivos: huella(carpeta) };
   // El sello, de una vez: escrito aparte y con su nombre al final, para que un corte no deje medio sello.
+  writeFileSync(`${sello}.a-medias`, JSON.stringify(apuntado, null, 2));
+  renameSync(`${sello}.a-medias`, sello);
+  return { id, asiento, carpeta, sello };
+}
+
+/**
+ * Monta otra vez un puesto con el contrato y el material de otro, que ya se apartó (16.1): con el mismo nombre, la
+ * salida vacía y su sello nuevo. Es la segunda llamada a un asiento que no entregó: lo que se le da es lo mismo.
+ */
+export function montarOtraVez(run: string, id: string, asiento: string, desde: string): Puesto {
+  if (dentroDelRepositorio(run)) throw new Error("un puesto no puede estar dentro del repositorio");
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`el nombre del puesto no vale: ${id}`);
+  const carpeta = join(resolve(run), "puestos", id);
+  const sello = join(resolve(run), "sellos", `${id}.json`);
+  if (existsSync(carpeta) || existsSync(sello)) throw new Error(`el puesto ${id} ya existe`);
+  for (const parte of ["contract", "in"]) {
+    if (existsSync(join(desde, parte))) cpSync(join(desde, parte), join(carpeta, parte), { recursive: true });
+    else mkdirSync(join(carpeta, parte), { recursive: true });
+  }
+  mkdirSync(join(carpeta, "out"));
+  mkdirSync(dirname(sello), { recursive: true });
+  const apuntado: Sello = { asiento, archivos: huella(carpeta) };
   writeFileSync(`${sello}.a-medias`, JSON.stringify(apuntado, null, 2));
   renameSync(`${sello}.a-medias`, sello);
   return { id, asiento, carpeta, sello };

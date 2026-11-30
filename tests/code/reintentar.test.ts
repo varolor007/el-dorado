@@ -328,10 +328,13 @@ test("un corte de la casa a medio reintento: la pulsación siguiente lo acaba, s
     const r = await llevar(run, fuentesInventadas(), lanzador, { conductor: false });
     assert.equal(r.hecho, true);
     assert.equal(leerJson(join(run, REINTENTOS)).length, 1);
-    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("ruta")).length, 2);
+    // La primera vuelta, dos veces (la casa le volvió a llamar, 16.1), y la que pidió el viajero.
+    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("ruta")).length, 3);
   });
-  // Cortada con la vuelta nueva trabajando: al llevarla otra vez se da por fallida, para, y se puede volver a pedir.
-  // Sin techo, como lo da la web: con uno, lo que gastó la vuelta cortada no se sabe y la casa no sigue a ciegas.
+  // Cortada con la vuelta nueva trabajando: al llevarla otra vez se da por fallida y, como un corte de la casa se pasa
+  // solo, se le monta otra vez su puesto con lo mismo y se le vuelve a llamar una vez (16.1), sin contar otra
+  // pulsación ni llamar otra vez al conductor. Sin techo, como lo da la web: con uno, lo que gastó la vuelta cortada
+  // no se sabe y la casa no sigue a ciegas.
   await conRun(async (run) => {
     darElAdelante(run, null);
     const lanzador = lanzadorConGuion({ puesto: (id) => (id === "ruta-v1" ? "rompe" : "bien") });
@@ -348,16 +351,15 @@ test("un corte de la casa a medio reintento: la pulsación siguiente lo acaba, s
       gasto: null,
       fallo: null,
     });
-    const parado = await llevar(run, fuentesInventadas(), lanzador);
-    assert.equal(parado.parado?.en, "route");
-    assert.equal(actaDe(run).parada?.puesto, "ruta-v2");
-    assert.equal(actaDe(run).parada?.clase, "seat_did_not_finish");
-    // Sin el conductor otra vez, y sin relanzar la vuelta cortada.
-    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("conductor")).length, 1);
-    assert.ok(!lanzador.lanzados.includes("ruta-v2"));
-    assert.equal(reintentar(run).puesto, "ruta-v3");
     const r = await llevar(run, fuentesInventadas(), lanzador);
     assert.equal(r.hecho, true);
+    const cortada = trabajosDe(run).find((t) => t.puesto === "ruta-v2-llamada-1");
+    assert.equal(cortada?.estado, "failed");
+    assert.equal(cortada?.fallo, "la casa se cortó mientras trabajaba");
+    assert.equal(trabajosDe(run).find((t) => t.puesto === "ruta-v2")?.llamada, 2);
+    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("conductor")).length, 1);
+    assert.equal(lanzador.lanzados.filter((p) => p === "ruta-v2").length, 1);
+    assert.equal(leerJson(join(run, REINTENTOS)).length, 1);
   });
 });
 
@@ -380,7 +382,8 @@ test("los que miran alojamientos: la vuelta nueva ocupa su sitio en la lista y s
     assert.equal(reintentar(run).puesto, "sitios-v2");
     const r = await llevar(run, fuentesInventadas(), lanzador, { conductor: false });
     assert.equal(r.hecho, true);
-    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("a2-p1")).length, 2);
+    // El que mira, dos veces la primera (la casa le volvió a llamar, 16.1), y la vuelta que pidió el viajero.
+    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("a2-p1")).length, 3);
     const a2 = leerJson(join(run, "como_es.json")).alojamientos[1];
     assert.equal(a2.pasadas[0].puesto, "a2-p1-v2");
     assert.equal(a2.pasadas[0].comoEs.verde, true);

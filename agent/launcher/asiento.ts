@@ -4,6 +4,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { LANZAMIENTOS_A_LA_VEZ, VARIABLE_DE_LOS_LANZAMIENTOS } from "../data/pasos.ts";
 import { puertaMetodo, type VeredictoDelMetodo } from "../gates/puerta_metodo.ts";
 import { abiertas, intentadas, leerConsultadoEnSusVueltas } from "./consultado.ts";
 import { leerSello, type Puesto } from "./puesto.ts";
@@ -55,6 +56,51 @@ export function errorDeUnCortado(mensaje: string, gasto: Gasto | null, cota: num
   return Object.assign(new Error(mensaje), { gasto: { ...gasto, cortado: true as const }, cota: vale ? cota : null });
 }
 
+/**
+ * Un fallo que no se pasa solo (16.1): volver a llamar al asiento daría lo mismo. Lo dice quien lo lanza, marcando su
+ * error, y no se adivina por el texto: falta el token o no se admite, se acabó el límite de uso de la cuenta, no se
+ * conoce el modelo, el material no se sabe mandar, falta el precio, salió a internet sin tenerlo o pasó de sus topes.
+ * Lo que no lleva la marca (no contestó, el proceso murió, se le acabó el tiempo, el filtro del modelo) se pasa solo.
+ */
+export function sinRemedio<E extends Error>(e: E): E {
+  return Object.assign(e, { sinRemedio: true as const });
+}
+
+/** Si un error lleva la marca de los que no se pasan solos. */
+export function esSinRemedio(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { sinRemedio?: unknown }).sinRemedio === true;
+}
+
+/** Un error nuevo que lleva la marca del de antes, si la llevaba: al envolver un fallo, su clase no se pierde. */
+export function conSuClase<E extends Error>(nuevo: E, antes: unknown): E {
+  return esSinRemedio(antes) ? sinRemedio(nuevo) : nuevo;
+}
+
+// Lo que tiene en marcha esta casa, contando todo lo que lanza, por delante y por detrás (16.1): quien llega cuando
+// no hay hueco, espera a que alguien acabe. El hueco se pasa de mano en mano, en el orden en que se pidió.
+let enMarcha = 0;
+const enCola: (() => void)[] = [];
+
+/** Cuántos lanzamientos a la vez deja la casa: los de partida, o menos si lo dice el entorno. Nunca más. */
+export function lanzamientosALaVez(entorno: Record<string, string | undefined> = process.env): number {
+  const dicho = Number(entorno[VARIABLE_DE_LOS_LANZAMIENTOS]);
+  return Number.isInteger(dicho) && dicho >= 1 ? Math.min(dicho, LANZAMIENTOS_A_LA_VEZ) : LANZAMIENTOS_A_LA_VEZ;
+}
+
+async function suHueco(): Promise<void> {
+  if (enMarcha < lanzamientosALaVez()) {
+    enMarcha++;
+    return;
+  }
+  await new Promise<void>((r) => enCola.push(r));
+}
+
+function dejarSuHueco(): void {
+  const siguiente = enCola.shift();
+  if (siguiente !== undefined) siguiente();
+  else enMarcha = Math.max(0, enMarcha - 1);
+}
+
 export type Resultado = {
   puesto: Puesto;
   tardoMs: number;
@@ -66,6 +112,11 @@ export type Resultado = {
   cota: number | null;
   /** Se le cortó desde fuera, por la señal que se le pasó (la casa, al llegar al techo): no por su tope. */
   cortadoDeFuera: boolean;
+  /**
+   * Si no acabó bien por algo que puede pasarse solo (16.1): no contestó, falló sin la marca de los que no tienen
+   * remedio, o se le acabó su tope de tiempo. Lo que cortó la casa por el techo del viajero no se pasa solo.
+   */
+  sePasaSolo: boolean;
   metodo: VeredictoDelMetodo;
 };
 
@@ -125,8 +176,18 @@ export async function lanzarAsiento(p: Puesto, lanzador: Lanzador, tope: Tope, o
   const salida = join(p.carpeta, "out");
   if (!existsSync(salida) || readdirSync(salida).length > 0)
     throw new Error(`el puesto ${p.id} ya se usó: cada puesto se lanza una sola vez`);
+  // Espera su hueco en la casa antes de empezar: su tope cuenta desde que trabaja, no desde que espera.
+  await suHueco();
+  try {
+    return await lanzarEnSuHueco(p, lanzador, tope, o);
+  } finally {
+    dejarSuHueco();
+  }
+}
 
+async function lanzarEnSuHueco(p: Puesto, lanzador: Lanzador, tope: Tope, o: AlLanzar): Promise<Resultado> {
   const empieza = Date.now();
+  let remedio = true;
   let error: string | null = null;
   let fueraDeTope = false;
   let gasto: Gasto | null = null;
@@ -186,6 +247,7 @@ export async function lanzarAsiento(p: Puesto, lanzador: Lanzador, tope: Tope, o
       else {
         const e = acabo.e;
         error = e instanceof Error ? e.message : String(e);
+        remedio = !esSinRemedio(e);
         // Un asiento que falla puede haber gastado antes de fallar: si el lanzador lo dice con su error, cuenta.
         ({ gasto, cota } = deSuError(e));
       }
@@ -194,6 +256,8 @@ export async function lanzarAsiento(p: Puesto, lanzador: Lanzador, tope: Tope, o
       // lanzador que vuelve como si hubiera acabado no dice qué quedó fuera, y no se le cree.
       const dicho = deSuError(acabo.e);
       if (dicho.gasto?.cortado === true) ({ gasto, cota } = dicho);
+      // Si al cortarle dice que el fallo no tenía remedio (pasó de sus topes de internet), no se le vuelve a llamar.
+      if (esSinRemedio(acabo.e)) remedio = false;
     }
   } finally {
     escucha = false;
@@ -210,6 +274,7 @@ export async function lanzarAsiento(p: Puesto, lanzador: Lanzador, tope: Tope, o
     gasto,
     cota,
     cortadoDeFuera: deFuera,
+    sePasaSolo: !deFuera && remedio,
     metodo: recogerAsiento(p),
   };
 }

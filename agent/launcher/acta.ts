@@ -29,7 +29,9 @@ import { gastoDe, trabajosDe } from "./trabajos.ts";
 export const ASIENTO_DEL_CONDUCTOR = "conductor";
 
 /** La vuelta de un puesto, por su nombre (`ruta-v2`); el que no lleva vuelta, como los que miran, va en la primera. */
-export const vueltaDe = (puesto: string): number => Number(/-v(\d+)$/.exec(puesto)?.[1] ?? 1);
+/** El trabajo de una llamada apartada (16.1): `ruta-v1-llamada-1`. */
+const LLAMADA_APARTADA = /-llamada-\d+$/;
+export const vueltaDe = (puesto: string): number => Number(/-v(\d+)(?:-llamada-\d+)?$/.exec(puesto)?.[1] ?? 1);
 /** El trabajo al que pertenece un puesto, sin su vuelta: `ruta-v2` es de `ruta`. */
 export const baseDe = (puesto: string): string => puesto.replace(/-v\d+$/, "");
 
@@ -56,6 +58,13 @@ export type TrabajoDelActa = {
   fallo: string | null;
   /** Cómo le fue en sus puertas: null si no hay veredicto (no entregó, o aún no se ha recogido). */
   puertas: "green" | "red" | null;
+  /**
+   * Qué llamada fue a su puesto (16.1): 2 si la casa le volvió a llamar porque la primera no entregó por algo que se
+   * pasa solo. La primera, apartada, sale aparte como `<puesto>-llamada-1`, con `apartada`.
+   */
+  llamada: number;
+  /** Es una llamada que no entregó y la casa apartó para volver a llamar a su puesto (16.1). */
+  apartada: boolean;
 };
 
 export type VueltaEnRojo = { puesto: string; asiento: string; paso: string; vuelta: number; rojos: Rojo[] };
@@ -127,6 +136,8 @@ export type Acta = {
   };
   /** Lo que se fue en vueltas repetidas: los trabajos de la segunda vuelta en adelante. */
   repetido: { ms: number; usd: number; trabajos: number };
+  /** Lo que se fue en llamadas que no entregaron y la casa apartó para volver a llamar (16.1). */
+  vuelto_a_llamar: { ms: number; usd: number; trabajos: number };
   /** Lo que se fue en el conductor. */
   del_conductor: { ms: number; usd: number; trabajos: number };
   /** Lo que se fue en las vueltas que pidió el viajero. */
@@ -279,6 +290,8 @@ export function actaDe(run: string): Acta {
       cortado: t.gasto?.cortado === true,
       fallo: t.fallo,
       puertas: v === null ? null : v.verde ? "green" : "red",
+      llamada: t.llamada ?? 1,
+      apartada: LLAMADA_APARTADA.test(t.puesto),
     };
   });
   const vueltas_en_rojo: VueltaEnRojo[] = puestosDe(run)
@@ -320,6 +333,7 @@ export function actaDe(run: string): Acta {
       de_cortados: gasto.deCortados,
     },
     repetido: suma(deLosDemas.filter((t) => t.vuelta > 1)),
+    vuelto_a_llamar: suma(trabajos.filter((t) => t.apartada)),
     del_conductor: suma(delConductorSolo),
     del_viajero: suma(trabajos.filter((t) => pedidos.has(t.puesto))),
   };
@@ -340,13 +354,17 @@ export function escribirActa(run: string): Acta {
  */
 export type ActaDeCara = {
   pasos: Acta["pasos"];
-  trabajos: Pick<TrabajoDelActa, "paso" | "vuelta" | "estado" | "ms" | "usd" | "turnos" | "cortado" | "puertas">[];
+  trabajos: Pick<
+    TrabajoDelActa,
+    "paso" | "vuelta" | "estado" | "ms" | "usd" | "turnos" | "cortado" | "puertas" | "llamada" | "apartada"
+  >[];
   vueltas_en_rojo: { paso: string; vuelta: number; rojos: number }[];
   parada: { en: string | null; clase: ClaseDeParada } | null;
   conductor: Pick<DelConductor, "estado" | "decision" | "kind" | "options"> | null;
   hecho: boolean;
   total: Acta["total"];
   repetido: Acta["repetido"];
+  vuelto_a_llamar: Acta["vuelto_a_llamar"];
   del_conductor: Acta["del_conductor"];
   /** Las veces que su dueño pidió otro intento, con el paso que se repitió, y lo que costaron. */
   reintentos: { n: number; paso: string | null }[];
@@ -366,6 +384,8 @@ export function actaDeCara(acta: Acta): ActaDeCara {
       turnos: t.turnos,
       cortado: t.cortado,
       puertas: t.puertas,
+      llamada: t.llamada,
+      apartada: t.apartada,
     })),
     vueltas_en_rojo: acta.vueltas_en_rojo.map((v) => ({ paso: v.paso, vuelta: v.vuelta, rojos: v.rojos.length })),
     parada: acta.parada === null ? null : { en: acta.parada.en, clase: acta.parada.clase },
@@ -373,6 +393,7 @@ export function actaDeCara(acta: Acta): ActaDeCara {
     hecho: acta.hecho,
     total: acta.total,
     repetido: acta.repetido,
+    vuelto_a_llamar: acta.vuelto_a_llamar,
     del_conductor: acta.del_conductor,
     reintentos: acta.reintentos.map((r) => ({ n: r.n, paso: r.en })),
     del_viajero: acta.del_viajero,

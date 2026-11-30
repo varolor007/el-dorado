@@ -143,6 +143,11 @@ export function resumenDe(r: DeVerdad): string[] {
       `En vueltas repetidas: ${acta.repetido.trabajos} trabajos, ${enSegundos(acta.repetido.ms)}, ` +
         `${dolares(acta.repetido.usd)}.`,
     );
+  if (acta.vuelto_a_llamar.trabajos > 0)
+    lineas.push(
+      `En llamadas que no entregaron y se volvieron a hacer: ${acta.vuelto_a_llamar.trabajos}, ` +
+        `${enSegundos(acta.vuelto_a_llamar.ms)}, ${dolares(acta.vuelto_a_llamar.usd)}.`,
+    );
   for (const v of acta.vueltas_en_rojo)
     lineas.push(`  ${v.puesto} en rojo: ${v.rojos.map((x) => `${x.donde}: ${x.que}`).join("; ")}`);
   if (acta.conductor !== null) {

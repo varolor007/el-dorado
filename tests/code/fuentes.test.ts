@@ -498,8 +498,9 @@ test("trampa: con la clave de una fuente no se sigue una redirección; sin clave
   const pedidos: RequestInit[] = [];
   globalThis.fetch = async (_url, pedido) => {
     pedidos.push(pedido ?? {});
-    // Con «error», la red de verdad no sigue la redirección: falla, y la clave no sale hacia otra máquina.
-    if (pedido?.redirect === "error") throw new TypeError("fetch failed");
+    // Con «error», la red de verdad no sigue la redirección: falla, y la clave no sale hacia otra máquina. Lo dice
+    // como lo dice la red de Node, en su causa; y no es un corte, así que no se vuelve a pedir (16.1).
+    if (pedido?.redirect === "error") throw new TypeError("fetch failed", { cause: new Error("unexpected redirect") });
     return new Response('{"data":[1]}', { status: 200 });
   };
   try {
