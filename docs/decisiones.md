@@ -815,7 +815,20 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
 - **Un país se busca por su nombre en tu idioma** (el PM: «¿por qué no me sale el país?», al buscar «Tailandia»). El
   buscador de lugares no entiende el español; el nombre de cada país sale del propio navegador o servidor.
 
+## 30-nov-2026
+
+- **Diagnóstico antes de arreglar** (el PM: «aún veo que lo de hacer todo E2E no está del todo bien y se para cada dos
+  por tres, diagnóstico de qué pasa primero y segundo vamos a desgranar asiento por asiento lo que hay ahora»). Hecho
+  sin tocar código y sin gastar: la casa no da una segunda oportunidad a un asiento que no entrega ni a tres de sus
+  fuentes, y el conductor casi nunca reintenta. Entero, en la memoria y en su página.
+
 ## Pendientes
+
+- **Del diagnóstico del 30-nov**, a decisión del PM: si la casa vuelve a lanzar sola, una vez y con el mismo material,
+  al asiento que no entregó (no contestó, se cortó o lo marcó el filtro del modelo) antes de parar, y si vuelve a pedir
+  una vez los sitios, la lista de alojamientos y sus precios cuando fallan; hoy la hoja dice que un puesto se lanza una
+  sola vez. Si el conductor debe reintentar siempre que el asiento no entregó. Cuánta memoria se le da a la casa en el
+  servidor, o cuántos asientos trabajan a la vez contando los de detrás. Y el tope de diez minutos del de las entradas.
 
 - **Los viajes de varias bases** (propuesta del 26-nov, a firma del PM; en la hoja, arriba, y en el bloque 15 del
   plan). Lo suyo: el tope de miradas (dos por base y diez en total, de partida), qué hacer con un ferri sin fuente,

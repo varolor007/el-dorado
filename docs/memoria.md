@@ -1,12 +1,32 @@
 # Memoria de El Dorado
 
-Al día el 26-nov-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
+Al día el 30-nov-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
 [decisiones.md](decisiones.md).
 
 **Estamos aquí (26-nov): las capas del destino (bloque 14) están construidas, revisadas y arregladas, en la tanda 6
 bis, con 1.035 pruebas en verde aquí y en GitHub. Lo siguiente es el ensayo (tanda 7), y el PM ha decidido hacerlo
 él, con una prueba de verdad. La sesión que orquestó las tandas 4 a 6 bis se cerró ese día: se sigue en otra, con
 esta memoria** (el estado, punto a punto, en [plan.md](plan.md)).
+
+**El diagnóstico de por qué se para el viaje de punta a punta (30-nov).** El PM lo pidió («se para cada dos por tres»),
+y después repasar los asientos uno a uno. Su página, con la cadena paso a paso y una ficha por asiento:
+https://claude.ai/artifact/NsKWcJau49wnexuymXpaBq. No se ha tocado código. Lo comprobado, leyendo la casa (`casa.ts`,
+`investigar.ts`, `conductor.ts`) y con una casa de mentira a la que se le mete un solo fallo pasajero en cada sitio:
+**(1) un asiento que no entrega una vez para el run entero**, porque un puesto se lanza una sola vez: el que escucha, el
+de la ruta, el que elige los sitios, el que cruza y el que explica; el de los papeles pasa el turno al viajero; los
+demás (calendario, las tres capas, los que miran) dejan salir el viaje sin lo suyo. **(2) El conductor es la única red**
+y casi nunca reintenta: su guía se lo deja solo a un rojo de forma con arreglo claro, y el 24-nov, con un asiento que no
+contestó por el filtro del modelo, eligió parar. **(3) Tres fuentes rompen la casa si fallan una vez** (los sitios, la
+lista de alojamientos y sus precios): solo se repiten con un 429 o un 503 (los sitios, también con 502 y 504). **(4) Las
+paradas hechas a propósito**: varias bases (cualquier país o región sin «dormir en un solo sitio») y más de la mitad de
+lo elegido lejos de la base. **(5) Sin comprobar, del servidor**: la casa tiene 3 GB sin reserva y 2 núcleos, y en el
+momento de más trabajo lanza hasta 9 procesos de Claude Code a la vez (6 en primera fila, y los de detrás no cuentan en
+ese tope); cada uno pide más de 200 MB al arrancar. Desde las sesiones no se llega al servidor (el SSH está cerrado y la
+llave de la web no está en el entorno): al PM se le dieron dos órdenes que solo leen, una para ver si la casa se
+reinició o se quedó sin memoria y otra que lista cada run con dónde paró y sus rojos; lo que pegue en la conversación
+dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: una segunda oportunidad automática para el
+asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
+15.
 
 **Lo siguiente, para la sesión que siga:**
 
