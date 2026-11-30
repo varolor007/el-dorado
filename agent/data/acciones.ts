@@ -874,7 +874,7 @@ export const ACCIONES: readonly Accion[] = [
     lee: false,
     motor: "lodging",
     estado: "to_build",
-    punto: "los motores sueltos",
+    punto: "17.3",
   },
   {
     clave: "find_activities",
@@ -893,7 +893,7 @@ export const ACCIONES: readonly Accion[] = [
     lee: false,
     motor: "activities",
     estado: "to_build",
-    punto: "los motores sueltos",
+    punto: "17.4",
   },
 ];
 
