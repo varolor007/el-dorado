@@ -840,15 +840,22 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
 - **Cada mensaje al conductor gasta de la IA del viajero, y se dice antes** (el PM: «es normal, tira de API es lo que
   hay»).
 
+- **El conductor, contigo en cada pantalla: firmado** (el PM: «firmado, dame el plan entero de lo que falta»). Firma la
+  caja de la hoja y el bloque 16. No contestó lo suyo del 16.8, así que vale lo de partida mientras no diga otra cosa:
+  dos vueltas de más por paso; de un alojamiento suyo que la fuente no tiene, se dice que no está; el que escucha sigue
+  aparte; lo hablado se guarda con el viaje; y el orden propuesto.
+
+- **Las tandas que faltan, con otro orden y otro número** (la sesión, con el orden que el PM firmó): la 7, que no se
+  pare (16.1; era parte de la 7 ter); la 8, el conductor (16.2 a 16.7; era la 7 ter); la 9, los viajes de varias bases
+  (bloque 15, que sigue sin firmar; era la 7 bis); la 10, en seco y el ensayo (era la 7); y la 11, enseñarlo (era la 8).
+  Lo escrito antes del 30-nov las nombra con su número de entonces.
+
 ## Pendientes
 
-- **Del conductor, contigo en cada pantalla** (propuesta del 30-nov, a firma del PM; en la hoja, arriba, y en el bloque
-  16 del plan). Lo suyo: la firma; volver a llamar sin IA al asiento que no entregó y a las tres fuentes que rompen la
-  casa (16.1), que el PM dijo no entender y se le explicó; cuántas vueltas de más da el conductor por paso (dos, de
-  partida); qué se hace con un alojamiento suyo que la fuente no tiene; si el que escucha sigue aparte; cuánto de lo
-  hablado se guarda con el viaje; y el orden con los viajes de varias bases. Del diagnóstico quedan además: cuánta
-  memoria se le da a la casa en el servidor, o cuántos asientos trabajan a la vez contando los de detrás, y el tope de
-  diez minutos del de las entradas.
+- **Del conductor, contigo en cada pantalla** (firmado el 30-nov; bloque 16). Lo suyo del 16.8 quedó con lo de partida,
+  y se cambia cuando diga. Del diagnóstico quedan además: cuánta memoria se le da a la casa en el servidor, o cuántos
+  asientos trabajan a la vez contando los de detrás (va con la tanda 7, y pide lo que digan las dos órdenes que leen su
+  servidor), y el tope de diez minutos del de las entradas.
 
 - **Los viajes de varias bases** (propuesta del 26-nov, a firma del PM; en la hoja, arriba, y en el bloque 15 del
   plan). Lo suyo: el tope de miradas (dos por base y diez en total, de partida), qué hacer con un ferri sin fuente,

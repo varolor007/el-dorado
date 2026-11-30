@@ -1298,7 +1298,7 @@ export const hoja = {
   cajas: [
     {
       id: "conductor",
-      titulo: "El conductor, contigo en cada pantalla, propuesta del 30-nov, a tu firma",
+      titulo: "El conductor, contigo en cada pantalla, firmado el 30-nov",
       items: [
         "**Por qué.** Lo dijiste el 30-nov, al repasar lo construido: para este agente ayudaría mucho un orquestador con el que hablas todo el rato, que te entiende y sabe qué lanzar y por dónde va tu viaje; y usar El Dorado por momentos, con una pantalla y unos mandos distintos para cada cosa, te complica: «es el propio agente el que debería permitir usar por momentos el aplicativo». Es también lo que dice el método desde la versión 19 de la hoja del ensamblador: el conductor es tu interlocutor en el chat. Hoy el de El Dorado solo entra cuando una investigación se para, una vez.",
         "**Qué es.** Un chat que va contigo en todas las pantallas: el mapa, la ficha de un alojamiento, un día, tus cuentas, la investigación en vivo o una parada. Como dijiste, «un super user que te acompaña allí en la hoja que estés y con lo que veas». Sabe tu viaje y sus versiones, por dónde va la investigación, lo gastado, lo que espera de ti, lo hablado y lo que tienes delante.",
@@ -1312,7 +1312,7 @@ export const hoja = {
         "**Lo que escribe llega a tu pantalla**, así que pasa su puerta de palabras: ninguna cifra que no esté en tu viaje, ninguna promesa, ninguna dirección que no venga de sus datos, y en tu idioma. Con ella se cierra lo que quedaba por firmar de la frase del conductor.",
         "**Lo que cuesta.** Cada mensaje gasta de tu IA, y se dice debajo de la caja antes de mandarlo. Lo aceptaste el 30-nov: «es normal, tira de API».",
         "**Lo que no hace.** No reserva ni paga, no sale a internet (eso es de los asientos que lo tienen en su contrato), no ve tu clave y no decide por ti nada que gaste.",
-        { t: "**Por decidir, tuyo:** cuántas vueltas de más puede dar por paso (dos, de partida); qué se hace con un alojamiento tuyo que la fuente no tiene (decirlo, o leer su web, que pide un asiento con internet); si el que escucha sigue aparte o lo absorbe el conductor; cuánto de lo hablado se guarda con tu viaje; y el orden: primero volver a llamar sin IA, después el conductor, y los viajes de varias bases detrás.", n: true },
+        { t: "**Firmado el 30-nov, con esto de partida mientras no digas otra cosa:** dos vueltas de más por paso; de un alojamiento tuyo que la fuente no tiene, se dice que no está, sin leer su web; el que escucha sigue aparte; lo hablado se guarda con tu viaje; y el orden: primero volver a llamar sin IA, después el conductor, y los viajes de varias bases detrás.", n: true },
       ],
     },
     {

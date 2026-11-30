@@ -30,7 +30,18 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
-**La propuesta del conductor, contigo en cada pantalla (30-nov, a firma del PM).** Al ver el mapa, el PM dijo que hay
+**El conductor, firmado, y el orden de lo que falta (30-nov).** El PM firmó la propuesta de abajo («firmado, dame el
+plan entero de lo que falta»); lo suyo del 16.8 queda con lo de partida. Lo que falta va en cinco tandas, vueltas a
+numerar ese día (en el plan, «Por dónde vamos»): **la 7, que no se pare** (16.1, y la memoria de la casa en su
+servidor); **la 8, el conductor** (16.2 el suelo; después 16.3, 16.4 y 16.7 a la vez; y al final 16.5 y 16.6); **la 9,
+los viajes de varias bases** (bloque 15, que sigue sin su firma); **la 10, en seco y el ensayo** (bloques 6 y 7, y todo
+lo que falta por ver con IA de verdad); y **la 11, enseñarlo** (bloques 9 y 13, y los cabos sueltos). Lo de antes del
+30-nov nombra las tandas con su número de entonces: la 7 era el ensayo, la 7 bis las varias bases y la 8 enseñarlo. **Lo
+siguiente es la tanda 7, que espera su visto bueno para empezar**, y sus dos órdenes del servidor. Antes de construir la
+8, la hoja se pone al día por dentro (quién te responde, la fila del conductor en los asientos y los momentos 4, 5, 6 y
+9), en el mismo commit que cada punto.
+
+**La propuesta del conductor, contigo en cada pantalla (30-nov, firmada ese mismo día).** Al ver el mapa, el PM dijo que hay
 que darle una vuelta: quiere un orquestador con el que el viajero habla todo el rato, que sabe qué lanzar y por dónde va
 el viaje, y que usar El Dorado por momentos con una pantalla y unos mandos para cada cosa complica. Es lo que dice el
 método desde la versión 19 de la hoja del ensamblador (`aurora-web`, `docs/ensamblador/hoja.md`: «El conductor, en el
