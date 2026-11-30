@@ -265,3 +265,12 @@ vez en esa prueba, y hay que mirar:
   7,19 dólares.
 - Lo que dice el lanzador de lo gastado cuando un asiento se corta, y la prueba de cortarlo con cuidado, que el PM
   dejó a criterio de la sesión (26-nov).
+
+## 7. La obra desde el 30-nov
+
+El PM firmó el 30-nov todo lo hablado ese día y dio independencia para repartirlo entre sesiones de obra, seguidas o a
+la vez. Quien orquesta es la sesión de la rama `claude/wonderful-ritchie-z6h38r`, que es desde ese día la rama de todos:
+de ella sale cada sesión de obra y a ella se junta. Cambia una cosa de lo de arriba: la hoja y el plan versión 3 los
+escribe una sesión de obra propia, con encargo, y mientras trabaja nadie más toca `docs/paginas/*.datos.mjs`; el estado
+de cada punto se pone al día al juntar su rama. El orden firmado y la regla de la lista, en el registro. Lo que gasta de
+la cuenta de Claude de la casa sigue pidiendo el sí del PM.

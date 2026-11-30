@@ -36,6 +36,9 @@ comprueba el código), sus herramientas, su arquitectura y su frontend.
 4. **Se trabaja por tandas.** Lo que no necesita al PM va seguido; solo se para para su firma, una decisión suya o un
    gasto. Cada tanda acaba en algo que el PM puede mirar, con su punto de situación en la memoria, y la siguiente no
    empieza sin su visto bueno (el PM, 23-nov: «me vas pidiendo confirmación, y vamos haciendo sign-offs»).
+   Desde el 30-nov, la obra firmada ese día va con independencia: la sesión que orquesta reparte los pasos entre sesiones
+   de obra y no espera entre tandas. Y la regla de la lista: con una tanda en marcha no entra nada nuevo en ella; va a «La
+   lista» del registro y se mira al cerrarla.
 5. **Nada que gaste sin el visto bueno explícito del PM**: ni una sesión del agente, ni un run, ni una prueba con un
    modelo, ni una API de pago. Lanzar es siempre una decisión suya. Lo que gasta la propia sesión de trabajo, y las
    pruebas con las tres fuentes que ya aprobó (LiteAPI, Aviasales y Parallel), no esperan su visto bueno cada vez (el

@@ -30,6 +30,18 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**Firmado todo, y la obra en marcha con sesiones de obra (30-nov, por la tarde).** El PM firmó la hoja versión 3 (por
+escribir), empezar el 16.1, la regla de la lista y los viajes de varias bases, y dio independencia para repartir la obra
+entre sesiones («Firmo todo si, tienes independencia [...]»). Esta sesión orquesta desde la rama
+`claude/wonderful-ritchie-z6h38r`, que es ahora la de todos (cómo, en `obra.md`, punto 7). **El orden firmado**: 16.1;
+el conductor con las acciones hechas como motores (16.2 a 16.7); los motores sueltos (requisitos, alojamiento y
+actividades; los vuelos no, 3.7); varias bases; su ensayo; compartir y enseñarlo. **Primera ola, lanzada ese día, tres
+sesiones de obra a la vez**: `claude/eldorado-16-1-volver-a-llamar`, `claude/eldorado-16-2-acciones` y
+`claude/eldorado-0-8-hoja-v3`. Al llegar su nota, se junta cada rama como dice `obra.md` (la de la hoja, antes de tocar
+el estado de ningún punto), y sigue la segunda ola: 16.3, 16.4 y 16.7 a la vez; después 16.5 y 16.6; y los tres
+adversarios al cerrar el bloque. Lo de abajo nombra las tandas con el número que tenían a media tarde; la hoja versión 3
+las fija.
+
 **El conductor, firmado, y el orden de lo que falta (30-nov).** El PM firmó la propuesta de abajo («firmado, dame el
 plan entero de lo que falta»); lo suyo del 16.8 queda con lo de partida. Lo que falta va en cinco tandas, vueltas a
 numerar ese día (en el plan, «Por dónde vamos»): **la 7, que no se pare** (16.1, y la memoria de la casa en su

@@ -1317,7 +1317,7 @@ export const hoja = {
     },
     {
       id: "bases",
-      titulo: "Los viajes de varias bases, propuesta del 26-nov, a tu firma",
+      titulo: "Los viajes de varias bases, firmados el 30-nov",
       items: [
         "**Por qué.** En tu ensayo, Indonesia en tres semanas: el de la ruta lo planteó bien, con cinco bases (Borobudur, el Bromo, el Agung, Nusa Penida y Lombok), y la investigación se paró ahí, porque hoy solo sabe terminar un viaje de una sola base. Para recorrer un país hace falta dormir en varios sitios.",
         "**Cómo queda tu viaje.** Varias bases, cada una con sus noches, sus zonas y su alojamiento. Tus días van por base, y el día del traslado se queda en la base a la que llegas, con medio día menos. En el mapa ves cada base, sus días y la línea de un traslado a otro.",

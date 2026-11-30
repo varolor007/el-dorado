@@ -22,7 +22,7 @@ Hoja de El Dorado, versión 2, firmada el 23 de noviembre de 2026.
 - **Lo que no hace.** No reserva ni paga, no sale a internet (eso es de los asientos que lo tienen en su contrato), no ve tu clave y no decide por ti nada que gaste.
 - **Firmado el 30-nov, con esto de partida mientras no digas otra cosa:** dos vueltas de más por paso; de un alojamiento tuyo que la fuente no tiene, se dice que no está, sin leer su web; el que escucha sigue aparte; lo hablado se guarda con tu viaje; y el orden: primero volver a llamar sin IA, después el conductor, y los viajes de varias bases detrás. *(por decidir)*
 
-## Los viajes de varias bases, propuesta del 26-nov, a tu firma
+## Los viajes de varias bases, firmados el 30-nov
 
 - **Por qué.** En tu ensayo, Indonesia en tres semanas: el de la ruta lo planteó bien, con cinco bases (Borobudur, el Bromo, el Agung, Nusa Penida y Lombok), y la investigación se paró ahí, porque hoy solo sabe terminar un viaje de una sola base. Para recorrer un país hace falta dormir en varios sitios.
 - **Cómo queda tu viaje.** Varias bases, cada una con sus noches, sus zonas y su alojamiento. Tus días van por base, y el día del traslado se queda en la base a la que llegas, con medio día menos. En el mapa ves cada base, sus días y la línea de un traslado a otro.

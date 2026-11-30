@@ -872,6 +872,31 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   alrededor, dicha como cuenta; siempre se pide verificar; y el viajero puede aportar su captura, que se lee y entra
   como suya (16.5). De los motores sueltos, los vuelos quedan fuera.
 
+- **Firmado todo, y la obra, con independencia** (el PM: «Firmo todo si, tienes independencia para hacer todo lo que
+  hemos hablado lanzando otras sesiones opus para que vayan haciendo cada paso o en paralelo como consideres»). Firma:
+  escribir la hoja versión 3, que diga todo junto (el mapa y el conductor; tres motores que se usan sueltos o juntos,
+  requisitos, alojamiento y actividades; el viaje entero, con una base o con varias; los vuelos, un dato que el viajero
+  verifica; y lo aparcado, dicho); empezar ya el 16.1; la regla de la lista; y los viajes de varias bases (bloque 15),
+  con sus cuatro números de partida. La sesión orquesta y reparte la obra entre sesiones de obra, sin esperar su visto
+  bueno entre tandas; lo que gasta de la cuenta de Claude de la casa (un run, una prueba con un modelo) sigue pidiendo
+  su sí.
+
+- **El orden firmado** (30-nov): que no se pare (16.1); el conductor, con las acciones de la casa hechas como motores
+  (16.2 a 16.7); los motores sueltos; los viajes de varias bases; su ensayo; y compartir un viaje y enseñarlo.
+
+- **La regla de la lista** (el PM, 30-nov): mientras una tanda está en marcha no entra nada nuevo en ella. Lo nuevo va a
+  «La lista», aquí debajo, y se mira al cerrar la tanda: entra en la siguiente, se aparca o se descarta.
+
+- **Aparcado hasta que el agente funcione** (30-nov): el afiliado, el precio y el cobro, dónde corre la casa al
+  publicar, su sitio en Cortex, los dibujos de la guía, vigilar el precio y lo legal de las fuentes. Fuera, por decisión
+  del PM: el asiento revisor y los vuelos en vivo.
+
+## La lista
+
+Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
+
+- Nada todavía.
+
 ## Pendientes
 
 - **Del conductor, contigo en cada pantalla** (firmado el 30-nov; bloque 16). Lo suyo del 16.8 quedó con lo de partida,
