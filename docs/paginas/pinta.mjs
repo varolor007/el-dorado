@@ -34,6 +34,8 @@ const ESTADOS = {
   pendiente: "pendiente",
   borrador: "en borrador",
   decidir: "por decidir",
+  aparcado: "aparcado",
+  fuera: "fuera",
 };
 const estado = (clave) => `<span class="estado ${clave}">${ESTADOS[clave]}</span>`;
 
@@ -163,8 +165,13 @@ function paso(p) {
   );
 }
 
+/** El título de la rejilla y el rótulo de su primera fila; la versión 2 los llamaba momentos. */
+const tituloDeLaRejilla = (m) => m.titulo ?? "Los momentos";
+const etiquetaDeLaRejilla = (m) => m.etiqueta ?? ["Momento", "y cuándo se abre"];
+
 function rejilla(m) {
   const n = m.columnas.length;
+  const etiqueta = etiquetaDeLaRejilla(m);
   const cabeceras = m.columnas.map((c) => {
     const clases = ["stage", c.orden ? "seq" : "", c.siempre ? "any" : "", c.n ? "new" : ""].filter(Boolean).join(" ");
     const textos = `<b>${e(c.nombre)}</b><small>${e(c.sub)}</small><span class="when">${e(c.cuando)}</span>`;
@@ -185,10 +192,11 @@ function rejilla(m) {
     "\n</div>";
   const antes = m.filas.filter((f) => f.antes);
   const despues = m.filas.filter((f) => !f.antes);
+  const nombre = e(`${tituloDeLaRejilla(m)}, desplazable en horizontal`);
   return (
-    `<div class="scroll" role="region" tabindex="0" aria-label="Los momentos, desplazable en horizontal">\n` +
+    `<div class="scroll" role="region" tabindex="0" aria-label="${nombre}">\n` +
     `<div class="grid" id="grid" style="--n: ${n}; min-width: ${220 * n + 160}px;">\n` +
-    '<div class="row nolines">\n<div class="rl"><b>Momento</b><small>y cuándo se abre</small></div>\n' +
+    `<div class="row nolines">\n<div class="rl"><b>${e(etiqueta[0])}</b><small>${e(etiqueta[1])}</small></div>\n` +
     `${cabeceras.join("\n")}\n</div>\n` +
     antes.map(fila).join("\n") +
     "\n" +
@@ -237,12 +245,13 @@ function paginaDeLaHoja(h) {
     `<div class="brief" id="version">\n${h.cajas.map(caja).join("\n")}\n</div>`,
     `<section class="block" id="tiempo" aria-labelledby="h-tiempo">\n<h2 id="h-tiempo">${e(h.tiempo.titulo)}</h2>`,
     `<p>${t(h.tiempo.intro)}</p>\n<ol class="days">${dias.join("\n")}</ol>\n</section>`,
-    `<section class="block" id="momentos" aria-labelledby="h-momentos">\n<h2 id="h-momentos">Los momentos</h2>`,
+    `<section class="block" id="momentos" aria-labelledby="h-momentos">`,
+    `<h2 id="h-momentos">${e(tituloDeLaRejilla(h.momentos))}</h2>`,
     `<p>${t(h.momentos.intro)}</p>`,
     `<div class="bar"><ul class="legend" aria-label="Leyenda">\n${leyenda}\n</ul>`,
     '<button type="button" class="toggle" id="only-new" aria-pressed="false">',
     "Resaltar lo que está por decidir</button></div>",
-    '<p class="hint">Desliza en horizontal para ver todos los momentos.</p>',
+    `<p class="hint">Desliza en horizontal para ver todas las columnas.</p>`,
     rejilla(h.momentos),
     "</section>",
     h.secciones.map(seccion).join("\n"),
@@ -310,7 +319,7 @@ function textoDeLaHoja(h) {
   for (const c of h.cajas) partes.push(`## ${c.titulo}`, mdLista(c.items));
   partes.push(`## ${h.tiempo.titulo}`, h.tiempo.intro);
   partes.push(h.tiempo.dias.map((d) => `- **${d.cuando}. ${d.b}.** ${d.t} *(${d.momentos.join(", ")})*`).join("\n"));
-  partes.push("## Los momentos", m.intro);
+  partes.push(`## ${tituloDeLaRejilla(m)}`, m.intro);
   m.columnas.forEach((c, i) => {
     partes.push(`### ${i + 1}. ${c.nombre}${c.n ? " *(por diseñar)*" : ""}`, `${c.sub}. Se abre: ${c.cuando}.`);
     for (const f of m.filas.filter((x) => x.antes)) {
@@ -358,7 +367,7 @@ export function cajasConSuPunto(h = hoja, p = plan) {
 
 const tablaDeCajas = () => ({
   tipo: "tabla",
-  cab: ["Momento", "Caja de la hoja", "Puntos"],
+  cab: ["Columna de la hoja", "Caja", "Puntos"],
   filas: cajasConSuPunto().map(([momento, caja, puntos]) => [momento, caja, puntos.join(", ")]),
 });
 
