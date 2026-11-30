@@ -30,6 +30,18 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**La propuesta del conductor, contigo en cada pantalla (30-nov, a firma del PM).** Al ver el mapa, el PM dijo que hay
+que darle una vuelta: quiere un orquestador con el que el viajero habla todo el rato, que sabe qué lanzar y por dónde va
+el viaje, y que usar El Dorado por momentos con una pantalla y unos mandos para cada cosa complica. Es lo que dice el
+método desde la versión 19 de la hoja del ensamblador (`aurora-web`, `docs/ensamblador/hoja.md`: «El conductor, en el
+chat: el orquestador»); allí se construye del 8.109 al 8.113, y conviene leerlo antes de construir aquí. Está en la hoja
+(la caja «El conductor, contigo en cada pantalla», en `hoja.datos.mjs`, la primera de `cajas`) y en el plan (el bloque
+16, 16.1 a 16.8, y la tanda 7 ter). Lo que ya contestó: el chat convive con los mandos, el cuaderno de arreglos con su
+límite vale, y que cada mensaje gaste es normal. Lo que falta: su firma, y lo suyo del 16.8. El 16.1 (la casa vuelve a
+llamar sola, sin IA, lo que falla una vez) es lo más corto y lo que más paradas quita; el PM no entendió la primera
+explicación y se le dio otra. **No se ha construido nada de esto**: hasta su firma, la hoja firmada sigue siendo la
+versión 2.
+
 **Lo siguiente, para la sesión que siga:**
 
 1. **Leer** el `CLAUDE.md`, este principio de la memoria hasta «Lo de las capas, punto a punto», y

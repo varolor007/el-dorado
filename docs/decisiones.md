@@ -822,13 +822,33 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   sin tocar código y sin gastar: la casa no da una segunda oportunidad a un asiento que no entrega ni a tres de sus
   fuentes, y el conductor casi nunca reintenta. Entero, en la memoria y en su página.
 
+- **El conductor, el orquestador con el que hablas, a propuesta** (el PM, al ver el mapa de lo construido: «para este
+  tipo de agente me da la impresión de que un orquestador ayudaría mucho, el user solo habla todo el rato con el
+  orquestador y entendiendo al user este sabe que lanzar y donde está del proceso»; y «un agente por momentos en este
+  caso complica al usuario [...] es el propio agente el que debería poder permitir usar por momentos el aplicativo»). Es
+  lo que dice el método desde la versión 19 de la hoja del ensamblador. La propuesta, en la hoja (la caja «El conductor,
+  contigo en cada pantalla») y en el plan (el bloque 16 y la tanda 7 ter), a su firma. No se construye nada hasta
+  entonces.
+
+- **El chat convive con los mandos** (el PM: «convive, yo lo veo como un super user que te acompaña allí en la hoja que
+  estés y con lo que veas»). El mapa, las fichas y los mandos de un toque se quedan.
+
+- **El cuaderno de arreglos, con su límite: sí** (el PM). Lo que arregla el conductor se guarda por asiento y ese
+  asiento lo recibe la próxima vez; solo de los rojos de las puertas, nunca de lo que escribe un viajero, y sin tocar
+  contratos, puertas ni código por su cuenta: eso va a una lista para el PM, con su prueba.
+
+- **Cada mensaje al conductor gasta de la IA del viajero, y se dice antes** (el PM: «es normal, tira de API es lo que
+  hay»).
+
 ## Pendientes
 
-- **Del diagnóstico del 30-nov**, a decisión del PM: si la casa vuelve a lanzar sola, una vez y con el mismo material,
-  al asiento que no entregó (no contestó, se cortó o lo marcó el filtro del modelo) antes de parar, y si vuelve a pedir
-  una vez los sitios, la lista de alojamientos y sus precios cuando fallan; hoy la hoja dice que un puesto se lanza una
-  sola vez. Si el conductor debe reintentar siempre que el asiento no entregó. Cuánta memoria se le da a la casa en el
-  servidor, o cuántos asientos trabajan a la vez contando los de detrás. Y el tope de diez minutos del de las entradas.
+- **Del conductor, contigo en cada pantalla** (propuesta del 30-nov, a firma del PM; en la hoja, arriba, y en el bloque
+  16 del plan). Lo suyo: la firma; volver a llamar sin IA al asiento que no entregó y a las tres fuentes que rompen la
+  casa (16.1), que el PM dijo no entender y se le explicó; cuántas vueltas de más da el conductor por paso (dos, de
+  partida); qué se hace con un alojamiento suyo que la fuente no tiene; si el que escucha sigue aparte; cuánto de lo
+  hablado se guarda con el viaje; y el orden con los viajes de varias bases. Del diagnóstico quedan además: cuánta
+  memoria se le da a la casa en el servidor, o cuántos asientos trabajan a la vez contando los de detrás, y el tope de
+  diez minutos del de las entradas.
 
 - **Los viajes de varias bases** (propuesta del 26-nov, a firma del PM; en la hoja, arriba, y en el bloque 15 del
   plan). Lo suyo: el tope de miradas (dos por base y diez en total, de partida), qué hacer con un ferri sin fuente,
