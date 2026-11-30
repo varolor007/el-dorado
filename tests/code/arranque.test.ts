@@ -222,10 +222,12 @@ test("la puerta: solo las rutas y los métodos de la casa, con el tope de tamañ
     "/cuenta/gasto",
     "/viajes",
     "/viajes/*",
+    "/requisitos",
+    "/requisitos/*",
   ]);
   const puerta = readFileSync(join(RAIZ, "agent", "launcher", "puerta_a_la_web.ts"), "utf8");
   const deLaCasa = new Set([...puerta.matchAll(/^\/\/ {3}[A-Z]+ +(\/[a-z]+(?:\/[a-z]+)?)/gm)].map((m) => m[1]));
-  for (const r of deLaCasa) assert.ok(rutas.includes(r) || r.startsWith("/viajes"), r);
+  for (const r of deLaCasa) assert.ok(rutas.includes(r) || r.startsWith("/viajes") || r.startsWith("/requisitos"), r);
 });
 
 test("el túnel: con la misma imagen, sin inspección, y quieto si le falta su llave o su dirección", () => {
