@@ -906,6 +906,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   el tiempo puede doblar la espera de lo de detrás; y al de las entradas no se le repite si se le acaba el tiempo.
   Sabido: si una fuente falla dos veces seguidas, la casa sigue rompiéndose, y se retoma con «Volver a intentarlo».
 
+- **El 16.2, junto, con lo que decidió su sesión** (30-nov): las rutas de la web pasan por el camino nuevo, sin
+  envolver; una consulta suelta vive en la mesa aparte de los viajes y por dueño (`consultas/<dueño>/requisitos/<n>/`),
+  con la forma de un run, y pasa a un viaje que pide lo mismo si tiene menos de siete días (construido, sin conectar);
+  el botón de lo que pide el conductor se guarda en la mesa, caduca a los 30 minutos y vale una vez. A decisión del PM:
+  que el servidor abra ya la ruta de los requisitos sueltos, detrás de la misma llave y la misma sesión, antes de tener
+  su pantalla; y sus números de partida (diez consultas por cuenta al día, nueve viajeros, cinco países, veinte botones
+  por cuenta). Cerrar un viaje queda como acción que gasta: pedido por el conductor, espera el botón.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

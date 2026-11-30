@@ -82,6 +82,22 @@ archivos, sin tocar los de las otras. Una línea por capa: cada sesión alarga s
   (`agent/launcher/trabajos.ts` y `agent/launcher/casa.ts`). Sus pruebas, en `tests/code/techo_de_las_capas.test.ts`,
   `presupuesto_delante.test.ts`, `cambios_con_capas.test.ts` y `entradas_a_ratos.test.ts`.
 
+## Las acciones de la casa, archivo a archivo (16.2)
+
+El suelo del conductor: lo que la casa sabe hacer, como herramientas, por un solo camino.
+
+- **La lista**: `agent/data/acciones.ts`. Cada acción con su clave, qué hace en inglés (la lee el conductor), lo que
+  pide campo a campo, lo que comprueba, si gasta y de dónde sale lo que costaría, y lo que deja; las que faltan (16.5,
+  16.6 y los motores sueltos), marcadas por construir. Y los tres motores sueltos con lo mínimo que pide cada uno.
+- **El camino**: `agent/launcher/acciones.ts`, con la receta (cómo se añade una acción y cómo la usan el conductor y
+  el chat). Lo que gasta no se hace sin el botón del viajero para esa acción: por la web, su ruta es el botón; por el
+  conductor, espera un botón guardado en la mesa (`botones/<dueño>/`), que caduca y vale una vez. Lo que hace cada
+  acción sigue en la puerta (`puerta_a_la_web.ts`, `hacer`, `impacto` y `claveDeLaRuta`), que da el camino como
+  `puerta.acciones`.
+- **El motor de los requisitos, suelto**: `agent/launcher/requisitos.ts`. El de los papeles y su puerta 2 sin un
+  viaje, con su consulta en la mesa (`consultas/<dueño>/requisitos/<n>/`) y cómo pasa su tabla a un viaje.
+- **Sus pruebas**: `tests/code/acciones.test.ts`.
+
 ## Lo que aún no existe
 
 El contrato del asiento del transporte (en `agent/contracts/`, junto al método común y a los trece que ya hay) y

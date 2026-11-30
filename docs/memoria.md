@@ -30,6 +30,17 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**Las acciones de la casa (16.2), construidas y juntas (30-nov).** La lista está en `agent/data/acciones.ts` y el camino
+en `agent/launcher/acciones.ts`, con su receta en la cabecera. Las rutas de un viaje pasan por él, y el conductor usa
+`puerta.acciones` sin HTTP. Lo que gasta, pedido por el conductor, devuelve `your_button` con su impacto y deja un botón
+en la mesa (`botones/<dueño>/`), que el chat del 16.4 pulsará con `puerta.acciones.pulsar`. Lo que espera del viajero
+sale de `waiting_for_you`. El motor de requisitos suelto está en `agent/launcher/requisitos.ts`: sus consultas, en
+`consultas/<dueño>/requisitos/<n>/`, y `llevarAlRun` pasa una a un viaje (sin conectar). Rutas `POST /requisitos` y `GET
+/requisitos/<n>`, también en el Caddy. Pruebas, en `tests/code/acciones.test.ts`. **Segunda ola, lanzada ese día, tres
+sesiones a la vez**: `claude/eldorado-16-3-conductor`, `claude/eldorado-16-4-chat` y `claude/eldorado-16-7-arreglos`.
+Después: 16.5 y 16.6, los tres adversarios del bloque 16 y la tanda 9, los motores. Una sesión de obra puede quedarse
+esperando permiso para mandar su nota: entonces se lee con `list_events` y se junta igual.
+
 **El 16.1, construido y junto (30-nov).** La casa vuelve a llamar una vez, ella sola, al asiento que no entrega por un
 fallo que se pasa solo (`agent/launcher/llamadas.ts`; la clase del fallo la dice quien lanza, en `asiento.ts`, `ia.ts` e
 `ia_de_claude_code.ts`), y vuelve a pedir una vez a las fuentes (`agent/tools/fuentes/http.ts` y `sitios.ts`, con sus
