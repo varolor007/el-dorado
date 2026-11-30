@@ -46,6 +46,14 @@
 //                                       rehace y lo que se ha quedado atrás (un cierre o una guía)
 //   POST   /viajes/<id>/cambiar        cambia lo que pediste ({ "understood", "go_ahead", "ceiling" }): rehace solo
 //                                       lo que deja de valer, con tu adelante si gasta; otro destino es otro viaje
+//   POST   /requisitos                 el motor de los requisitos, suelto (16.2): los papeles para unos pasaportes,
+//                                       unos países y unas fechas, sin un viaje ({ "passports", "children",
+//                                       "countries", "dates", "ceiling" }); es tu botón
+//   GET    /requisitos/<n>             cómo está esa consulta, y su tabla
+//
+// Cada ruta de un viaje y del motor es una acción de la casa (`agent/data/acciones.ts`), y pasa por su único camino
+// (`agent/launcher/acciones.ts`), el mismo que usa el conductor sin HTTP (`puerta.acciones`): la ruta es el botón
+// del viajero. Las cuentas, las sesiones, la clave, el primer vistazo y lo que se cuenta en vivo no son acciones.
 
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -58,7 +66,7 @@ import type { Lanzador } from "./asiento.ts";
 import { actaDe, actaDeCara, paradaDeCara } from "./acta.ts";
 import { adelanteDe, darElAdelante, llevar, type AlLlevar } from "./casa.ts";
 import { confirmar, FalloAlConfirmar, paraConfirmar, turnoDelViajero } from "./escuchar.ts";
-import { paraElViajero, seguirConLosPapeles, turnoDeLosPapeles } from "./papeles.ts";
+import { celdasDe, paraElViajero, seguirConLosPapeles, turnoDeLosPapeles } from "./papeles.ts";
 import {
   abrirSesion,
   borrarClave,
@@ -162,6 +170,18 @@ import { cartasDelViaje } from "./carrusel.ts";
 import { guardarJson } from "./mesa.ts";
 import { gastoDe, trabajosDe } from "./trabajos.ts";
 import { leerVivo } from "./vivo.ts";
+import type { Accion } from "../data/acciones.ts";
+import { caminoDeLasAcciones, FalloDeAccion, type Camino, type Impacto, type Quien } from "./acciones.ts";
+import {
+  carpetaDeLaConsulta,
+  comprobarPedidoDeRequisitos,
+  consultaDeCara,
+  entendidoDeLosRequisitos,
+  FalloDeLosRequisitos,
+  llevarRequisitos,
+  pedirRequisitos,
+  type AlLlevarLosRequisitos,
+} from "./requisitos.ts";
 
 /** Lo más que pesa lo que manda la web en una petición, los viajes que puede tener un dueño y los que le escuchan. */
 export const PESO_DE_UNA_PETICION = 64 * 1024;
@@ -204,6 +224,8 @@ export type OpcionesDeLaPuerta = {
   alLlevarLaGuia?: AlLlevarLaGuia;
   /** Cómo se lleva una pregunta sobre un alojamiento (8.2): su tope de tiempo, para las pruebas. */
   alLlevarLaPregunta?: AlLlevarLaPregunta;
+  /** Cómo se lleva una consulta de los requisitos, suelta (16.2): su tope de tiempo, para las pruebas. */
+  alLlevarLosRequisitos?: AlLlevarLosRequisitos;
   /** Cada cuánto mira la casa si hay algo nuevo que contar a quien escucha, y cada cuánto le da señal de vida. */
   cadaMs?: number;
   latidoMs?: number;
@@ -230,6 +252,11 @@ export type Puerta = {
   /** Espera a que acaben las investigaciones en marcha: para las pruebas y para apagar con orden. */
   esperar: () => Promise<void>;
   cerrar: () => Promise<void>;
+  /**
+   * Las acciones de la casa, por su único camino (16.2), sin pasar por HTTP: lo que usa el conductor. Lo que gasta no
+   * se hace sin el botón del viajero (`agent/launcher/acciones.ts`).
+   */
+  acciones: Pick<Camino<unknown>, "claves" | "comprobar" | "hacer" | "pulsar" | "botones">;
 };
 
 type Peticion = {
@@ -245,15 +272,8 @@ type Peticion = {
 type Entrada = { metodo: string; partes: string[]; cuerpo: unknown; sesion: unknown; cliente: string | null };
 type Respuesta = { estado: number; cuerpo: unknown };
 
-class Fallo extends Error {
-  estado: number;
-  mas: Record<string, unknown>;
-  constructor(estado: number, clave: string, mas: Record<string, unknown> = {}) {
-    super(clave);
-    this.estado = estado;
-    this.mas = mas;
-  }
-}
+/** Por qué no se hace lo pedido: su estado y su clave. Es el de las acciones, que la puerta dice con su estado. */
+class Fallo extends FalloDeAccion {}
 
 const NO_HAY = (): Fallo => new Fallo(404, "not_found");
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -366,6 +386,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   const guias = new Map<string, Promise<void>>();
   /** Los viajes que están buscando otra vez su transporte ahora: una búsqueda a la vez por viaje (8.3). */
   const buscandoTransporte = new Set<string>();
+  /** Las consultas sueltas de los requisitos que se están llevando ahora, por su dueño: una a la vez por cuenta. */
+  const consultas = new Map<string, Promise<void>>();
   const oyentes = new Map<string, number>();
   const oyentesDeCuenta = new Map<string, number>();
   const abiertos = new Set<ServerResponse>();
@@ -1365,6 +1387,19 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const v = suViaje(p);
     const id = v.ficha.id;
     if (marchas.has(id) || guias.has(id)) throw new Fallo(409, "already_running");
+    const { como, pedido, despues, clases, impacto, gasta } = elCambioPedido(p, v);
+    if (gasta && pedido.go_ahead !== true) throw new Fallo(409, "go_ahead_needed", { impact: impacto });
+    const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
+    if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
+      throw new Fallo(400, "bad_ceiling");
+    return seguirConElCambio(p, v, { como, despues, clases, impacto, gasta, techo });
+  }
+
+  /**
+   * Lo pedido en un cambio (8.5), mirado como se miraba al cambiarlo: cómo se cambia, lo entendido de después, sus
+   * clases y su impacto, y si gasta. No cambia nada: lo usan cambiar y lo que costaría.
+   */
+  function elCambioPedido(p: Peticion, v: ViajeEnLaMesa) {
     const como = comoSeCambia(v);
     if (como === null) throw new Fallo(409, "not_now");
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
@@ -1381,10 +1416,17 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     if (clases.length === 0) throw new Fallo(409, "nothing_changed");
     const impacto = como.modo === "redo" ? impactoDe(clases, gastoPorAsiento(p.dueno, o.mesa)) : null;
     const gasta = impacto === null || impacto.spends;
-    if (gasta && pedido.go_ahead !== true) throw new Fallo(409, "go_ahead_needed", { impact: impacto });
-    const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
-    if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
-      throw new Fallo(400, "bad_ceiling");
+    return { como, pedido, despues, clases, impacto, gasta };
+  }
+
+  /** El cambio, ya mirado y con el botón si gasta: lo rehace, con su tope. */
+  function seguirConElCambio(
+    p: Peticion,
+    v: ViajeEnLaMesa,
+    c: Omit<ReturnType<typeof elCambioPedido>, "pedido"> & { techo: number | null },
+  ): Respuesta {
+    const { como, despues, clases, impacto, gasta, techo } = c;
+    const id = v.ficha.id;
     const conQue = conQuePiensa(p.cuenta);
     const clave = conQue === "key" ? claveDe(p.dueno, o.secreto, o.mesa) : null;
     if (gasta && conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
@@ -1432,144 +1474,459 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     return { estado: 202, cuerpo: { run: n, mode: como.modo, impact: impacto } };
   }
 
-  function atender(p: Peticion): Respuesta {
+  /**
+   * Qué acción pide una ruta de la web (16.2). Lo que no es una ruta, o es otro método, se dice como siempre: no hay
+   * tal cosa (404), o no con ese método (405). Lo demás va por el camino de las acciones.
+   */
+  function claveDeLaRuta(p: Peticion): string {
     const [raiz, id, que, cual] = p.partes;
+    const con = (metodo: string, clave: string): string => {
+      if (p.metodo !== metodo) throw new Fallo(405, "method");
+      return clave;
+    };
+    if (raiz === "requisitos") {
+      if (p.partes.length > 2) throw NO_HAY();
+      return id === undefined ? con("POST", "check_requirements") : con("GET", "requirements_state");
+    }
     if (raiz !== "viajes" || p.partes.length > 4) throw NO_HAY();
     if (id === undefined) {
-      if (p.metodo === "GET") return { estado: 200, cuerpo: { trips: listar(p.dueno) } };
-      if (p.metodo === "POST") {
-        if (!objeto(p.cuerpo) || !objeto(p.cuerpo.understood)) throw new Fallo(400, "bad_request");
-        if (viajesDe(p.dueno, o.mesa).length >= f.viajes.deUnDueno) throw new Fallo(429, "too_many_trips");
-        if (cuantosViajes(o.mesa) >= f.viajes.enLaCasa) throw new Fallo(503, "house_full");
-        const v = abrirViaje({ dueno: p.dueno, entendido: p.cuerpo.understood, mesa: o.mesa, cuando: hoy() });
-        return { estado: 201, cuerpo: { trip: resumen(v) } };
-      }
+      if (p.metodo === "GET") return "list_trips";
+      if (p.metodo === "POST") return "open_trip";
       throw new Fallo(405, "method");
     }
-    if (que === undefined) {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
-      const v = suViaje(p);
-      // A su dueño se le devuelve también lo que he entendido, con sus propias palabras: es suyo, y con ello retoma
-      // las preguntas donde las dejó.
-      const entendido = leerJson(join(v.carpeta, "entendido.json"));
-      return { estado: 200, cuerpo: { ...estadoDe(v, marchas.has(v.ficha.id)), understood: entendido } };
+    if (que === undefined) return con("GET", "trip_state");
+    if (que === "version") return con("GET", "version");
+    if (que === "alojamiento") {
+      if (cual === "impacto") return con("POST", "lodging_impact");
+      if (cual === "pregunta") return p.metodo === "POST" ? "ask_lodging" : con("GET", "lodging_question_state");
+      if (cual !== undefined) throw NO_HAY();
+      return con("POST", "other_lodging");
     }
-    if (que === "entendido" && cual === undefined) {
-      if (p.metodo !== "PUT") throw new Fallo(405, "method");
+    if (que === "transporte" && cual === "elegir") return con("POST", "choose_transport");
+    if (que === "guia" && cual === "documento") return con("GET", "guide_document");
+    if (cual !== undefined) throw NO_HAY();
+    const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+    switch (que) {
+      case "entendido":
+        return con("PUT", "edit_understood");
+      case "empezar":
+        return con("POST", "start");
+      case "confirmar":
+        return con("POST", pedido.papers !== undefined ? "papers_go_on" : "confirm_understood");
+      case "reintentar":
+        return con("POST", "retry_step");
+      case "acta":
+        return con("GET", "research_record");
+      case "cerrar":
+        return con("POST", pedido.prices !== undefined ? "close_go_on" : "close");
+      case "cierre":
+        return con("GET", "closing_state");
+      case "elecciones":
+        return p.metodo === "GET" ? "choices" : con("PUT", "save_choices");
+      case "carrusel":
+        return con("GET", "carousel");
+      case "piezas":
+        return con("GET", "pieces");
+      case "impacto":
+        return con("POST", "impact");
+      case "transporte":
+        return p.metodo === "GET" ? "transport" : con("POST", "search_transport");
+      case "versiones":
+        return con("GET", "versions");
+      case "volver":
+        return con("POST", "back_to_version");
+      case "gustos":
+        return con("POST", "cross_tastes");
+      case "cambiar":
+        return p.metodo === "GET" ? "change_form" : con("POST", "change_request");
+      case "guia":
+        return p.metodo === "POST" ? "guide" : con("GET", "guide_state");
+      case "entradas":
+        return con("POST", "look_tickets");
+      case "dia":
+        return p.metodo === "POST" ? "day_message" : con("GET", "day_state");
+    }
+    throw NO_HAY();
+  }
+
+  /** Lo que pide la web: su acción, por el camino de las acciones, donde la ruta es el botón del viajero. */
+  function atender(p: Peticion): Respuesta | Promise<Respuesta> {
+    return camino.porLaWeb(claveDeLaRuta(p), p);
+  }
+
+  // ---------- las acciones de la casa (16.2): lo que hace cada una, lo que costaría y lo que se mira antes
+
+  /** Hay algo en marcha en un viaje: una investigación o un cierre, una guía, una pregunta o una búsqueda. */
+  const algoEnMarcha = (id: string): boolean =>
+    marchas.has(id) || guias.has(id) || preguntas.has(id) || buscandoTransporte.has(id);
+
+  /** Lo que espera del viajero un viaje, por claves; y los botones que le esperan. */
+  function loQueEspera(p: Peticion): Respuesta {
+    const v = suViaje(p);
+    const run = ultimoRun(v);
+    const espera: string[] = [];
+    if (v.ficha.estado === "started") espera.push("start");
+    if (run !== null && turnoDelViajero(run)) espera.push("confirm_understood");
+    else if (run !== null && turnoDeLosPapeles(run)) espera.push("papers_go_on");
+    const parada = run !== null && existsSync(join(run, PARADO)) ? paradaDeCara(run) : null;
+    if (parada !== null && !marchas.has(v.ficha.id)) espera.push("stopped");
+    const cierre = ultimoCierre(v);
+    if (v.ficha.estado === "on_map" && cierre !== null && etapaDe(cierre.carpeta) === "yours")
+      espera.push("close_go_on");
+    return {
+      estado: 200,
+      cuerpo: {
+        waiting: espera,
+        stopped: parada,
+        buttons: camino.botones({ cuenta: p.cuenta }, v.ficha.id),
+      },
+    };
+  }
+
+  /** Dormir en uno de los alojamientos del viaje: tu elección, con las demás que ya tenías; no gasta. */
+  function dormirAqui(p: Peticion): Respuesta {
+    const v = suViaje(p);
+    if (v.ficha.estado !== "on_map" || v.ficha.version === null) throw new Fallo(409, "not_now");
+    if (marchas.has(v.ficha.id)) throw new Fallo(409, "already_running");
+    const alojamiento = objeto(p.cuerpo) ? p.cuerpo.lodging : undefined;
+    try {
+      const choices = guardarElecciones(v, { ...leerElecciones(v), lodging: alojamiento }, hoy());
+      return { estado: 200, cuerpo: { version: v.ficha.version, choices } };
+    } catch (error) {
+      if (error instanceof EleccionQueNoVale) throw new Fallo(400, "bad_choice", { field: error.message });
+      throw error;
+    }
+  }
+
+  /**
+   * Mirar los requisitos sueltos (el motor de los requisitos, 16.2): los papeles para unos pasaportes, unos países y
+   * unas fechas, sin un viaje. Con el botón del viajero y su techo, una consulta a la vez por cuenta; corre de fondo, y
+   * se pregunta por ella en `/requisitos/<n>`.
+   */
+  function pedirLosRequisitos(p: Peticion): Respuesta {
+    const dueno = p.dueno;
+    if (consultas.has(dueno)) throw new Fallo(409, "already_running");
+    const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+    const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
+    if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
+      throw new Fallo(400, "bad_ceiling");
+    const conQue = conQuePiensa(p.cuenta);
+    if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
+    const clave = conQue === "house" ? null : claveDe(dueno, o.secreto, o.mesa);
+    if (conQue !== "house" && clave === null) throw new Fallo(409, "no_key");
+    let n: number;
+    try {
+      n = pedirRequisitos({ mesa: o.mesa, dueno, pedido, techo: techo as number | null, hoy: hoy() }).n;
+    } catch (error) {
+      if (error instanceof FalloDeLosRequisitos)
+        throw new Fallo(error.message === "too_many_checks" ? 429 : 400, error.message);
+      throw error;
+    }
+    const lanzador =
+      conQue === "house"
+        ? (o.lanzadorDeLaCasa as Lanzador)
+        : (o.lanzador as (clave: string) => Lanzador)(clave as string);
+    const carpeta = carpetaDeLaConsulta(o.mesa, dueno, n);
+    const marcha = llevarRequisitos(carpeta, lanzador, { hoy, ...o.alLlevarLosRequisitos })
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => consultas.delete(dueno));
+    consultas.set(dueno, marcha);
+    return { estado: 202, cuerpo: { check: n } };
+  }
+
+  /** Cómo está una consulta de los requisitos, solo para su dueño. */
+  function losRequisitos(p: Peticion): Respuesta {
+    const n = p.partes[1] ?? "";
+    if (!/^[1-9]\d{0,5}$/.test(n)) throw NO_HAY();
+    const c = consultaDeCara(o.mesa, p.dueno, Number(n), consultas.has(p.dueno));
+    if (c === null) throw NO_HAY();
+    return { estado: 200, cuerpo: { check: c } };
+  }
+
+  /** Lo que se ha estimado que cuesta un asiento en esta cuenta, de media; null si no ha trabajado nunca en ella. */
+  const deUnAsiento = (p: Peticion, asiento: string): { usd: number | null; from: number } => {
+    const g = gastoPorAsiento(p.dueno, o.mesa)[asiento];
+    return { usd: g?.usd ?? null, from: g?.de ?? 0 };
+  };
+
+  /** Sigue la investigación en marcha: lo gastado y el techo que se dio al empezar. */
+  const conSuTecho = (p: Peticion): Impacto => {
+    const run = ultimoRun(suViaje(p));
+    const g = run === null ? null : gastoDe(run);
+    return {
+      gasta: true,
+      impacto: {
+        spent: g === null ? null : { usd: g.usd, known: g.sabido },
+        ceiling: run === null ? null : (adelanteDe(run)?.techo ?? null),
+        stopped_at: run === null ? null : (paradaDeCara(run)?.at ?? null),
+      },
+    };
+  };
+
+  /** Lo que hace cada acción: lo que ya hacían las rutas. */
+  const hacer: Record<string, (p: Peticion) => Respuesta | Promise<Respuesta>> = {
+    open_trip: (p) => {
+      if (!objeto(p.cuerpo) || !objeto(p.cuerpo.understood)) throw new Fallo(400, "bad_request");
+      if (viajesDe(p.dueno, o.mesa).length >= f.viajes.deUnDueno) throw new Fallo(429, "too_many_trips");
+      if (cuantosViajes(o.mesa) >= f.viajes.enLaCasa) throw new Fallo(503, "house_full");
+      const v = abrirViaje({ dueno: p.dueno, entendido: p.cuerpo.understood, mesa: o.mesa, cuando: hoy() });
+      return { estado: 201, cuerpo: { trip: resumen(v) } };
+    },
+    edit_understood: (p) => {
       if (!objeto(p.cuerpo) || !objeto(p.cuerpo.understood)) throw new Fallo(400, "bad_request");
       const v = suViaje(p);
       if (v.ficha.estado !== "started") throw new Fallo(409, "not_now");
       cambiarLoEntendido(v, p.cuerpo.understood, hoy());
       return { estado: 200, cuerpo: { trip: resumen(v) } };
-    }
-    if (que === "empezar" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return empezar(p);
-    }
-    if (que === "confirmar" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return confirmarLoEntendido(p);
-    }
-    if (que === "reintentar" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return reintentarElPaso(p);
-    }
-    if (que === "acta" && cual === undefined) {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
-      const run = ultimoRun(suViaje(p));
-      if (run === null) throw NO_HAY();
-      return { estado: 200, cuerpo: { record: actaDeCara(actaDe(run)) } };
-    }
-    if (que === "cerrar" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return cerrarElViaje(p);
-    }
-    if (que === "cierre" && cual === undefined) {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+    },
+    start: empezar,
+    confirm_understood: confirmarLoEntendido,
+    papers_go_on: confirmarLoEntendido,
+    retry_step: reintentarElPaso,
+    change_request: cambiarLoPedido,
+    save_choices: tusElecciones,
+    choices: tusElecciones,
+    sleep_here: dormirAqui,
+    cross_tastes: tusGustos,
+    other_lodging: (p) => delAlojamiento(p, undefined),
+    lodging_impact: (p) => delAlojamiento(p, "impacto"),
+    ask_lodging: (p) => delAlojamiento(p, "pregunta"),
+    lodging_question_state: (p) => delAlojamiento(p, "pregunta"),
+    search_transport: async (p) => {
+      const r = await buscarOtroTransporte(p);
+      if (r === null) throw NO_HAY();
+      return r;
+    },
+    choose_transport: elegirOtroTransporte,
+    transport: (p) => {
+      const v = suViaje(p);
+      if (v.ficha.estado !== "on_map" && v.ficha.estado !== "closed") throw new Fallo(409, "not_now");
+      return { estado: 200, cuerpo: { transport: transporteDeCara(v) } };
+    },
+    day_message: unMensajeParaElDia,
+    day_state: (p) => {
+      const v = suViaje(p);
+      return { estado: 200, cuerpo: { message: mensajeDeCara(v, marchas.has(v.ficha.id)) } };
+    },
+    look_tickets: mirarLasEntradas,
+    close: cerrarElViaje,
+    close_go_on: cerrarElViaje,
+    closing_state: (p) => {
       const v = suViaje(p);
       const c = ultimoCierre(v);
       if (c === null) throw NO_HAY();
       const corre = marchas.has(v.ficha.id);
       return { estado: 200, cuerpo: { closing: { ...cierreDeCara(v, c, corre), running: corre } } };
-    }
-    if (que === "version") {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+    },
+    guide: pedirLaGuia,
+    guide_state: (p) => {
+      const v = suViaje(p);
+      return { estado: 200, cuerpo: { guide: guiaDeCara(v, guias.has(v.ficha.id)) } };
+    },
+    guide_document: (p) => {
+      const documento = documentoDeLaGuia(suViaje(p));
+      if (documento === null) throw NO_HAY();
+      return { estado: 200, cuerpo: { html: documento } };
+    },
+    back_to_version: volverALaVersion,
+    list_trips: (p) => ({ estado: 200, cuerpo: { trips: listar(p.dueno) } }),
+    trip_state: (p) => {
+      const v = suViaje(p);
+      // A su dueño se le devuelve también lo que he entendido, con sus propias palabras: es suyo, y con ello retoma
+      // las preguntas donde las dejó.
+      const entendido = leerJson(join(v.carpeta, "entendido.json"));
+      return { estado: 200, cuerpo: { ...estadoDe(v, marchas.has(v.ficha.id)), understood: entendido } };
+    },
+    research_progress: (p) => {
+      const v = suViaje(p);
+      return { estado: 200, cuerpo: { research: estadoDe(v, marchas.has(v.ficha.id)).research } };
+    },
+    spent: (p) => ({ estado: 200, cuerpo: { spend: gastoDeCara(gastoDeLaCuenta(p.dueno, o.mesa)) } }),
+    waiting_for_you: loQueEspera,
+    versions: (p) => {
+      const v = suViaje(p);
+      return { estado: 200, cuerpo: { shown: v.ficha.version, versions: versionesDe(v) } };
+    },
+    version: (p) => {
+      const cual = p.partes[3];
       const v = suViaje(p);
       const n = cual === undefined ? v.ficha.version : /^[1-9]\d{0,5}$/.test(cual) ? Number(cual) : Number.NaN;
       const version = Number.isNaN(n) ? null : leerVersion(v, n);
       if (version === null) throw NO_HAY();
       return { estado: 200, cuerpo: { n, trip: version.viaje, events: version.sucesos } };
-    }
-    if (que === "elecciones" && cual === undefined) return tusElecciones(p);
-    if (que === "carrusel" && cual === undefined) {
-      // Lo que se enseña mientras trabaja la IA: fotos y curiosidades de los sitios, sin IA (el PM, 26-nov).
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
-      return { estado: 200, cuerpo: { cards: cartasDelViaje(suViaje(p)) } };
-    }
-    if (que === "piezas" && cual === undefined) {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+    },
+    pieces: (p) => {
       const v = suViaje(p);
       const piezas = estadoDelViaje(v, hoy());
       if (piezas === null) throw NO_HAY();
       return { estado: 200, cuerpo: { version: v.ficha.version, pieces: piezas } };
-    }
-    if (que === "impacto" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return elImpacto(p);
-    }
-    if (que === "transporte" && cual === undefined) {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+    },
+    impact: elImpacto,
+    change_form: paraCambiar,
+    research_record: (p) => {
+      const run = ultimoRun(suViaje(p));
+      if (run === null) throw NO_HAY();
+      return { estado: 200, cuerpo: { record: actaDeCara(actaDe(run)) } };
+    },
+    carousel: (p) => ({ estado: 200, cuerpo: { cards: cartasDelViaje(suViaje(p)) } }),
+    check_requirements: pedirLosRequisitos,
+    requirements_state: losRequisitos,
+  };
+
+  /** Lo que cambiaría y costaría cada acción que gasta, sin gastar ni cambiar nada: lo que el viajero ve antes. */
+  const impacto: Record<string, (p: Peticion) => Impacto> = {
+    start: (p) => {
+      suViaje(p);
+      const g = gastoDeLaCuenta(p.dueno, o.mesa).siguiente;
+      return { gasta: true, impacto: { usd: g?.usd ?? null, from: g?.de ?? 0 } };
+    },
+    confirm_understood: conSuTecho,
+    papers_go_on: conSuTecho,
+    retry_step: conSuTecho,
+    change_request: (p) => {
+      const { clases, impacto: imp, gasta } = elCambioPedido(p, suViaje(p));
+      return { gasta, impacto: { changes: clases, impact: imp } };
+    },
+    other_lodging: (p) => {
       const v = suViaje(p);
-      if (v.ficha.estado !== "on_map" && v.ficha.estado !== "closed") throw new Fallo(409, "not_now");
-      return { estado: 200, cuerpo: { transport: transporteDeCara(v) } };
-    }
-    if (que === "transporte" && cual === "elegir") {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return elegirOtroTransporte(p);
-    }
-    if (que === "versiones" && cual === undefined) {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+      const { pedido } = elPedidoDelAlojamiento(v, p.cuerpo);
+      const imp = impactoDelAlojamiento(
+        pedido,
+        gastoPorAsiento(p.dueno, o.mesa),
+        gastoDeUnaMirada(p.dueno, o.mesa),
+        tusGustosDePartida(v),
+      );
+      return { gasta: true, impacto: { ...imp } };
+    },
+    ask_lodging: (p) => {
+      suViaje(p);
+      return { gasta: true, impacto: { each_usd: gastoDeUnaMirada(p.dueno, o.mesa) } };
+    },
+    choose_transport: (p) => {
       const v = suViaje(p);
-      return { estado: 200, cuerpo: { shown: v.ficha.version, versions: versionesDe(v) } };
-    }
-    if (que === "volver" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return volverALaVersion(p);
-    }
-    if (que === "gustos" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return tusGustos(p);
-    }
-    if (que === "alojamiento") return delAlojamiento(p, cual);
-    if (que === "cambiar" && cual === undefined) {
-      if (p.metodo === "GET") return paraCambiar(p);
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return cambiarLoPedido(p);
-    }
-    if (que === "guia" && cual === undefined) {
-      if (p.metodo === "POST") return pedirLaGuia(p);
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+      const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+      try {
+        const pide = loQuePideLaOpcion(v, pedido.search, pedido.option);
+        const imp = impactoDe(pide.clases, gastoPorAsiento(p.dueno, o.mesa));
+        return { gasta: imp.spends, impacto: { changes: pide.clases, impact: imp } };
+      } catch (error) {
+        if (error instanceof FalloDelTransporte)
+          throw new Fallo(["bad_search", "bad_option"].includes(error.message) ? 400 : 409, error.message);
+        throw error;
+      }
+    },
+    day_message: (p) => {
       const v = suViaje(p);
-      return { estado: 200, cuerpo: { guide: guiaDeCara(v, guias.has(v.ficha.id)) } };
-    }
-    if (que === "entradas" && cual === undefined) {
-      if (p.metodo !== "POST") throw new Fallo(405, "method");
-      return mirarLasEntradas(p);
-    }
-    if (que === "dia" && cual === undefined) {
-      if (p.metodo === "POST") return unMensajeParaElDia(p);
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
+      const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+      try {
+        const previsto = prepararUnDia(v, { said: pedido.said, day: pedido.day, cuando: hoy() });
+        const imp = impactoDeUnDia(gastoPorAsiento(p.dueno, o.mesa), previsto.look_for.length > 0);
+        return { gasta: true, impacto: { impact: imp, look_for: previsto.look_for } };
+      } catch (error) {
+        throw falloDeUnDia(error);
+      }
+    },
+    look_tickets: (p) => {
       const v = suViaje(p);
-      return { estado: 200, cuerpo: { message: mensajeDeCara(v, marchas.has(v.ficha.id)) } };
+      const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+      try {
+        const previsto = prepararLasEntradas(v, { sights: pedido.sights, cuando: hoy() });
+        return {
+          gasta: true,
+          impacto: { impact: impactoDe(["tickets"], gastoPorAsiento(p.dueno, o.mesa)), sights: previsto.sights },
+        };
+      } catch (error) {
+        throw falloDeUnDia(error);
+      }
+    },
+    close: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
+    close_go_on: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
+    guide: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "guide-writer") } }),
+    check_requirements: (p) => {
+      let pedido;
+      try {
+        pedido = comprobarPedidoDeRequisitos(p.cuerpo, hoy().toISOString().slice(0, 10));
+      } catch (error) {
+        if (error instanceof FalloDeLosRequisitos) throw new Fallo(400, error.message);
+        throw error;
+      }
+      const viaje = entendidoDeLosRequisitos(pedido);
+      return {
+        gasta: true,
+        impacto: { seat: deUnAsiento(p, "papers"), questions: celdasDe(viaje, pedido.countries.slice(1)).length },
+      };
+    },
+  };
+
+  /**
+   * Lo que la casa mira antes de cualquier acción, de lo que dice su fila: que el viaje es tuyo, su momento, que no hay
+   * nada en marcha, que hay con qué pensar si gasta, y el orden de los pasos donde se sabe mirar sin hacerla. Lo demás
+   * lo mira lo que hace la acción, como antes.
+   */
+  function comprobarAccion(a: Accion, p: Peticion): void {
+    if (a.necesita === "trip") {
+      const v = suViaje(p);
+      if (a.momentos !== undefined && !a.momentos.includes(v.ficha.estado)) throw new Fallo(409, "not_now");
+      if (a.comprueba.includes("nothing_running") && algoEnMarcha(v.ficha.id)) throw new Fallo(409, "already_running");
+      if (a.comprueba.includes("step_order")) {
+        const run = ultimoRun(v);
+        const enSuTurno =
+          a.clave === "confirm_understood"
+            ? run !== null && turnoDelViajero(run)
+            : a.clave === "papers_go_on"
+              ? run !== null && !turnoDelViajero(run) && turnoDeLosPapeles(run)
+              : a.clave === "close_go_on"
+                ? (() => {
+                    const c = ultimoCierre(v);
+                    return c !== null && etapaDe(c.carpeta) === "yours";
+                  })()
+                : run !== null;
+        if (!enSuTurno) throw new Fallo(409, "not_now");
+      }
     }
-    if (que === "guia" && cual === "documento") {
-      if (p.metodo !== "GET") throw new Fallo(405, "method");
-      const documento = documentoDeLaGuia(suViaje(p));
-      if (documento === null) throw NO_HAY();
-      return { estado: 200, cuerpo: { html: documento } };
+    if (a.comprueba.includes("ai")) {
+      const conQue = conQuePiensa(p.cuenta);
+      if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
+      if (conQue !== "house" && claveDe(p.dueno, o.secreto, o.mesa) === null) throw new Fallo(409, "no_key");
     }
-    throw NO_HAY();
+    if (a.clave === "requirements_state") {
+      const n = p.partes[1] ?? "";
+      if (!/^[1-9]\d{0,5}$/.test(n) || consultaDeCara(o.mesa, p.dueno, Number(n), false) === null) throw NO_HAY();
+    }
   }
+
+  /** La petición de una acción como la haría la web por su ruta: el método, las partes y lo pedido. */
+  function peticionDe(a: Accion, quien: Quien, viaje: string | null, cuerpo: Record<string, unknown>): Peticion {
+    const [metodo, plantilla] = (a.ruta ?? (a.necesita === "trip" ? "GET /viajes/<id>" : "GET /")).split(" ");
+    const n = cuerpo.n;
+    const partes = plantilla
+      .replace("[/<n>]", n === undefined ? "" : "/<n>")
+      .split("/")
+      .filter((x) => x !== "")
+      .map((x) => (x === "<id>" ? (viaje ?? "") : x === "<n>" ? String(n) : x));
+    // Lo que es de la ruta no va en el cuerpo.
+    const { n: _n, ...resto } = cuerpo;
+    return {
+      metodo: a.ruta === undefined ? "POST" : metodo,
+      partes,
+      consulta: new URLSearchParams(),
+      dueno: quien.cuenta.id,
+      cuerpo: resto,
+      cuenta: quien.cuenta,
+      cliente: quien.cliente ?? null,
+    };
+  }
+
+  const camino = caminoDeLasAcciones<Peticion>({
+    mesa: o.mesa,
+    hoy,
+    peticion: peticionDe,
+    hacer,
+    impacto,
+    comprobar: comprobarAccion,
+    versionDe: (p) => (p.partes[0] === "viajes" ? suViaje(p).ficha.version : null),
+  });
 
   function listar(dueno: string): unknown[] {
     return viajesDe(dueno, o.mesa).flatMap((ficha) => {
@@ -1696,7 +2053,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
           return escuchar(p, req, res);
         }
         p.cuerpo = await cuerpoDe(req);
-        const r = (await miCuenta(p, cuenta)) ?? (await buscarOtroTransporte(p)) ?? atender(p);
+        const r = (await miCuenta(p, cuenta)) ?? (await atender(p));
         responder(res, r.estado, r.cuerpo);
       } catch (e) {
         // Lo que falla por dentro no se cuenta fuera: a la web le llega una clave, y nada más.
@@ -1710,12 +2067,19 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     servidor,
     enMarcha: () => [...marchas.keys()],
     esperar: async () => {
-      while (marchas.size > 0 || guias.size > 0 || preguntas.size > 0)
-        await Promise.all([...marchas.values(), ...guias.values(), ...preguntas.values()]);
+      while (marchas.size > 0 || guias.size > 0 || preguntas.size > 0 || consultas.size > 0)
+        await Promise.all([...marchas.values(), ...guias.values(), ...preguntas.values(), ...consultas.values()]);
     },
     cerrar: async () => {
       for (const res of abiertos) res.end();
       await new Promise<void>((resuelve) => servidor.close(() => resuelve()));
+    },
+    acciones: {
+      claves: camino.claves,
+      comprobar: camino.comprobar,
+      hacer: camino.hacer,
+      pulsar: camino.pulsar,
+      botones: camino.botones,
     },
   };
 }

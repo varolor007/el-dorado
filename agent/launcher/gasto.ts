@@ -14,6 +14,7 @@ import { PASOS } from "../data/pasos.ts";
 import { hayContrato } from "./capas.ts";
 import { REHECHO } from "../data/momentos.ts";
 import { viajesDe, type ViajeEnLaMesa } from "./mesa.ts";
+import { gastoDeLasConsultas } from "./requisitos.ts";
 import { gastoDe, trabajosDe } from "./trabajos.ts";
 
 export type GastoDeUnViaje = {
@@ -37,6 +38,8 @@ export type GastoDeLaCuenta = {
   /** Los viajes que han tenido alguna investigación, del de la última llamada al de la primera. */
   viajes: GastoDeUnViaje[];
   total: { usd: number; llamadas: number; sabido: boolean; deCortados: number };
+  /** Lo que gastaron las consultas sueltas de la cuenta (los motores, 16.2), que no son de ningún viaje. */
+  consultas: { usd: number; llamadas: number; sabido: boolean; deCortados: number };
   /** Lo que costó de media una investigación entera de esta cuenta, y de cuántas sale; null si no hay ninguna. */
   siguiente: { usd: number; de: number } | null;
 };
@@ -142,14 +145,16 @@ export function gastoDeLaCuenta(dueno: string, mesa: string): GastoDeLaCuenta {
     });
   }
   viajes.sort((a, b) => (b.ultima ?? "").localeCompare(a.ultima ?? ""));
+  const consultas = gastoDeLasConsultas(mesa, dueno);
   return {
     viajes,
     total: {
-      usd: viajes.reduce((s, x) => s + x.usd, 0),
-      llamadas: viajes.reduce((s, x) => s + x.llamadas, 0),
-      sabido: viajes.every((x) => x.sabido),
-      deCortados: viajes.reduce((s, x) => s + x.deCortados, 0),
+      usd: viajes.reduce((s, x) => s + x.usd, 0) + consultas.usd,
+      llamadas: viajes.reduce((s, x) => s + x.llamadas, 0) + consultas.llamadas,
+      sabido: viajes.every((x) => x.sabido) && consultas.sabido,
+      deCortados: viajes.reduce((s, x) => s + x.deCortados, 0) + consultas.deCortados,
     },
+    consultas,
     siguiente:
       enteras.length === 0 ? null : { usd: enteras.reduce((s, x) => s + x, 0) / enteras.length, de: enteras.length },
   };
