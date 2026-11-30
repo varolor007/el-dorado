@@ -323,8 +323,12 @@ test("si el conductor falla, el run se queda parado como estaba, con su acta", a
     const acta = leerJson(join(run, ACTA));
     assert.equal(acta.conductor.estado, "failed");
     assert.equal(acta.trabajos.find((t: Objeto) => t.puesto === "conductor-1").estado, "failed");
-    // Lo que gastó hasta fallar cuenta, aparte.
-    assert.equal(acta.del_conductor.usd, GASTO.usd);
+    // Al conductor, como a cualquier asiento, la casa le vuelve a llamar una vez si no entrega (16.1).
+    assert.equal(acta.trabajos.find((t: Objeto) => t.puesto === "conductor-1").llamada, 2);
+    assert.equal(acta.trabajos.find((t: Objeto) => t.puesto === "conductor-1-llamada-1").apartada, true);
+    // Lo que gastó hasta fallar cuenta, aparte: las dos llamadas.
+    assert.ok(Math.abs(acta.del_conductor.usd - 2 * GASTO.usd) < 1e-9);
+    assert.equal(acta.vuelto_a_llamar.trabajos, 1);
     assert.equal(paradaDeCara(run)?.kind, "seat_kept_failing");
   });
 });

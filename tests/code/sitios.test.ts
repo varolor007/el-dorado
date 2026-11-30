@@ -391,8 +391,13 @@ test("si la fuente pide esperar, se espera lo que dice y se vuelve a pedir", asy
 });
 
 test("si la fuente falla de otra manera, o no deja de pedir que se espere, se dice y no se inventa nada", async () => {
-  const rota = falsa([{ estado: 500, cuerpo: "boom", esperar: null }]);
-  await assert.rejects(sitiosDe(CAJA, {}, { traer: rota.traer }), /contestan 500/);
+  // Un fallo suyo se pide otra vez, una sola (16.1); si vuelve a fallar, se dice.
+  const rota = falsa([
+    { estado: 500, cuerpo: "boom", esperar: null },
+    { estado: 500, cuerpo: "boom", esperar: null },
+  ]);
+  await assert.rejects(sitiosDe(CAJA, {}, { traer: rota.traer, dormir: async () => {} }), /contestan 500/);
+  assert.equal(rota.pedidas.length, 2);
   const pesada = falsa(Array.from({ length: 3 }, () => ({ estado: 429, cuerpo: "", esperar: 1 })));
   await assert.rejects(
     sitiosDe(CAJA, {}, { traer: pesada.traer, dormir: async () => {}, intentos: 3 }),

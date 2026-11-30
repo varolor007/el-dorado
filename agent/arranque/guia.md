@@ -62,7 +62,9 @@ dirección, o varias separadas por comas (las que hay y lo que pide cada una, en
 
 Lo demás puede quedarse en blanco o como viene. El tope de la casa viene puesto en **3 GB de memoria y 2 núcleos**
 (`ELDORADO_MEMORIA` y `ELDORADO_NUCLEOS`): de los 12 GB y 6 núcleos del servidor, deja de sobra para el
-ensamblador. Si un día ves que la casa se queda corta, se sube ahí y se vuelve a correr el paso 3.
+ensamblador. Si un día ves que la casa se queda corta, se sube ahí y se vuelve a correr el paso 3. Cada asiento que
+trabaja es un proceso de la IA, y la casa no tiene más de 6 a la vez, contando los que trabajan por detrás; si se
+queda sin memoria, se baja con `ELDORADO_ASIENTOS_A_LA_VEZ` (en blanco, 6; más no se puede).
 
 Guarda con `Ctrl+O`, `Enter`, y sal con `Ctrl+X`. Este archivo no sale nunca del servidor.
 

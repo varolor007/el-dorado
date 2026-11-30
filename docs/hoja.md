@@ -1,95 +1,58 @@
-# El Dorado, el agente de viajes, de una tirada y por momentos
+# El Dorado, el agente de viajes: el mapa y el conductor
 
 > La primera biblia: qué es El Dorado. Se genera de sus datos, [paginas/hoja.datos.mjs](paginas/hoja.datos.mjs), con `node docs/paginas/pinta.mjs`, igual que su página, [paginas/hoja.html](paginas/hoja.html), publicada en https://claude.ai/artifact/D67ow4BecJge9aiZYCSS73. No se edita a mano.
 
-Hoja de El Dorado, versión 2, firmada el 23 de noviembre de 2026.
+Hoja de El Dorado, versión 3, firmada el 30 de noviembre de 2026.
 
-**Buscas a dónde quieres ir en un mapa del mundo, pulsas un botón y ves cómo se investiga tu viaje en vivo, hasta que queda dibujado en el mapa, día a día y al mejor precio.** La primera vez corre de una tirada. Después lo usas a ratos: vuelves al alojamiento, al transporte o a un día y lo cambias, lo cierras con sus enlaces de reserva y te llevas tu guía. Cada momento despierta solo a los asientos que necesita; la IA no recuerda nada de una vez a otra, y la casa le da cada vez lo suyo de lo guardado. **Para el viajero es uno solo: El Dorado.** Por dentro trabajan los asientos, y esta hoja, que es nuestra, los llama por su nombre. En violeta, lo que está por decidir o por diseñar. Lo marcado como hecho ya está construido; lo demás está diseñado y sale de lo que decidiste. Pulsa un paso para ver su detalle.
+**Buscas a dónde quieres ir en un mapa del mundo y le dices a El Dorado qué quieres: el viaje entero, o solo dónde dormir, solo qué ver o solo los papeles.** Ves cómo se investiga en vivo, hasta que queda dibujado en el mapa, día a día y al mejor precio. Un chat, el conductor, va contigo en todas las pantallas: le pides lo que quieras y lo lanza con las acciones de la casa; los mandos de un toque siguen donde están. La IA no recuerda nada de una vez a otra: la casa le da cada vez lo suyo de lo guardado. **Para el viajero es uno solo: El Dorado.** Por dentro trabajan el conductor y los asientos, y esta hoja, que es nuestra, los llama por su nombre. En violeta, lo que está por decidir o por diseñar. Lo marcado como hecho ya está construido; lo que no lleva marca está firmado y por construir. Pulsa un paso para ver su detalle.
 
-## El conductor, contigo en cada pantalla, firmado el 30-nov
+## Qué cambia en la versión 3
 
-- **Por qué.** Lo dijiste el 30-nov, al repasar lo construido: para este agente ayudaría mucho un orquestador con el que hablas todo el rato, que te entiende y sabe qué lanzar y por dónde va tu viaje; y usar El Dorado por momentos, con una pantalla y unos mandos distintos para cada cosa, te complica: «es el propio agente el que debería permitir usar por momentos el aplicativo». Es también lo que dice el método desde la versión 19 de la hoja del ensamblador: el conductor es tu interlocutor en el chat. Hoy el de El Dorado solo entra cuando una investigación se para, una vez.
-- **Qué es.** Un chat que va contigo en todas las pantallas: el mapa, la ficha de un alojamiento, un día, tus cuentas, la investigación en vivo o una parada. Como dijiste, «un super user que te acompaña allí en la hoja que estés y con lo que veas». Sabe tu viaje y sus versiones, por dónde va la investigación, lo gastado, lo que espera de ti, lo hablado y lo que tienes delante.
-- **Entiende y dirige; no hace la obra.** Lo que le pides lo hace con las acciones de la casa, que son sus herramientas, y la casa comprueba cada una antes de hacerla: el orden de los pasos, las puertas, tu botón y tu techo. Las que ya existen: empezar, confirmar lo entendido, seguir aunque un papel bloquee, repetir el paso que se paró, cambiar lo que pediste, buscar otro alojamiento, preguntar por uno, buscar otro transporte y elegirlo, un mensaje para un día, mirar las entradas que faltan, cerrar, tu guía y volver a una versión de antes. Los asientos y las puertas son los mismos.
-- **Lo que gasta sigue siendo tuyo.** Lo que no gasta lo hace él. Lo que gasta te lo enseña antes, con lo que cambiaría y lo que costaría, y te lleva a tu botón, como hoy.
-- **Los mandos siguen.** El mapa, las fichas y lo que se hace con un toque (el ritmo, elegir una manera, mover una parada) se quedan donde están. El chat es otra manera de pedir lo mismo, y la manera de pedir lo que no tiene mando.
-- **Lo nuevo que le podrás pedir.** Añadir un alojamiento que has visto por tu cuenta: se lo pasas, el código lo busca en la fuente, el que mira lo mira, se le pone precio para tus fechas y entra en tu viaje como uno más, marcado como tuyo. Cambiar la ruta con un mensaje (no quieres ir a un sitio, o quieres pasar por otro): el de la ruta la rehace con lo que dijiste, y solo se rehace lo que deja de valer. Y añadir o quitar un sitio que has visto, desde cualquier pantalla.
-- **Los asientos que hoy leen lo que escribes** (el que escucha, el del día a día y el que mira, cuando preguntas por un alojamiento) siguen con su trabajo y su puerta. El conductor decide a quién le toca y le pasa tus palabras.
-- **Arreglar en el momento.** Primero, sin IA: si un asiento no contesta, la casa lo vuelve a llamar una vez, y si una fuente falla, se la vuelve a pedir, antes de parar. Si sigue mal, lo mira el conductor: puede repetir ese asiento con una indicación suya, como hoy, ya sin el límite de una vez por investigación, con un tope por paso y bajo tu techo. Nunca cambia una entrega ni da una puerta por buena: la vuelta nueva pasa las mismas puertas.
-- **El cuaderno de arreglos** (tu sí, 30-nov). Cada arreglo que funcionó, con el rojo que era y la indicación que lo puso en verde, se guarda en el cuaderno de ese asiento, que lo recibe la próxima vez con su material. Sale solo de los rojos de las puertas, nunca de lo que escribe un viajero. No toca contratos, puertas ni código: lo que pediría cambiarlos va a una lista para ti, con su prueba.
-- **Lo que escribe llega a tu pantalla**, así que pasa su puerta de palabras: ninguna cifra que no esté en tu viaje, ninguna promesa, ninguna dirección que no venga de sus datos, y en tu idioma. Con ella se cierra lo que quedaba por firmar de la frase del conductor.
-- **Lo que cuesta.** Cada mensaje gasta de tu IA, y se dice debajo de la caja antes de mandarlo. Lo aceptaste el 30-nov: «es normal, tira de API».
-- **Lo que no hace.** No reserva ni paga, no sale a internet (eso es de los asientos que lo tienen en su contrato), no ve tu clave y no decide por ti nada que gaste.
-- **Firmado el 30-nov, con esto de partida mientras no digas otra cosa:** dos vueltas de más por paso; de un alojamiento tuyo que la fuente no tiene, se dice que no está, sin leer su web; el que escucha sigue aparte; lo hablado se guarda con tu viaje; y el orden: primero volver a llamar sin IA, después el conductor, y los viajes de varias bases detrás. *(por decidir)*
-
-## Los viajes de varias bases, firmados el 30-nov
-
-- **Por qué.** En tu ensayo, Indonesia en tres semanas: el de la ruta lo planteó bien, con cinco bases (Borobudur, el Bromo, el Agung, Nusa Penida y Lombok), y la investigación se paró ahí, porque hoy solo sabe terminar un viaje de una sola base. Para recorrer un país hace falta dormir en varios sitios.
-- **Cómo queda tu viaje.** Varias bases, cada una con sus noches, sus zonas y su alojamiento. Tus días van por base, y el día del traslado se queda en la base a la que llegas, con medio día menos. En el mapa ves cada base, sus días y la línea de un traslado a otro.
-- **Los traslados, medidos por el código** (sin IA). Entre cada base y la siguiente: en coche y en transporte, con la fuente de rutas; en avión, con la de vuelos, de solo ida entre los aeropuertos de cerca y el día del cambio; y el ferri, de lo que diga el de moverse con su página. Cada uno con lo que tarda, lo que cuesta y su fuente; lo que no se sabe, «no se sabe». Si un traslado no cabe en medio día, el de la ruta lo rehace con los tiempos ya medidos (una vuelta más, unos 0,25 dólares).
-- **Llegar y volver.** Llegas a la primera base y vuelves desde la última, con dos vuelos de ida, y no una ida y vuelta al mismo sitio. Así entran las palancas de entrar por un sitio y salir por otro, y de cambiar el orden de la ruta.
-- **Dónde dormir.** Una búsqueda por base, con sus fechas y sus zonas, y su puerta 4. De cerca se miran dos por base (el más barato y el mejor por lo que cuesta) y diez como mucho en todo el viaje: mirar es lo que más gasta.
-- **Qué ver.** Los sitios se piden alrededor de cada base, y no solo en la caja del destino: así una base con excursiones trae lo que tiene cerca. El del día a día elige por base, y el código reparte los días de cada una.
-- **Las tres maneras.** El código arma cada manera con un alojamiento por base: la más barata, la mejor por lo que cuesta y otra con una base cambiada. Su total suma dormir en cada base, llegar, volver y los traslados. El que cruza sigue eligiendo entre lo que le da la tabla, con la puerta 6.
-- **Las capas, el presupuesto, cerrar y tu guía.** Moverte allí, con la cama de cada día; lo de una base a otra, que ya trae el de moverse y hoy no se enseña; el presupuesto, con una parte nueva, los traslados; cerrar, con el precio de hoy de cada alojamiento en sus fechas; y tu guía, por base. Cambiar el alojamiento de una base no rehace las demás.
-- **Lo que costaría.** Con el tope de diez miradas, un viaje de cinco bases rondaría los 11 dólares, frente a los 7 de Lisboa; sin tope, unos 22. Lo que cuestan las capas se mide en el ensayo.
-- **Lo que no hace.** No reserva ni un traslado: lo enseña con su enlace, como lo demás.
-- **Por decidir, tuyo:** el tope de miradas (dos por base y diez en total, de partida); qué se hace con un ferri sin fuente (decir «no se sabe», o buscar una fuente); cuántas horas de traslado caben en un día; y si el de moverse tiene más búsquedas cuantas más bases hay. *(por decidir)*
-
-## Qué cambia en la versión 2
-
-- **Entra la web, entera**, como la contaste el 23-nov: el mapa del mundo con su buscador, la investigación en vivo, tu viaje en el mapa con una capa por día, los enlaces de reserva y tu guía.
-- **Nueve momentos.** Dos nuevos: la portada con tu panel (tu cuenta, tu clave de IA y tus viajes) y la guía. «Al volver» pasa a ser tu panel, y «Elegir y reservar», cerrar el viaje.
-- **El día a día, diseñado**: un asiento dice qué merece tu tiempo y qué no; el código lo reparte por días, a tu ritmo. Puerta 9.
-- **Ya no son tres viajes: es tu viaje, con tres maneras de hacerlo.** Los días son los mismos; cambia dónde duermes y cómo llegas. Y las palancas: lo que ahorras con un día antes, otro hotel u otra zona, aunque tus fechas sean fijas.
-- **Menos pasos.** Dónde y cuándo, un botón, y las preguntas mientras ya busca. Desaparece el segundo botón, «Buscar mi viaje».
-- **La IA es Claude, con la clave de cada viajero**, como en DaVi. Lo que no gasta IA (el primer vistazo y el viaje de ejemplo) se ve sin cuenta y sin clave.
-- **Una web propia**, como la de DaVi, en este repositorio. Cortex no tiene todavía ni cuentas ni páginas por agente.
-- **Lo ya construido sigue valiendo**: el recolector, la búsqueda de alojamiento, el que mira el alojamiento y sus puertas.
-
-## Las capas del destino, firmadas el 25-nov
-
-- **Por qué.** Tu viaje sabía dónde duermes, cómo llegas y qué ver, pero del destino sabía poco: ni lo que cuesta cada entrada ni cuándo abre, ni cómo se mueve uno allí y lo que cuesta, ni lo que conviene saber antes de ir. Y el total solo sumaba dormir y llegar. Lo viste el 25-nov, y firmaste ese día: «integra las capas, y cuando estén le damos el try».
-- **El de moverse** (asiento nuevo): cómo se va de donde llegas a donde duermes, qué transporte hay, lo que cuesta un billete y un abono, y hasta qué hora funciona. Lo que más te conviene con tus días lo calcula el código. Puerta 11.
-- **El que conoce el destino** (asiento nuevo): cómo es cada barrio de tu ruta, los horarios de allí, el dinero, lo práctico, lo que conviene evitar y dónde se come: las zonas y los mercados de cada día, los platos del sitio y lo que suele costar una comida. Puerta 12.
-- **El de las entradas** (asiento nuevo): de cada sitio elegido, lo que cuesta para tu grupo, los días y las horas que abre en tus fechas, y si hay que reservar y dónde. Con eso el código deja de poner un sitio el día que cierra. Puerta 13.
-- **El presupuesto entero** (código): a dormir y llegar les suma las entradas, moverte allí y llegar de donde aterrizas; las comidas, aparte y como una horquilla. Cada parte dice si es un precio con su fuente, una cuenta o «no se sabe».
-- **Cómo trabajan.** Como el del calendario y el de los papeles: salen a internet, citan cada página que abren, con su fecha, y lo que no encuentran es «no se sabe», nunca un número aproximado. Corren en la investigación, por detrás y sin frenar el viaje.
-- **Lo que no hacen.** No reservan ni compran entradas, y no prometen: dan el dato y su fuente.
-- **Sigue por decidir:** si se recomiendan sitios concretos donde comer, que pide una fuente de opiniones; y lo que cuestan las tres capas por viaje, que se mide en el ensayo. *(por decidir)*
+- **El Dorado es el mapa y el conductor.** El conductor es un chat que va contigo en todas las pantallas, «un super user que te acompaña allí en la hoja que estés y con lo que veas». Sabe tu viaje y sus versiones, por dónde va la investigación, lo gastado, lo que espera de ti, lo hablado y lo que tienes delante. Entiende y dirige; no hace la obra: lo que le pides lo hace con las acciones de la casa, que la casa comprueba antes. Lo que gasta te lo enseña antes y te lleva a tu botón. Lo que escribe pasa su puerta de palabras. Cada mensaje gasta de tu IA, y se dice antes de mandarlo.
+- **Ya no va de una tirada y por momentos.** Es un agente con tres motores que se usan sueltos o juntos: los requisitos (el de los papeles), el alojamiento (la búsqueda y el que mira) y las actividades (los sitios, el del día a día y el de las entradas). El viaje entero es la suma de los tres, con sus días, sus tres maneras, sus capas y su presupuesto, con una base o con varias.
+- **Lo que eran momentos** (el alojamiento, el transporte, el día a día, los cambios, cerrar y la guía) son ahora cosas que le pides al conductor o haces con un mando. Los mandos de un toque siguen (el ritmo, elegir una manera, mover una parada): el chat convive con ellos. Por eso las columnas de abajo ya no son momentos en fila, sino lo que puedes hacer.
+- **Los vuelos no son un motor, ni hay fuente en vivo.** Si hay precio guardado para tus fechas, ese; si no, una media de los días de alrededor, dicha como una cuenta y no como un precio. Siempre se te pide verificarlo, y puedes pasar la captura de un comparador, que se lee y entra como tuya. Lo de El Dorado es cruzarlo con el viaje y sus alternativas.
+- **Lo nuevo que le podrás pedir:** añadir un alojamiento que has visto tú, o un vuelo con su captura; cambiar la ruta con un mensaje; y añadir o quitar un sitio desde cualquier pantalla.
+- **Que no se pare.** La casa vuelve a llamar sola, una vez y sin IA, al asiento que no contestó, y vuelve a pedir una fuente que falló, antes de parar. Si sigue mal, lo mira el conductor: puede repetir un asiento con su indicación, dos veces por paso, bajo tu techo, sin cambiar una entrega ni dar una puerta por buena.
+- **El cuaderno de arreglos.** Cada arreglo que funcionó se guarda por asiento, que lo recibe la próxima vez. Solo de los rojos de las puertas, nunca de lo que escribe un viajero, y sin tocar contratos, puertas ni código: lo que pediría cambiarlos va a una lista para ti.
+- **Los viajes de varias bases**, con sus cuatro números de partida: dos alojamientos mirados por base y diez en el viaje; de un ferri sin fuente, «no se sabe»; medio día de traslado como mucho; y las mismas búsquedas para el de moverse.
+- **Compartir un viaje** con quien viaja contigo, sin que pueda cambiarlo: por añadir.
+- **Aparcado hasta que el agente funcione**, con su porqué más abajo: el afiliado, el precio y el cobro, dónde corre la casa al publicar, su sitio en Cortex, los dibujos de la guía, vigilar el precio y lo legal de las fuentes. **Fuera**, por tu decisión: el asiento revisor (el viaje entero lo revisas tú en tu ensayo) y los vuelos en vivo.
+- **La regla de la lista.** Con una tanda en marcha no entra nada nuevo en ella: va a «La lista» del registro y se mira al cerrarla.
+- **Lo ya construido sigue valiendo**: los asientos, sus contratos y sus puertas, la web, las capas del destino (firmadas el 25-nov) y lo de usarlo a ratos, que es lo que el conductor lanza.
 
 ## Por decidir
 
+- **Quién lee la captura de un vuelo:** un asiento que mira la imagen o el conductor, con qué puerta y lo que gasta. No está dicho. *(por decidir)*
 - **Dónde comer, con nombres:** las capas del destino dicen las zonas, los mercados y los platos, pero no recomiendan un restaurante concreto. Haría falta una fuente de opiniones. *(por decidir)*
-- **Recuperar la contraseña y confirmar el correo:** piden mandar correos, que es un servicio nuevo. Las cuentas ya no están por decidir: registro con correo y contraseña, guardado por la casa. *(por decidir)*
-- **El precio** de El Dorado y cómo se cobra. La IA va aparte, con la clave del viajero. *(por decidir)*
+- **Recuperar la contraseña y confirmar el correo:** piden mandar correos, que es un servicio nuevo. *(por decidir)*
 - **Dónde se reserva un precio de LiteAPI:** no tiene página pública. Hoy se enlaza a otra agencia cuando casa y, si no, a la web del hotel. *(por decidir)*
-- **Los vuelos en vivo:** hoy solo hay precios guardados de hace días, y a veces ninguno para las fechas exactas. *(por decidir)*
-- **Abaratar la mirada:** un alojamiento tardaba catorce minutos; el objetivo es menos de uno. Ya van menos fotos, mejor elegidas y encogidas antes de mirarlas (tu sí del 24-nov a esa pieza de fuera). Llamar a la IA sin rodeos está decidido y construido (24-nov): una llamada directa por asiento, con la librería oficial de Anthropic. Medido con tu cuenta, por Claude Code (24-nov): cada alojamiento, unos tres minutos y unos 75 céntimos de equivalente, y los cinco a la vez. Sigue lejos del minuto, y es más de la mitad de lo que gasta una investigación. *(por decidir)*
-- **La fuente de rutas:** de dónde salen el tiempo de verdad de un trayecto y si esa manera de ir existe allí. Geoapify, probada el 24-nov, vale para andar y para el coche (sin tráfico) y se queda corta en transporte público. Tu decisión de ese día: de momento, lo que se pueda, con el enlace a Google Maps de cada trayecto; Google en vivo no se contrata ahora. Lo que cuesta cada manera lo enseña Google en el enlace de cada trayecto: ninguna fuente abierta lo da en todo el mundo. *(por decidir)*
-- **Los dibujos de la guía:** una colección propia o generados para cada viaje. *(por decidir)*
-- **Las fotos de los hoteles en la web** y las de viajeros: con qué derechos se enseñan. *(por decidir)*
-- **Los pesos, los mínimos y los topes:** son de partida, y se ajustan con casos reales. *(por decidir)*
-- **Un revisor del viaje entero**, **el banco** con el que se mide si un asiento acierta, y **vigilar el precio** sin que entres. *(por decidir)*
-- **Antes de vender:** las condiciones de las fuentes, con el abogado, y la clave de producción, con precios de verdad.
+- **Abaratar la mirada:** cada alojamiento, unos tres minutos y unos 75 céntimos de equivalente con tu cuenta (24-nov), lejos del minuto, y más de la mitad de lo que gasta una investigación. *(por decidir)*
+- **El transporte público de cada sitio:** Geoapify vale para andar y para el coche, y se queda corta en transporte público; de momento, lo que se pueda, con el enlace a Google Maps de cada trayecto (tu decisión del 24-nov). *(por decidir)*
+- **La memoria de la casa en tu servidor**, cuántos asientos trabajan a la vez, y el tope de diez minutos del de las entradas. Va con la tanda que no se para. *(por decidir)*
+- **En qué idiomas se vende:** la guía y algunas listas de palabras solo saben inglés y español. Y en la guía, lo que te pierdes en autobús. *(por decidir)*
+- **El banco** con el que se mide si un asiento acierta. *(por decidir)*
+- **Los números de partida**, que firmaste y cambias cuando quieras: los pesos, los mínimos y los topes; del conductor, dos vueltas de más por paso, de un alojamiento tuyo que la fuente no tiene se dice que no está, el que escucha sigue aparte y lo hablado se guarda con tu viaje; y los cuatro de varias bases. *(por decidir)*
 
 ## Un viaje en el tiempo
 
-Un ejemplo: cuatro días en Lisboa para dos, en febrero, hecho a ratos durante dos semanas. Cada tarjeta es un rato tuyo; debajo, el momento que abres.
+Un ejemplo: cuatro días en Lisboa para dos, en febrero, hecho a ratos durante dos semanas. Cada tarjeta es un rato tuyo; debajo, la parte que abres. En todas, el conductor está al lado.
 
 - **Lunes, 21:00. Llegas.** En la portada, un viaje de ejemplo se dibuja solo. Lo tocas, te gusta, y entras con tu cuenta. Tu clave de IA ya la pusiste el primer día. *(La portada y tu panel)*
-- **Lunes, 21:02. Dónde y cuándo.** En el mapa del mundo escribes «Lisboa» y tus fechas. El mapa vuela hasta allí y, en segundos, ves sus barrios, cuántos alojamientos pasan los mínimos y desde cuánto. Pulsas «Empezar la investigación». *(Empezar)*
-- **Lunes, 21:03. Lo que he entendido.** Mientras el mapa ya se mueve, contestas cinco toques: sales de Madrid, sois dos, puedes mover las fechas, gasto medio, comer bien y ver lo imprescindible. En la caja libre: «con un gimnasio de verdad». Confirmas con un toque. Dos avisos: llueve a menudo, y los papeles, en regla. *(Empezar)*
-- **Lunes, 21:04. La investigación.** Pulsos sobre la Baixa y Alfama; «216 alojamientos pasan tus mínimos»; cinco finalistas se encienden; aparecen los sitios que ver, uno a uno. Te vas a cenar: sigue sola. *(La investigación)*
-- **Lunes, 21:10. Tu viaje, en el mapa.** Cuatro capas, una por día, con sus paradas numeradas y sus fotos. Tres maneras de dormir y de llegar. Y dos palancas: saliendo un día antes ahorras 60 euros; el hotel del medio te deja a diez minutos andando de lo del segundo día. *(La investigación)*
-- **Martes. Más tranquilo, y otro hotel.** Pasas el ritmo a tranquilo y cada día se queda en tres paradas, al instante. El hotel del medio tiene un gimnasio «simbólico»: dos máquinas en un cuarto. Lo marcas como imprescindible, ves otros dos con su ficha y eliges uno. *(El día a día, El alojamiento)*
+- **Lunes, 21:02. Dónde y cuándo.** En el mapa del mundo escribes «Lisboa» y tus fechas. El mapa vuela hasta allí y, en segundos, ves sus barrios, cuántos alojamientos pasan los mínimos y desde cuánto. Quieres el viaje entero: pulsas «Empezar la investigación». *(Empezar)*
+- **Lunes, 21:03. Lo que he entendido.** Mientras el mapa ya se mueve, contestas cinco toques: sales de Madrid, sois dos, puedes mover las fechas, gasto medio, comer bien y ver lo imprescindible. En la caja libre: «con un gimnasio de verdad». Confirmas con un toque. Dos avisos: llueve a menudo, y los papeles, en regla. *(Empezar, Los requisitos)*
+- **Lunes, 21:04. El viaje entero.** Pulsos sobre la Baixa y Alfama; «216 alojamientos pasan tus mínimos»; cinco finalistas se encienden; aparecen los sitios que ver, uno a uno. Un asiento no contesta una vez: la casa lo vuelve a llamar sola, y sigue. Te vas a cenar. *(El viaje entero)*
+- **Lunes, 21:20. Tu viaje, en el mapa.** Cuatro capas, una por día, con sus paradas numeradas y sus fotos. Tres maneras de dormir y de llegar. Y dos palancas: saliendo un día antes ahorras 60 euros; el hotel del medio te deja a diez minutos andando de lo del segundo día. *(El viaje entero)*
+- **Martes. Más tranquilo, y otro hotel.** Pasas el ritmo a tranquilo con su mando, y cada día se queda en tres paradas, al instante. El hotel del medio tiene un gimnasio «simbólico»: le escribes al conductor «busca otro con un gimnasio de verdad». Te dice lo que costaría, pulsas tu botón, ves otros dos con su ficha y eliges uno. *(Las actividades, El conductor, El alojamiento)*
+- **Miércoles. El vuelo.** Para tus fechas no había precio guardado: tu viaje lleva una media de los días de alrededor, dicha como cuenta. Lo buscas en un comparador y le pasas al conductor la captura: entra como tuyo, y el total se rehace. *(Los vuelos, El conductor)*
 - **Viernes. Cierras el viaje.** «Me quedo con este.» Vuelve a pedir cada precio: el hotel ha subido un poco, y te lo dice. Te deja el orden y los enlaces: primero el vuelo, después el hotel, que se puede cancelar. *(Cerrar el viaje)*
 - **Sábado. Tu guía.** Pides tu guía y te llevas un cuaderno con tus cuatro días: qué ves andando de una parada a otra, dónde parar y qué llevar hecho. *(La guía)*
-- **Dos semanas después. Vuelves.** Sois tres: se apunta tu hermana. La casa te dice qué deja de valer (la habitación y los precios) y qué no (los días y los avisos), y lo rehace con tu adelante. *(La portada y tu panel, Cambios)*
+- **Dos semanas después. Vuelves.** Sois tres: se apunta tu hermana. La casa te dice qué deja de valer (la habitación y los precios) y qué no (los días y los avisos), y lo rehace con tu adelante. Le compartes el viaje, para que lo vea sin cambiarlo. *(La portada y tu panel, Cambios)*
+- **Otro día. Solo dónde dormir.** Para una noche en Oporto no quieres un viaje entero: le pides al conductor solo el alojamiento, con dónde, cuándo y quiénes. Sale la lista, con la ficha de cada uno. *(El conductor, El alojamiento)*
 
-## Los momentos
+## Lo que haces en El Dorado
 
-Cada columna es un momento. Las flechas marcan lo que tiene un orden: no hay investigación sin empezar, y nada de lo demás sin la investigación. Lo demás se abre cuando quieres. En verde, lo que el momento necesita de la plataforma. Para el viajero, quien responde es siempre El Dorado; aquí, el asiento que lo hace por dentro.
+Cada columna es algo que haces: con un toque, o pidiéndoselo al conductor, que lo lanza con las mismas acciones de la casa. La flecha marca lo que tiene un orden: no hay viaje entero sin empezar. Los tres motores (el alojamiento, las actividades y los requisitos) se abren solos o dentro de tu viaje; lo demás, cuando quieras. Para el viajero, quien responde es siempre El Dorado; aquí, el asiento que lo hace por dentro.
 
 ### 1. La portada y tu panel
 
@@ -119,7 +82,8 @@ quién es El Dorado, tu cuenta y tus viajes. Se abre: al llegar y cada vez que v
 5. **Tu panel: donde lo dejaste** (código de la casa). Ves tus viajes, en qué quedó cada uno y lo que te espera: una confirmación, una elección, un papel con plazo. Desde aquí empiezas uno nuevo.
 6. **Los precios de hoy** (código de la casa) *(por decidir)*. Al abrir un viaje, vuelve a pedir sus precios y te dice qué ha cambiado.
 7. **El gasto de tu clave** (código de la casa). Cada turno de IA apunta lo que gastó. En tu panel ves lo que ha costado cada viaje, y antes de algo que gaste mucho, lo que va a costar más o menos.
-8. **Retomas** (tú). Sigues por donde quieras: el alojamiento, el transporte, un día, o cerrar el viaje.
+8. **Retomas** (tú). Sigues por donde quieras: el alojamiento, los vuelos, un día, o cerrar el viaje. Con un toque, o diciéndoselo al conductor, que sabe dónde lo dejaste.
+9. **Tú compartes un viaje** (tú) *(solo si hace falta)*. Un enlace para que lo vea quien viaja contigo: tu viaje en el mapa, sus días y sus cuentas, sin poder cambiar nada. Lo pediste añadir el 30-nov.
 
 **Te espera**
 
@@ -153,20 +117,88 @@ quién es El Dorado, tu cuenta y tus viajes. Se abre: al llegar y cada vez que v
 
 - ninguno
 
-### 2. Empezar
+### 2. El conductor
 
-el mapa del mundo: dónde y cuándo. Se abre: cada vez que empiezas un viaje.
+el chat que va contigo en todas las pantallas. Se abre: en cualquier momento.
+
+**Lo pone en marcha**
+
+- le escribes en el chat, desde la pantalla en la que estés
+- una investigación que se para y la casa no arregla sola
+
+**Necesita antes**
+
+- tu cuenta y tu IA: cada mensaje gasta
+- para lo que gasta, tu botón
+
+**Dónde estás** (el chat, al lado de lo que ves)
+
+- el conductor: entiende lo que pides y elige una acción de la casa
+- lo que se hace, la casa, con sus acciones
+- lo que hay que leer o mirar, el asiento de siempre
+
+**Flujo**
+
+1. **Tú le escribes** (tú). Un chat que va contigo en todas las pantallas: el mapa, la ficha de un alojamiento, un día, tus cuentas, la investigación en vivo o una parada. Como dijiste, «un super user que te acompaña allí en la hoja que estés y con lo que veas». Le pides lo que quieras con tus palabras: lo que tiene mando y lo que no. Cada mensaje gasta de tu IA, y se dice debajo de la caja antes de mandarlo.
+2. **El conductor** (asiento de ia) *(en parte)*. Sabe tu viaje y sus versiones, por dónde va la investigación, lo gastado, lo que espera de ti, lo hablado y lo que tienes delante. Entiende y dirige; no hace la obra: lo que le pides lo hace con las acciones de la casa, que son sus herramientas. Lo que un asiento sabe hacer (leer tus gustos, elegir qué ver, mirar un alojamiento) lo sigue haciendo ese asiento, con su puerta: el conductor decide a quién le toca y le pasa tus palabras. No reserva ni paga, no sale a internet, no ve tu clave y no decide por ti nada que gaste. Lo que falta: hoy solo entra cuando una investigación se para, una vez, y elige entre una vuelta más de ese asiento o parar y contártelo. Falta todo lo del chat.
+3. **Las acciones de la casa** (código de la casa). Una lista cerrada de lo que la casa sabe hacer, cada acción con lo que pide, lo que la casa comprueba antes de hacerla (el orden de los pasos, las puertas, tu botón y tu techo) y si gasta. Las que ya tienen mando: empezar, confirmar lo entendido, seguir aunque un papel bloquee, repetir el paso que se paró, cambiar lo que pediste, buscar otro alojamiento, preguntar por uno, buscar otro transporte y elegirlo, un mensaje para un día, mirar las entradas que faltan, cerrar, tu guía y volver a una versión de antes. Cada una, hecha como un motor: con lo mínimo que pide, sin exigir un viaje entero. Y las nuevas: un alojamiento tuyo, un vuelo con su captura, cambiar la ruta y añadir o quitar un sitio.
+4. **Tu botón** (tu aprobación). Lo que no gasta lo hace el conductor. Lo que gasta te lo enseña antes, con lo que cambiaría y lo que costaría, y te lleva a tu botón, como hoy. Nada que gaste arranca sin él.
+5. **La puerta de las palabras del conductor** (puerta). Lo que escribe llega a tu pantalla, así que pasa su puerta: ninguna cifra que no esté en tu viaje, ninguna promesa, ninguna dirección que no venga de sus datos, y en tu idioma.
+   *si algo se rompe*
+7. **Volver a llamar, sin IA** (código de la casa). Que no se pare: si un asiento no contesta (no entrega, se corta o lo marca el filtro del modelo), la casa lo vuelve a llamar sola, una vez, con el mismo material; y si una fuente falla (los sitios, la lista de alojamientos o sus precios), se la vuelve a pedir una vez, antes de parar. Sin IA y sin gastar más que esa vuelta.
+8. **El conductor, al arreglar** (asiento de ia) *(en parte)*. Si sigue mal, lo mira el conductor: puede repetir ese asiento con una indicación suya, dos veces por paso como mucho y bajo tu techo. Nunca cambia una entrega ni da una puerta por buena: la vuelta nueva pasa las mismas puertas. Si no se arregla, para y te cuenta qué pasó y qué puedes hacer. Lo que falta: hoy, una vuelta de más una sola vez por investigación; estrenado con una parada de verdad, en la que acertó. Falta: dos vueltas por paso y el cuaderno.
+9. **El cuaderno de arreglos** (código de la casa). Cada arreglo que funcionó, con el rojo que era y la indicación que lo puso en verde, se guarda en el cuaderno de ese asiento, que lo recibe la próxima vez con su material. Sale solo de los rojos de las puertas, nunca de lo que escribe un viajero. No toca contratos, puertas ni código: lo que pediría cambiarlos va a una lista para el PM, con su prueba.
+
+**Te espera**
+
+- tu botón, si lo que pides gasta: lo ves antes, con lo que cambiaría y lo que costaría
+
+**Corre por detrás**
+
+- lo que lanza corre en la casa, como todo: puedes irte
+- la casa vuelve a llamar, una vez y sin IA, al asiento que no contestó y a la fuente que falló
+
+**Qué ve la IA**
+
+- el conductor: tu viaje y sus versiones, por dónde va la investigación, lo gastado, lo que espera de ti, lo hablado y la pantalla en la que estás
+- al arreglar: el acta, cada vuelta con sus rojos y el contrato de ese asiento
+- ninguno: tu clave
+
+**Deja guardado**
+
+- lo hablado, con tu viaje
+- en el cuaderno de cada asiento, cada arreglo que funcionó
+- lo que pediría cambiar un contrato, una puerta o el código, en una lista para el PM
+
+**Puede afectar a**
+
+- lo que lance: cada acción, con su impacto, como si la pulsaras tú
+
+**Red**
+
+- el conductor, no: sale a internet el asiento que lo tiene en su contrato
+
+**Turnos de IA**
+
+- uno por mensaje, dicho antes de mandarlo
+- al arreglar, una vuelta de más del asiento, dos por paso como mucho y bajo tu techo
+
+### 3. Empezar
+
+el mapa del mundo: dónde, cuándo, y el viaje entero o una parte. Se abre: cada vez que empiezas algo.
 
 **Lo pone en marcha**
 
 - buscas un destino en la barra, o lo tocas en el mapa del mundo, y das tus fechas
-- pulsas «Empezar la investigación»
+- eliges el viaje entero o una parte: solo dónde dormir, solo qué ver o solo los papeles
+- pulsas «Empezar la investigación», o se lo pides al conductor
 
 **Necesita antes**
 
 - el destino y las fechas
 - para el primer vistazo, nada más
 - para pulsar el botón, tu cuenta y tu clave de IA
+- para un motor suelto, lo mínimo que pide ese motor
 
 **Dónde estás** (el mapa del mundo)
 
@@ -179,17 +211,18 @@ el mapa del mundo: dónde y cuándo. Se abre: cada vez que empiezas un viaje.
 1. **Tú, el mapa del mundo** (tú). Te recibe el mapa del mundo, en plano, con una barra arriba, como la de un buscador de hoteles: dónde quieres ir y en qué fechas. También puedes tocar el destino en el mapa. Son los dos únicos datos que hacen falta para empezar.
 2. **El buscador de lugares** (código de la casa). Mientras escribes, propone ciudades, regiones y países. Al elegir, el mapa vuela hasta el destino y lo encuadra: la ciudad, si es una ciudad; el país entero, si es un país.
 3. **El primer vistazo** (código de la casa) *(por decidir)*. Sin IA y sin gastar: en segundos, sobre el mapa, cuántos alojamientos pasan unos mínimos de partida y desde qué precio para tus noches, por zonas, y los días baratos para volar ese mes. Es lo que ves antes de decidir si investigas, y no pide cuenta: quita fricción y no gasta IA, solo consultas a las fuentes.
-4. **Tú, «Empezar la investigación»** (tú). Un solo botón. Dice lo que va a hacer y que usa tu clave de IA. Nada que gaste arranca sin él. Desde que lo pulsas, el mapa ya está vivo: las búsquedas de código corren mientras contestas.
-5. **Tú, cinco toques** (tú). Las preguntas base, con toques y sin escribir, en una hoja al lado del mapa: de dónde sales (propuesto por tu ubicación), quiénes vais (con la edad de los niños, el pasaporte de cada uno y en cuántas habitaciones dormís), si tus fechas son fijas, cuánto quieres gastar y qué buscas. En un país o una región, además: si quieres ver más de una ciudad, si te vale salir del país y cuánto quieres moverte. Y una casilla, «Ya tengo algo reservado». Son una base, no una lista cerrada. Mientras contestas, el código ya busca con lo más probable y corrige si cambias algo.
-6. **Tú, la caja libre** (tú) *(solo si hace falta)*. Lo que quieras añadir con tus palabras: «quiero vistas al mar», «no vuelo de noche», «voy con mi madre, que anda poco». De aquí salen tus gustos y tus límites.
-7. **El que escucha** (asiento de ia). Separa lo que dijiste en límites (lo que no puede pasar), gustos (lo que prefieres) y datos (lo que ya tienes reservado). Pone cada gusto en su sitio: imprescindible, me gusta o me da igual; imprescindible, solo si no dejaste duda. Busca lo que choca (un gasto ajustado con un hotel de lujo, tres días con cuatro ciudades) y te lo pregunta. No añade nada que no dijeras: cada gusto cita tus palabras. Hasta tres preguntas más, y solo si la respuesta cambia el viaje.
-8. **Puerta 1: ¿el viaje, claro?** (puerta). Los campos base, completos; cada gusto y cada límite, con una cita que está de verdad, letra a letra, en lo que escribiste; tres preguntas de más como mucho; y lo que choca, dicho, aunque sea «nada».
-9. **Tu confirmación** (tu aprobación). Ves en corto lo que he entendido de tu viaje y de tus gustos, y lo confirmas o lo corriges. Es lo que cubre lo que el código no puede medir: si un gusto se entendió bien.
+4. **Tú, el viaje entero o una parte** (tú). El Dorado son tres motores que se usan sueltos o juntos: los requisitos, el alojamiento y las actividades. Puedes pedir el viaje entero, que es la suma de los tres, o uno solo: solo dónde dormir, solo qué ver o solo los papeles, sin un viaje detrás. Cada motor pide lo mínimo que necesita, y lo que saca se queda contigo. Los vuelos no son un motor: son un dato que verificas tú.
+5. **Tú, «Empezar la investigación»** (tú). Un solo botón, o pedírselo al conductor, que te lleva a él. Dice lo que va a hacer y que usa tu clave de IA. Nada que gaste arranca sin él. Desde que lo pulsas, el mapa ya está vivo: las búsquedas de código corren mientras contestas.
+6. **Tú, cinco toques** (tú). Las preguntas base, con toques y sin escribir, en una hoja al lado del mapa: de dónde sales (propuesto por tu ubicación), quiénes vais (con la edad de los niños, el pasaporte de cada uno y en cuántas habitaciones dormís), si tus fechas son fijas, cuánto quieres gastar y qué buscas. En un país o una región, además: si quieres ver más de una ciudad, si te vale salir del país y cuánto quieres moverte. Y una casilla, «Ya tengo algo reservado». Son una base, no una lista cerrada. Mientras contestas, el código ya busca con lo más probable y corrige si cambias algo.
+7. **Tú, la caja libre** (tú) *(solo si hace falta)*. Lo que quieras añadir con tus palabras: «quiero vistas al mar», «no vuelo de noche», «voy con mi madre, que anda poco». De aquí salen tus gustos y tus límites.
+8. **El que escucha** (asiento de ia). Separa lo que dijiste en límites (lo que no puede pasar), gustos (lo que prefieres) y datos (lo que ya tienes reservado). Pone cada gusto en su sitio: imprescindible, me gusta o me da igual; imprescindible, solo si no dejaste duda. Busca lo que choca (un gasto ajustado con un hotel de lujo, tres días con cuatro ciudades) y te lo pregunta. No añade nada que no dijeras: cada gusto cita tus palabras. Hasta tres preguntas más, y solo si la respuesta cambia el viaje.
+9. **Puerta 1: ¿el viaje, claro?** (puerta). Los campos base, completos; cada gusto y cada límite, con una cita que está de verdad, letra a letra, en lo que escribiste; tres preguntas de más como mucho; y lo que choca, dicho, aunque sea «nada».
+10. **Tu confirmación** (tu aprobación). Ves en corto lo que he entendido de tu viaje y de tus gustos, y lo confirmas o lo corriges. Es lo que cubre lo que el código no puede medir: si un gusto se entendió bien.
    *a la vez, mientras confirmas*
-11. **El del calendario** (asiento de ia) *(en parte)*. Con tus fechas, busca lo de esas semanas y de ese año: el tiempo habitual, la temporada, las fiestas y los eventos de allí, los festivos de donde sales, lo que cierra y lo que se agota con meses. Pone cada hallazgo en su clase: bloquea, encarece, molesta o favorece. Compara tus días con los que pide el destino. Si puedes mover las fechas, propone otras y dice qué mejora y qué se pierde. Cinco avisos como mucho. No dice «más barato» sin un precio. Lo que falta: hecho y estrenado solo, con una llamada de verdad. Sus otras fechas se ven, pero aún no se pueden elegir.
-12. **El de los papeles** (asiento de ia) *(en parte)*. Monta una tabla, cada viajero por cada país, y recorre en cada casilla la lista fija de preguntas: visado, vigencia del pasaporte, billete de salida, prueba de dinero, tarjeta de llegada, vacunas, seguro, menores, tránsito, aviso del ministerio y carné de conducir. Busca cada respuesta en el gobierno del destino y en el ministerio de tu país. Si coinciden, vale; si chocan, es dudoso y enseña las dos. Las cuentas de plazos las hace el código. Nunca dice «puedes entrar»: dice lo que piden las fuentes, y con qué fecha. Lo que falta: hecho y estrenado solo, con una llamada de verdad. Hoy mira solo el país del destino: las escalas esperan al transporte. De un país sin dominio oficial en nuestra lista, nada sale en regla.
-13. **Puerta 2: ¿algún papel bloquea?** (puerta) *(en parte)*. La tabla, completa; cada respuesta, de un dominio oficial de nuestra lista y con su fecha; «en regla» pide dos fuentes, o una del gobierno del destino; lo dudoso sale como aviso. Los papeles se miran mientras se busca, que casi no gasta. Si algo bloquea, el viaje se para y te lo digo antes de gastar en lo caro: mirar cada alojamiento y elegir qué ver. Lo que falta: hecha aquí, al empezar. Si los papeles no se pudieron mirar, también se para y decides tú. «En regla» pide dos sitios distintos, o un dominio propio del gobierno del destino. Falta en el transporte y en los cambios.
-14. **Tú, las fechas** (tú) *(solo si hace falta)*. Si dijiste que puedes mover las fechas y hay una ventana mejor (menos lluvia, sin la feria que lo encarece todo), eliges: las tuyas o las nuevas.
+12. **El del calendario** (asiento de ia) *(en parte)*. Con tus fechas, busca lo de esas semanas y de ese año: el tiempo habitual, la temporada, las fiestas y los eventos de allí, los festivos de donde sales, lo que cierra y lo que se agota con meses. Pone cada hallazgo en su clase: bloquea, encarece, molesta o favorece. Compara tus días con los que pide el destino. Si puedes mover las fechas, propone otras y dice qué mejora y qué se pierde. Cinco avisos como mucho. No dice «más barato» sin un precio. Lo que falta: hecho y estrenado solo, con una llamada de verdad. Sus otras fechas se ven, pero aún no se pueden elegir.
+13. **El de los papeles** (asiento de ia) *(en parte)*. Monta una tabla, cada viajero por cada país, y recorre en cada casilla la lista fija de preguntas: visado, vigencia del pasaporte, billete de salida, prueba de dinero, tarjeta de llegada, vacunas, seguro, menores, tránsito, aviso del ministerio y carné de conducir. Busca cada respuesta en el gobierno del destino y en el ministerio de tu país. Si coinciden, vale; si chocan, es dudoso y enseña las dos. Las cuentas de plazos las hace el código. Nunca dice «puedes entrar»: dice lo que piden las fuentes, y con qué fecha. Lo que falta: hecho y estrenado solo, con una llamada de verdad. Hoy mira solo el país del destino: las escalas esperan al transporte. De un país sin dominio oficial en nuestra lista, nada sale en regla.
+14. **Puerta 2: ¿algún papel bloquea?** (puerta) *(en parte)*. La tabla, completa; cada respuesta, de un dominio oficial de nuestra lista y con su fecha; «en regla» pide dos fuentes, o una del gobierno del destino; lo dudoso sale como aviso. Los papeles se miran mientras se busca, que casi no gasta. Si algo bloquea, el viaje se para y te lo digo antes de gastar en lo caro: mirar cada alojamiento y elegir qué ver. Lo que falta: hecha aquí, al empezar. Si los papeles no se pudieron mirar, también se para y decides tú. «En regla» pide dos sitios distintos, o un dominio propio del gobierno del destino. Falta en el transporte y en los cambios.
+15. **Tú, las fechas** (tú) *(solo si hace falta)*. Si dijiste que puedes mover las fechas y hay una ventana mejor (menos lluvia, sin la feria que lo encarece todo), eliges: las tuyas o las nuevas.
 
 **Te espera**
 
@@ -232,9 +265,9 @@ el mapa del mundo: dónde y cuándo. Se abre: cada vez que empiezas un viaje.
 - el que escucha, una pasada
 - el del calendario y el de los papeles, una cada uno, con sus búsquedas
 
-### 3. La investigación
+### 4. El viaje entero
 
-en vivo y de una tirada, hasta tu viaje en el mapa. Se abre: una vez, unos minutos.
+los tres motores juntos, en vivo, hasta tu viaje en el mapa. Se abre: una vez, unos minutos.
 
 **Lo pone en marcha**
 
@@ -254,7 +287,7 @@ en vivo y de una tirada, hasta tu viaje en el mapa. Se abre: una vez, unos minut
 **Flujo**
 
 1. **La investigación, en vivo** (código de la casa). La casa cuenta cada cosa que hace mientras la hace: qué zona busca, cuántos alojamientos trae, cuántos pasan, qué finalista mira, qué sitios encuentra. La web lo pinta donde pasa: un pulso sobre la zona que se busca, un punto por cada alojamiento que entra, una tarjeta por cada hallazgo. Las frases las escribe el código con los datos, sin IA: «216 alojamientos pasan tus mínimos». Nada se mueve en el mapa que no esté pasando de verdad. Queda guardado, y se puede volver a ver.
-2. **El de la ruta** (asiento de ia) *(en parte)*. Decide la forma del viaje: una base, una base con excursiones o una ruta. Lista los sitios por lo que buscas, con las noches que merece cada uno, y los encaja en tus días; si no caben, quita sitios, no aprieta. Los ordena para no volver atrás y propone por dónde entrar y por dónde salir. En cada base marca de una a tres zonas donde buscar alojamiento, con su centro, su radio y su porqué, en minutos y no en adjetivos. Sin precios ni hoteles. Lo que falta: hoy solo llega al final un viaje de una sola base. Si el viaje pide varias, o lo elegido queda a más de un día de donde se duerme, la casa para tras la ruta o tras elegir los sitios y lo dice, porque todavía no sabe medir los traslados ni buscar alojamiento en más de una. Tampoco trae sitios de fuera de la caja del destino para una base con excursiones.
+2. **El de la ruta** (asiento de ia) *(en parte)*. Decide la forma del viaje: una base, una base con excursiones o una ruta. Lista los sitios por lo que buscas, con las noches que merece cada uno, y los encaja en tus días; si no caben, quita sitios, no aprieta. Los ordena para no volver atrás y propone por dónde entrar y por dónde salir. En cada base marca de una a tres zonas donde buscar alojamiento, con su centro, su radio y su porqué, en minutos y no en adjetivos. Sin precios ni hoteles. Lo que falta: hoy solo llega al final un viaje de una sola base. Si el viaje pide varias, o lo elegido queda a más de un día de donde se duerme, la casa para tras la ruta o tras elegir los sitios y lo dice, porque todavía no sabe medir los traslados ni buscar alojamiento en más de una. Tampoco trae sitios de fuera de la caja del destino para una base con excursiones. Lo resuelven los viajes de varias bases, firmados el 30-nov.
 3. **Puerta 3: ¿las noches suman?** (puerta) *(hecho)*. Las noches de las bases suman las del viaje; cada traslado tiene su duración y su fuente; dos noches por base como mínimo; lo imprescindible para ti está dentro, o dice por qué no; y cada zona tiene su centro y su radio.
    *por detrás, desde que hay ruta*
 5. **El de moverse** (asiento de ia) *(en parte)*. Para tu destino y cada zona de tu ruta: cómo se va de donde llegas (el aeropuerto, la estación o el puerto) a donde duermes, con lo que tarda y lo que cuesta cada manera; qué transporte hay para moverse y cuál sirve en cada zona; lo que cuesta un billete y un abono de uno o de varios días, cómo se paga y hasta qué hora funciona; y, si el viaje es por una región, si hace falta coche y cómo se va de una base a otra. Lo lee en la web de quien lo lleva: el operador, el aeropuerto o el ayuntamiento. Cada precio, con su página y el día en que se vio; lo que no encuentra es «no se sabe». No dice qué es lo mejor: da los datos, y lo que te conviene con tus días lo calcula el código. Lo que falta: verlo con IA de verdad. Por dónde llegas sale de lo que pediste, no del transporte elegido; y cómo se va de una base a otra se guarda, pero aún no se enseña.
@@ -263,7 +296,7 @@ en vivo y de una tirada, hasta tu viaje en el mapa. Se abre: una vez, unos minut
 8. **Puerta 12: ¿lo del destino, con su página y sin promesas?** (puerta) *(hecho)*. Cada cosa que dice sale de una página que el asiento abrió de verdad, con su fecha; va en una clase de una lista fija y no pasa del tope de su clase; ningún precio sin su fuente y su moneda; ningún restaurante con nombre; ninguna palabra de la lista prohibida; y cada zona de la que habla es de tu ruta.
    *en código, a la vez*
 10. **La búsqueda de alojamiento** (código de la casa) *(hecho)*. Sin IA. Trae de la fuente todos los alojamientos de cada zona para esas noches y ese grupo; quita los que no llegan a los mínimos, comprobándolos uno a uno aunque la fuente ya filtre; pone a cada uno el precio de esas noches; elige los finalistas por regla y deja la ficha de datos de cada uno: la habitación de ese precio, con sus metros y sus fotos, las opiniones por temas y lo que piden otros vendedores. La misma entrada da siempre la misma lista. Si el viajero marcó como imprescindible algo que la fuente declara (el gimnasio, la piscina), lo que no lo declara se descarta antes de elegir a quién mirar. El grupo duerme en las habitaciones que diga el viajero: se pide el precio de todas juntas, y si para ese grupo y esas habitaciones nada tiene precio, se dice. Las estrellas se le piden a quien las lleva: una casa o un piso que no las lleva se juzga por su nota y sus opiniones. Y los mínimos van en escalera: si con los de partida no quedan bastantes con precio, como pasa en un pueblo, se baja un escalón, y se dice. Si ni así hay con qué elegir, la zona se ensancha, hasta un tope, y también se dice. Construida el 23-nov: una ciudad, en unos veinte segundos.
-11. **La búsqueda de transporte** (código de la casa) *(por decidir)*. Sin IA. Los aeropuertos de salida y de llegada, los días de alrededor si puedes moverlos, y el tipo: directo, con una escala o tren. Cada opción, con su precio, su enlace y el día en que se vio. Hecha para los vuelos: los aeropuertos salen solos de donde sales y a donde vas, y se miran pocos pares, tus fechas y tres días a cada lado, también si tus fechas son fijas (tu decisión del 24-nov). El tren no lo da la fuente. Hoy solo hay precios guardados de hace días (Aviasales), y para unas fechas exactas casi nunca hay ninguno: entonces el viaje sale sin transporte, y lo dice.
+11. **La búsqueda de transporte** (código de la casa) *(en parte)*. Sin IA. Los aeropuertos de salida y de llegada, los días de alrededor si puedes moverlos, y el tipo: directo, con una escala o tren. Cada opción, con su precio, su enlace y el día en que se vio. Hecha para los vuelos: los aeropuertos salen solos de donde sales y a donde vas, y se miran pocos pares, tus fechas y tres días a cada lado, también si tus fechas son fijas (tu decisión del 24-nov). El tren no lo da la fuente. Los vuelos no son un motor ni tienen fuente en vivo (tu decisión del 30-nov): si hay precio guardado para tus fechas (Aviasales), ese; si no, una media de los días de alrededor, dicha como una cuenta y no como un precio; y siempre se te pide verificarlo. Lo de El Dorado es cruzarlo con tu viaje y sus alternativas. Lo que falta: la media de los días de alrededor y el aviso de verificar. Hoy, para unas fechas exactas sin precio guardado, el viaje sale sin transporte y lo dice.
 12. **Los sitios que ver** (código de la casa). Sin IA. Trae de datos abiertos (Wikidata, Wikipedia y OpenStreetMap) lo que hay que ver en cada zona de la ruta: su nombre, dónde está, qué es y cuánto se habla de él; y de Wikimedia Commons, una foto con su autor y su licencia. Si el destino es pequeño y no salen bastantes sitios, pide cada vez menos fama, hasta lo que tenga un solo artículo. No guarda una base propia: lo pide en el momento, como todo.
 13. **Puerta 4: ¿la búsqueda es de fiar?** (puerta) *(en parte)*. Todo lo que sigue cumple los mínimos; cada precio es de esas fechas, de ese grupo y en la moneda pedida; cada dato dice de qué fuente sale y cuándo se vio; cada descarte lleva su motivo; ningún finalista sale dos veces; y la habitación que se enseña es la de ese precio, no la suite. Construida para el alojamiento, con dieciocho trampas que tiene que cazar. Lo que falta: las fechas de cada precio las copia hoy el enchufe de lo que se pidió: hasta que se lean de la respuesta de la fuente, esa parte de la puerta no puede fallar. Los adultos y las habitaciones ya se leen de la respuesta.
 14. **Las tres cribas** (código de la casa) *(hecho, por decidir)*. Primera: lo que no vale se descarta, con su motivo (una escala demasiado corta, billetes separados sin margen, un alojamiento donde no cabe el grupo o al que le falta algo imprescindible para ti). Segunda: todo lo que tiene precio se suma al precio (la maleta, el asiento, llegar al aeropuerto, la tasa turística, la limpieza). Tercera: lo que no tiene precio recibe una nota de 0 a 10, con pesos que se mueven con el viajero. Hechas para el alojamiento: lo imprescindible descarta, y también una queja grave (bichos, moho, un robo, un engaño, no sentirse seguro) si la confirma el que mira en más de una opinión: el código la señala por palabras, pero no descarta por ellas; el total lleva lo que se paga aparte, y la nota sale de la zona, de cómo es, de las opiniones corregidas y de las condiciones. Lo que no tiene dato no cuenta y se dice «sin confirmar». A quién se mira de cerca lo sigue eligiendo una regla provisional (el más barato de cada zona, los más baratos y los de mejor nota por lo que cuestan), a la que ya no llega quien no declara un imprescindible: falta que lo elijan las cribas. Las del vuelo esperan a la búsqueda de transporte.
@@ -281,18 +314,18 @@ en vivo y de una tirada, hasta tu viaje en el mapa. Se abre: una vez, unos minut
 26. **El que explica** (asiento de ia) *(en parte)*. Escribe, en tu idioma, por qué es cada manera de hacer el viaje y qué se gana y qué se pierde frente a la más barata: «60 euros más, cinco horas menos y llegas de día». Dice lo que hay que hacer y para cuándo, y lo que no se sabe, en el mismo sitio. Cada número, copiado de la tabla; ningún adjetivo sin su hecho; ninguna promesa. Lo que falta: todavía no dice lo que hay que hacer y para cuándo.
 27. **Puerta 7: ¿sin promesas y con su aviso?** (puerta) *(hecho)*. Cada número del texto está en la tabla; ninguna palabra de la lista prohibida (las promesas y las de dentro); cada manera tiene su línea de lo que gana y lo que pierde; lo que no se sabe está dicho; y lleva el aviso de IA y el de los precios orientativos.
 28. **El viaje, en el mapa** (código de la casa) *(hecho)*. Deja el viaje listo para la web: cada día en su capa, con sus paradas numeradas, su foto redonda y la flecha de una a otra; dónde duermes y sus alternativas; por dónde llegas y te vas; las tres maneras de hacerlo y las palancas, cada una con lo que ahorra.
-29. **Sale tu viaje, en el mapa** (lo que sale). Un viaje completo: el día a día en el mapa, y tres maneras de dormir y de llegar (la más barata, la mejor por lo que cuesta y una distinta), nunca diez, cada una con su precio total, y cada precio con su enlace y su fecha. Y las palancas: «si sales un día antes ahorras 60 euros», «este hotel te deja a diez minutos andando de lo del segundo día».
+29. **Sale tu viaje, en el mapa** (lo que sale). Un viaje completo, con una base o con varias: el día a día en el mapa, con sus capas y su presupuesto, y tres maneras de dormir y de llegar (la más barata, la mejor por lo que cuesta y una distinta), nunca diez, cada una con su precio total, y cada precio con su enlace y su fecha. Y las palancas: «si sales un día antes ahorras 60 euros», «este hotel te deja a diez minutos andando de lo del segundo día».
 
 **Te espera**
 
-- nada: corre sola hasta el final; puedes mirar, tocar el mapa o irte
+- nada: corre sola hasta el final; puedes mirar, tocar el mapa, hablar con el conductor o irte
 
 **Corre por detrás**
 
 - todo: puedes cerrar la página y volver
 - la búsqueda de alojamiento, unos veinte segundos, sin IA (medido el 23-nov)
-- mirar un alojamiento: catorce minutos hoy (medido el 23-nov); el objetivo, menos de uno *(por decidir)*
-- la investigación entera: el objetivo, tres minutos; por medir en el ensayo *(por decidir)*
+- mirar un alojamiento: unos tres minutos con tu cuenta (medido el 24-nov); el objetivo, menos de uno *(por decidir)*
+- la investigación entera: unos quince a dieciocho minutos en los ensayos del 24-nov; por medir otra vez con todo *(por decidir)*
 - el de moverse y el que conoce el destino, desde que hay ruta y sin frenar el viaje; el de las entradas, cuando ya se sabe qué vas a ver
 
 **Qué ve la IA**
@@ -320,7 +353,7 @@ en vivo y de una tirada, hasta tu viaje en el mapa. Se abre: una vez, unos minut
 
 **Puede afectar a**
 
-- los momentos de después
+- lo de después
 
 **Red**
 
@@ -337,22 +370,25 @@ en vivo y de una tirada, hasta tu viaje en el mapa. Se abre: una vez, unos minut
 - el día a día, una
 - cruzar, hasta dos rondas
 - explicar, una
-- todo, por medir en el ensayo; lo ves en tu panel *(por decidir)*
+- todo, unos 7 dólares de equivalente en los ensayos del 24-nov; por medir otra vez con las capas; lo ves en tu panel *(por decidir)*
 - moverse, una pasada; el destino, una; las entradas, una por cada tanda de sitios; cada una con sus búsquedas. Por medir en el ensayo *(por decidir)*
 
-### 4. El alojamiento
+### 5. El alojamiento
 
-otra zona, otros mínimos o mirar otro. Se abre: cuando quieras.
+un motor: dónde dormir, suelto o en tu viaje. Se abre: cuando quieras.
 
 **Lo pone en marcha**
 
 - abres el alojamiento de tu viaje
-- un mensaje tuyo: «más cerca del centro», «con un gimnasio de verdad»
+- se lo pides al conductor: «más cerca del centro», «con un gimnasio de verdad»
 - marcas un gusto como imprescindible
+- le pasas un alojamiento que has visto tú
+- solo dónde dormir, sin un viaje entero
 
 **Necesita antes**
 
-- la investigación, hecha
+- en tu viaje: la investigación, hecha
+- suelto: dónde, cuándo y quiénes
 
 **Dónde estás** (la ficha de un alojamiento)
 
@@ -365,11 +401,14 @@ otra zona, otros mínimos o mirar otro. Se abre: cuando quieras.
 1. **Tú abres el alojamiento** (tú) *(hecho)*. Tocas en el mapa dónde duermes, o una de sus alternativas, y se abre su ficha: sus fotos, cómo es de verdad con su prueba, lo que se dice de él, su precio con su fecha y lo que te deja cerca.
 2. **Tú, tus gustos** (tú) *(solo si hace falta, en parte, por decidir)*. De cada cosa (las vistas, el diseño, el gimnasio, la piscina, el tamaño, la tranquilidad) dices si es imprescindible, si te gusta o si te da igual. Lo imprescindible descarta; lo que te gusta sube la nota. El estilo se elige tocando fotos de ejemplo, no con palabras. Lo que falta: el estilo con fotos de ejemplo, que sigue por diseñar. Lo que se mide de cada cosa (imprescindible, me gusta o me da igual) está hecho, y se cruza al instante.
 3. **La búsqueda de alojamiento, otra vez** (código de la casa) *(hecho)*. La misma búsqueda, con otra zona, otros mínimos u otro tope de gasto. Segundos, y sin gastar IA.
-4. **Los gustos** (código de la casa) *(hecho)*. Cruza la ficha de cómo es cada alojamiento con lo que marcaste: lo imprescindible descarta, y lo que te gusta sube la nota. El asiento describe; quien decide si te gusta eres tú.
-5. **El que mira el alojamiento** (asiento de ia) *(en parte)*. Mira un candidato nuevo con la misma lista y los mismos niveles, o contesta lo que preguntes de uno («¿el gimnasio tiene pesas?») con su prueba. A quien ya se miró no se le vuelve a mirar, y de los nuevos se mira a dos como mucho. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
-6. **El que cruza** (asiento de ia) *(solo si hace falta, en parte)*. Si el alojamiento nuevo cambia el total, o la zona cambia cómo se llega, rehace las cuentas del viaje con la tabla del código. Lo que falta: verlo con IA de verdad. Con él vuelve también el que explica, que lee lo que cruza.
-7. **Las puertas 4 y 5, otra vez** (puerta) *(hecho)*. Lo que entra nuevo pasa por las mismas puertas: la de la búsqueda y la de cómo es.
-8. **Tu elección** (tu aprobación) *(hecho)*. Eliges el alojamiento de ese viaje, con «Dormir aquí»: se guarda como tu elección, y el cierre cierra con él y con su total. Lo de antes no se pisa: queda en su versión.
+4. **Tú, uno que has visto** (tú) *(solo si hace falta)*. Un alojamiento que has visto por tu cuenta: se lo pasas al conductor y entra en tu viaje como uno más, marcado como tuyo.
+5. **Un alojamiento tuyo** (código de la casa) *(solo si hace falta)*. El código lo busca en la fuente, el que mira lo mira con la misma lista que a los demás, se le pone precio para tus fechas y tu grupo, y pasa las mismas puertas. Si la fuente no lo tiene, se dice que no está, sin leer su web (lo de partida del 30-nov).
+6. **El motor del alojamiento, suelto** (código de la casa). La misma búsqueda, las mismas cribas, el que mira y sus puertas, sin un viaje detrás: con lo mínimo que pide (dónde, cuándo y quiénes) te dice dónde dormir, cada alojamiento con su ficha de cómo es, su precio con su fecha y su enlace. Lo que saca tiene la misma forma que su parte de un viaje entero.
+7. **Los gustos** (código de la casa) *(hecho)*. Cruza la ficha de cómo es cada alojamiento con lo que marcaste: lo imprescindible descarta, y lo que te gusta sube la nota. El asiento describe; quien decide si te gusta eres tú.
+8. **El que mira el alojamiento** (asiento de ia) *(en parte)*. Mira un candidato nuevo con la misma lista y los mismos niveles, o contesta lo que preguntes de uno («¿el gimnasio tiene pesas?») con su prueba. A quien ya se miró no se le vuelve a mirar, y de los nuevos se mira a dos como mucho. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
+9. **El que cruza** (asiento de ia) *(solo si hace falta, en parte)*. Si el alojamiento nuevo cambia el total, o la zona cambia cómo se llega, rehace las cuentas del viaje con la tabla del código. Lo que falta: verlo con IA de verdad. Con él vuelve también el que explica, que lee lo que cruza.
+10. **Las puertas 4 y 5, otra vez** (puerta) *(hecho)*. Lo que entra nuevo pasa por las mismas puertas: la de la búsqueda y la de cómo es.
+11. **Tu elección** (tu aprobación) *(hecho)*. Eliges el alojamiento de ese viaje, con «Dormir aquí»: se guarda como tu elección, y el cierre cierra con él y con su total. Lo de antes no se pisa: queda en su versión.
 
 **Te espera**
 
@@ -383,19 +422,20 @@ otra zona, otros mínimos o mirar otro. Se abre: cuando quieras.
 
 **Qué ve la IA**
 
-- el que mira: lo mismo, del candidato nuevo
+- el que mira: lo mismo, del candidato nuevo o del que le pasas tú
 
 **Deja guardado**
 
 - tus gustos
 - la ficha del nuevo
+- el tuyo, marcado como tuyo
 - tu elección
 - la versión de antes, sin pisar
 
 **Puede afectar a**
 
 - el total del viaje
-- el día a día: otra zona, otros paseos
+- las actividades: otra zona, otros paseos
 
 **Red**
 
@@ -406,78 +446,22 @@ otra zona, otros mínimos o mirar otro. Se abre: cuando quieras.
 
 - una pasada del que mira por cada candidato nuevo
 
-### 5. El transporte
+### 6. Las actividades
 
-otro día, otro aeropuerto u otro horario. Se abre: cuando quieras.
-
-**Lo pone en marcha**
-
-- abres el transporte de tu viaje
-- un mensaje tuyo: «sin madrugar», «prefiero directo»
-
-**Necesita antes**
-
-- la investigación, hecha
-
-**Dónde estás** (el transporte de tu viaje)
-
-- el que cruza
-- la búsqueda, código
-
-**Flujo**
-
-1. **Tú abres el transporte** (tú) *(en parte)*. Entras en los vuelos o los trenes de tu viaje: horas, escalas, lo que incluye y su precio con su fecha. Lo que falta: el tren, que espera a tener de dónde saberlo, y lo que incluye cada billete, que la fuente no dice (y se dice). Los vuelos están hechos, con sus horas, sus escalas, su compañía y su precio con su fecha.
-2. **La búsqueda de transporte, otra vez** (código de la casa) *(en parte, por decidir)*. La misma parrilla, movida a donde pides: tres días antes o después, otro aeropuerto de los de alrededor, otro horario o solo directos. Sin IA. Cada opción dice sus noches, si pasa por un país nuevo, si hace escala y lo que sube o baja. Lo que falta: el precio en vivo. Está hecha con los precios que guarda la fuente.
-3. **El que cruza** (asiento de ia) *(en parte)*. Un vuelo en otro día cambia las noches, y con ellas el precio del alojamiento: nunca se mezclan precios de fechas distintas, se busca otra vez. Dice lo que ahorras y lo que pierdes. Lo que falta: verlo con IA de verdad. Otro vuelo los mismos días rehace la tabla y lo que cruza, y con él vuelve el que explica; otro día es un cambio de fechas.
-4. **El de los papeles** (asiento de ia) *(solo si hace falta, en parte)*. Una escala en otro país puede pedir permiso de tránsito: su tabla se rehace para esa escala. Lo que falta: la escala: la fuente no dice dónde es, se avisa, y su permiso de tránsito no se puede mirar. Está hecho para un aeropuerto de salida o de llegada en otro país.
-5. **Las puertas 2 y 6, otra vez** (puerta) *(hecho)*. La de los papeles, si hay un país nuevo, y la de los números del cruce.
-6. **Tu elección** (tu aprobación) *(hecho)*. Eliges el transporte de ese viaje. La versión nueva dice lo de antes y lo de ahora, y te quedas con ella o vuelves.
-
-**Te espera**
-
-- tu elección
-
-**Corre por detrás**
-
-- la búsqueda, segundos
-
-**Qué ve la IA**
-
-- el que cruza: la tabla nueva
-
-**Deja guardado**
-
-- la opción nueva y lo que cambia
-- tu elección
-
-**Puede afectar a**
-
-- las noches, si cambia el día
-- el alojamiento
-- los papeles, si hay otra escala
-
-**Red**
-
-- el código, a las fuentes
-- el de los papeles, a las webs oficiales
-
-**Turnos de IA**
-
-- una del que cruza
-
-### 6. El día a día
-
-cada día, una capa del mapa. Se abre: cuando quieras.
+un motor: qué ver, sus entradas y tus días. Se abre: cuando quieras.
 
 **Lo pone en marcha**
 
 - abres un día en el mapa
 - mueves el ritmo: tranquilo, normal o intenso
-- un mensaje tuyo: «menos museos», «un día de playa»
+- se lo pides al conductor: «menos museos», «un día de playa»
+- añades o quitas un sitio, desde cualquier pantalla
+- solo qué ver, sin un viaje entero
 
 **Necesita antes**
 
-- la investigación, hecha: la ruta y los sitios de cada zona
+- en tu viaje: la investigación, hecha: la ruta y los sitios de cada zona
+- suelto: dónde, cuándo y qué buscas
 
 **Dónde estás** (un día, en su capa)
 
@@ -488,13 +472,15 @@ cada día, una capa del mapa. Se abre: cuando quieras.
 
 1. **Tú abres un día** (tú) *(hecho)*. El mapa de tu destino tiene una capa por día, y otra con todos. Al abrir un día ves sus paradas numeradas, cada una con su foto en un círculo y una flecha a la siguiente, y al lado, la misma lista en tarjetas: tocar una enciende la otra. No es una ruta de navegador: dice el orden y lo que se anda. Cada parada lleva su enlace para abrirla en Google Maps, y cada día, el suyo con el recorrido.
 2. **Tú, el ritmo** (tú) *(solo si hace falta, hecho)*. Un mando con tres posiciones dice cuántas cosas quieres ver al día. Al moverlo, las paradas se reparten de nuevo al instante, sin IA: con el ritmo tranquilo quedan las imprescindibles.
-3. **Tú quitas, añades o mueves** (tú) *(solo si hace falta, hecho)*. Quitas una parada, la pasas a otro día o añades una de las que se quedaron fuera. Lo que quitas no vuelve solo. También puedes escribir: «menos museos», «un día de playa».
-4. **Los sitios que ver, otra vez** (código de la casa) *(en parte)*. Si pides algo que no estaba (playas, mercados, miradores), vuelve a los datos abiertos por ello. Lo que falta: otros idiomas. Se busca por las palabras de una lista, que hoy solo está en inglés y en español: en otro idioma no se busca nada nuevo, y se dice.
-5. **El del día a día** (asiento de ia) *(solo si hace falta, en parte)*. Si pides un cambio con tus palabras, vuelve a elegir y a ordenar los sitios con lo que has dicho, y explica qué ha cambiado y por qué. Lo que falta: verlo con IA de verdad, y que salga al buscador, que hoy no sale. Lee tus palabras tal cual, y lo que dice vuelve por la puerta 9.
-6. **El de las entradas** (asiento de ia) *(solo si hace falta, en parte)*. De un sitio que añades y no se había mirado se sabe lo que dicen los datos abiertos; su precio y su horario de verdad se miran si lo pides, con tu botón, porque gasta. Mover una parada a un día que cierra se avisa al momento, sin IA. Lo que falta: verlo con IA de verdad.
-7. **El ritmo, otra vez** (código de la casa) *(hecho)*. Reparte las paradas por días con tu ritmo y tus cambios, las ordena y calcula lo que se anda. Dice también qué alojamiento te deja más cerca de cada día.
-8. **El del calendario** (asiento de ia) *(solo si hace falta)*. Mira qué cierra el día que vas y qué entradas hay que sacar con tiempo.
-9. **La puerta 9, otra vez** (puerta) *(hecho)*. Lo que cambia pasa por la misma puerta: cada sitio existe y cada día cabe.
+3. **Tú quitas, añades o mueves** (tú) *(solo si hace falta, hecho)*. Quitas una parada, la pasas a otro día o añades una de las que se quedaron fuera. Lo que quitas no vuelve solo. También se lo puedes pedir al conductor: «menos museos», «un día de playa».
+4. **Tú, un sitio desde donde estés** (tú) *(solo si hace falta)*. Desde cualquier pantalla, le dices al conductor que añada o quite un sitio que has visto. Entra en tus días, o sale de ellos, y se rehace solo lo que deja de valer: sus entradas, si no se habían mirado, y el reparto de los días.
+5. **El motor de las actividades, suelto** (código de la casa). Los sitios, el del día a día, el de las entradas, el ritmo y sus puertas, sin un viaje detrás: con lo mínimo que pide (dónde, cuándo y qué buscas) te dice qué merece tu tiempo, lo que cuesta y cuándo abre, repartido en tus días. Lo que saca tiene la misma forma que su parte de un viaje entero.
+6. **Los sitios que ver, otra vez** (código de la casa) *(en parte)*. Si pides algo que no estaba (playas, mercados, miradores), vuelve a los datos abiertos por ello. Lo que falta: otros idiomas. Se busca por las palabras de una lista, que hoy solo está en inglés y en español: en otro idioma no se busca nada nuevo, y se dice.
+7. **El del día a día** (asiento de ia) *(solo si hace falta, en parte)*. Si pides un cambio con tus palabras, vuelve a elegir y a ordenar los sitios con lo que has dicho, y explica qué ha cambiado y por qué. Lo que falta: verlo con IA de verdad, y que salga al buscador, que hoy no sale. Lee tus palabras tal cual, y lo que dice vuelve por la puerta 9.
+8. **El de las entradas** (asiento de ia) *(solo si hace falta, en parte)*. De un sitio que añades y no se había mirado se sabe lo que dicen los datos abiertos; su precio y su horario de verdad se miran si lo pides, con tu botón, porque gasta. Mover una parada a un día que cierra se avisa al momento, sin IA. Lo que falta: verlo con IA de verdad.
+9. **El ritmo, otra vez** (código de la casa) *(hecho)*. Reparte las paradas por días con tu ritmo y tus cambios, las ordena y calcula lo que se anda. Dice también qué alojamiento te deja más cerca de cada día.
+10. **El del calendario** (asiento de ia) *(solo si hace falta)*. Mira qué cierra el día que vas y qué entradas hay que sacar con tiempo.
+11. **La puerta 9, otra vez** (puerta) *(hecho)*. Lo que cambia pasa por la misma puerta: cada sitio existe y cada día cabe.
 
 **Te espera**
 
@@ -508,6 +494,7 @@ cada día, una capa del mapa. Se abre: cuando quieras.
 **Qué ve la IA**
 
 - el del día a día: tu mensaje, los días como están y los sitios de la zona
+- el de las entradas: el sitio que añades
 
 **Deja guardado**
 
@@ -523,19 +510,206 @@ cada día, una capa del mapa. Se abre: cuando quieras.
 
 - el código, a los datos abiertos de sitios
 - el del día a día, al buscador
+- el de las entradas, a la web de cada sitio
 
 **Turnos de IA**
 
 - ninguno si solo mueves el ritmo o una parada
 - una del día a día por cada mensaje
+- las entradas de un sitio nuevo, con tu botón
 
-### 7. Cerrar el viaje
+### 7. Los requisitos
+
+un motor: los papeles de cada viajero. Se abre: cuando quieras.
+
+**Lo pone en marcha**
+
+- en tu viaje: al empezar, por detrás
+- un pasaporte, un destino o una escala nueva
+- solo los papeles, sin un viaje entero
+
+**Necesita antes**
+
+- los pasaportes y las edades de quienes viajan, el destino y los días
+
+**Dónde estás** (tus papeles)
+
+- la tabla y sus plazos: código
+- lo que piden las fuentes: el de los papeles
+
+**Flujo**
+
+1. **Tú, los papeles** (tú). Los papeles de cada viajero, sueltos o los de tu viaje: con qué pasaporte viaja cada uno y de qué edad, a dónde y qué días. Sin nombres. En un viaje entero se miran solos, por detrás, desde el principio.
+2. **El de los papeles** (asiento de ia) *(en parte)*. Monta una tabla, cada viajero por cada país, y recorre en cada casilla la lista fija de preguntas: visado, vigencia del pasaporte, billete de salida, prueba de dinero, tarjeta de llegada, vacunas, seguro, menores, tránsito, aviso del ministerio y carné de conducir. Busca cada respuesta en el gobierno del destino y en el ministerio de tu país. Si coinciden, vale; si chocan, es dudoso y enseña las dos. Nunca dice «puedes entrar»: dice lo que piden las fuentes, y con qué fecha. Lo que falta: hecho y estrenado para el país del destino, dentro de un viaje entero. Faltan las escalas, los viajes por varios países y los dominios oficiales de casi todos los países; y usarlo suelto.
+3. **Los plazos** (código de la casa) *(hecho)*. Las cuentas de los plazos las hace el código: para cuándo tiene que estar cada papel, con lo que tarda, frente a tus fechas.
+4. **Puerta 2: ¿algún papel bloquea?** (puerta) *(en parte)*. La tabla, completa; cada respuesta, de un dominio oficial de nuestra lista y con su fecha; «en regla» pide dos fuentes, o una del gobierno del destino; lo dudoso sale como aviso. Lo que falta: de una escala no se sabe el país, y no se mira.
+5. **El motor de los requisitos, suelto** (código de la casa). El de los papeles, sus plazos y su puerta, sin un viaje detrás: con lo mínimo que pide te deja la tabla de cada viajero. Lo que saca tiene la misma forma que su parte de un viaje entero.
+6. **Sale tu tabla de papeles** (lo que sale). Lo que piden las fuentes oficiales para cada viajero, casilla a casilla, en regla, hay que hacer algo (con su plazo), aviso, bloquea o dudoso; cada una con su fuente y su fecha.
+
+**Te espera**
+
+- en tu viaje, si algo bloquea, tu decisión de seguir
+
+**Corre por detrás**
+
+- el de los papeles, unos tres minutos (medido el 24-nov)
+
+**Qué ve la IA**
+
+- el de los papeles: los pasaportes, las edades, el destino y los días; nunca tu nombre
+
+**Deja guardado**
+
+- la tabla de los papeles, con sus fuentes y su fecha
+
+**Puede afectar a**
+
+- en tu viaje: si sigue, o se para antes de lo caro
+
+**Red**
+
+- el de los papeles, a las webs oficiales y al buscador
+
+**Turnos de IA**
+
+- una pasada del de los papeles, con sus búsquedas
+
+### 8. Los vuelos
+
+no son un motor: un dato que verificas tú. Se abre: cuando quieras.
+
+**Lo pone en marcha**
+
+- abres el transporte de tu viaje
+- se lo pides al conductor: «sin madrugar», «prefiero directo»
+- le pasas la captura de un vuelo que has visto en un comparador
+
+**Necesita antes**
+
+- la investigación, hecha
+
+**Dónde estás** (el transporte de tu viaje)
+
+- la búsqueda y la media: código
+- lo que cambia en tu viaje: el que cruza
+
+**Flujo**
+
+1. **Tú abres el transporte** (tú) *(en parte)*. Entras en los vuelos de tu viaje: horas, escalas, lo que incluye y su precio con su fecha, y si es un precio guardado o una cuenta. O se lo pides al conductor: «sin madrugar», «prefiero directo». Lo que falta: decir si es un precio guardado o una cuenta, que llega con la media; el tren, que espera a tener de dónde saberlo; y lo que incluye cada billete, que la fuente no dice (y se dice). Los vuelos están hechos, con sus horas, sus escalas, su compañía y su precio con su fecha.
+2. **La búsqueda de transporte, otra vez** (código de la casa) *(hecho)*. La misma parrilla, movida a donde pides: tres días antes o después, otro aeropuerto de los de alrededor, otro horario o solo directos. Sin IA. Cada opción dice sus noches, si pasa por un país nuevo, si hace escala y lo que sube o baja. Con los precios que guarda la fuente: no hay fuente en vivo, y no la habrá (tu decisión del 30-nov).
+3. **La media de los días de alrededor** (código de la casa). Si para tus fechas no hay precio guardado, una media de los de los días de alrededor, dicha como una cuenta y no como un precio, con los días de los que sale. Así el viaje no sale sin transporte, y no se hace pasar por un precio que se puede reservar.
+4. **Tú lo verificas** (tú). Siempre se te pide verificar el vuelo: lo buscas tú en un comparador y, si quieres, le pasas al conductor una captura con el precio de verdad. Entra en tu viaje como tuyo, con su fecha. El Dorado no es un buscador de vuelos: lo suyo es cruzarlo con tu viaje y sus alternativas.
+5. **Quien lee tu captura** (asiento de ia) *(solo si hace falta, por decidir)*. Tu captura se lee y lo que dice entra en tu viaje como tuyo, con la fecha en que la pasaste: el vuelo, sus horas, sus escalas y su precio. Pasa una puerta como cualquier dato.
+6. **El que cruza** (asiento de ia) *(en parte)*. Cruza el vuelo con tu viaje y sus alternativas. Un vuelo en otro día cambia las noches, y con ellas el precio del alojamiento: nunca se mezclan precios de fechas distintas, se busca otra vez. Dice lo que ahorras y lo que pierdes. Lo que falta: verlo con IA de verdad. Otro vuelo los mismos días rehace la tabla y lo que cruza, y con él vuelve el que explica; otro día es un cambio de fechas.
+7. **El de los papeles** (asiento de ia) *(solo si hace falta, en parte)*. Una escala en otro país puede pedir permiso de tránsito: su tabla se rehace para esa escala. Lo que falta: la escala: la fuente no dice dónde es, se avisa, y su permiso de tránsito no se puede mirar. Está hecho para un aeropuerto de salida o de llegada en otro país.
+8. **Las puertas 2 y 6, otra vez** (puerta) *(hecho)*. La de los papeles, si hay un país nuevo, y la de los números del cruce.
+9. **Tu elección** (tu aprobación) *(hecho)*. Eliges el transporte de ese viaje. La versión nueva dice lo de antes y lo de ahora, y te quedas con ella o vuelves.
+
+**Te espera**
+
+- que lo verifiques tú
+- tu elección
+
+**Corre por detrás**
+
+- la búsqueda, segundos
+
+**Qué ve la IA**
+
+- el que cruza: la tabla nueva
+
+**Deja guardado**
+
+- la opción nueva y lo que cambia
+- tu vuelo, con tu captura, marcado como tuyo
+- tu elección
+
+**Puede afectar a**
+
+- las noches, si cambia el día
+- el alojamiento
+- los requisitos, si hay otra escala
+
+**Red**
+
+- el código, a la fuente de vuelos guardados
+- el de los papeles, a las webs oficiales
+
+**Turnos de IA**
+
+- una del que cruza
+- leer tu captura, por decidir *(por decidir)*
+
+### 9. Cambios
+
+las fechas, quién viaja, el gasto, los gustos o la ruta. Se abre: en cualquier momento.
+
+**Lo pone en marcha**
+
+- cambias las fechas, quién viaja, lo que quieres gastar, tus gustos o el destino
+- le dices al conductor que cambie la ruta: «no quiero ir a», «quiero pasar por»
+
+**Necesita antes**
+
+- nada: la casa dice qué se rehace antes de rehacerlo
+
+**Dónde estás** (donde estés)
+
+- la casa dice el impacto, sin IA
+- lo que se rehace lo hace su dueño
+
+**Flujo**
+
+1. **Tú cambias algo** (tú) *(en parte)*. Las fechas, quién viaja, lo que quieres gastar, un gusto o el destino. Con el botón de cambiar lo que pediste, o diciéndoselo al conductor. Lo que falta: el destino: otro destino abre un viaje nuevo, y este se queda como está (lo más prudente; espera tu sí). Lo demás está hecho: las fechas, quién viaja, lo que quieres gastar, lo que buscas y lo que te importa donde duermes.
+2. **Tú, la ruta con un mensaje** (tú) *(solo si hace falta)*. Le dices al conductor que cambie la ruta: un sitio al que no quieres ir, u otro por el que quieres pasar. Pasa por el impacto, como cualquier cambio.
+3. **El impacto** (código de la casa) *(hecho)*. Dice, sin IA, qué deja de valer con tu cambio: unas fechas nuevas tiran todos los precios y pueden tirar los avisos; un viajero más cambia la habitación y el precio; un gusto nuevo, solo el alojamiento. Y cuánto costaría rehacerlo.
+4. **Tu adelante** (tu aprobación) *(hecho)*. Si rehacer pide trabajo de la IA, lo ves antes y das el adelante.
+   *según lo que cambia, lo lleva*
+6. **El de la ruta** (asiento de ia) *(solo si hace falta)*. Rehace la ruta con lo que dijiste, y la puerta 3 la vuelve a mirar. Solo se rehace lo que deja de valer.
+7. **El del calendario** (asiento de ia) *(en parte)*. Los avisos de las fechas nuevas. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
+8. **El de los papeles** (asiento de ia) *(en parte)*. La tabla, para lo que ha cambiado. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
+9. **El de las entradas** (asiento de ia) *(en parte)*. Con otras fechas se vuelven a mirar los horarios y los precios de tus sitios. Con un viajero más no hace falta: el código vuelve a contar con los precios que ya tiene. Lo que falta: verlo con IA de verdad.
+10. **Las búsquedas, otra vez** (código de la casa) *(hecho)*. Un precio es de unas noches y de un grupo: si cambian, se busca de nuevo.
+11. **El que cruza** (asiento de ia) *(en parte)*. Rehace las tres maneras de hacerlo con la tabla nueva. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
+12. **El ritmo, otra vez** (código de la casa) *(hecho)*. Si cambian los días o las bases, reparte las paradas de nuevo.
+13. **La versión** (código de la casa) *(hecho)*. Guarda el viaje nuevo como una versión más. La de antes se queda, por si quieres volver.
+
+**Te espera**
+
+- tu adelante, si rehacer gasta
+
+**Corre por detrás**
+
+- lo que se rehace, según el impacto
+
+**Qué ve la IA**
+
+- cada uno, lo suyo de la versión nueva
+- el de la ruta: lo que pediste con tus palabras, si cambias la ruta
+
+**Deja guardado**
+
+- una versión nueva del viaje; la de antes se queda
+
+**Puede afectar a**
+
+- lo que diga el impacto: unas fechas nuevas rehacen casi todo; un gusto, solo su pieza
+
+**Red**
+
+- según lo que se rehace
+
+**Turnos de IA**
+
+- según el impacto
+
+### 10. Cerrar el viaje
 
 «Me quedo con este»: los precios de hoy y dónde reservar. Se abre: cuando lo tengas claro.
 
 **Lo pone en marcha**
 
-- pulsas «Me quedo con este»
+- pulsas «Me quedo con este», o se lo pides al conductor
 
 **Necesita antes**
 
@@ -548,7 +722,7 @@ cada día, una capa del mapa. Se abre: cuando quieras.
 
 **Flujo**
 
-1. **Tú, «Me quedo con este»** (tú) *(hecho)*. Te quedas con el viaje como está: la manera de dormir y de llegar que hayas elegido, y tus días.
+1. **Tú, «Me quedo con este»** (tú) *(hecho)*. Te quedas con el viaje como está: la manera de dormir y de llegar que hayas elegido, y tus días. Con su botón, o diciéndoselo al conductor.
 2. **Los precios de hoy** (código de la casa) *(hecho, por decidir)*. Vuelve a pedir el precio de cada pieza a su fuente. Si alguno ha cambiado desde que lo viste, lo dice antes de que reserves; y si el total sube mucho, o algo se queda sin precio, para y te pregunta.
 3. **El que explica** (asiento de ia) *(por decidir)*. Te deja el orden: qué conviene reservar primero (lo que más se mueve de precio o lo que se agota), para cuándo tiene que estar cada papel y qué queda sin confirmar. El orden y los plazos los saca el código; él escribe una frase de cada cosa.
 4. **Puerta 8: ¿todo cuadra?** (puerta) *(hecho)*. Las horas de llegada cuadran con la entrada al alojamiento; las noches, con las fechas; cada enlace responde; y ningún precio pasa de su edad máxima.
@@ -585,13 +759,13 @@ cada día, una capa del mapa. Se abre: cuando quieras.
 
 - una del que explica
 
-### 8. La guía
+### 11. La guía
 
 tu viaje, en un cuaderno para llevar. Se abre: con el viaje cerrado.
 
 **Lo pone en marcha**
 
-- pulsas «Quiero mi guía»
+- pulsas «Quiero mi guía», o se lo pides al conductor
 
 **Necesita antes**
 
@@ -639,68 +813,9 @@ tu viaje, en un cuaderno para llevar. Se abre: con el viaje cerrado.
 
 - una del que escribe la guía
 
-### 9. Cambios
+## La casa: lo que cruza todas las pantallas
 
-las fechas, quién viaja, el gasto o los gustos. Se abre: en cualquier momento.
-
-**Lo pone en marcha**
-
-- cambias las fechas, quién viaja, lo que quieres gastar, tus gustos o el destino
-
-**Necesita antes**
-
-- nada: la casa dice qué se rehace antes de rehacerlo
-
-**Dónde estás** (donde estés)
-
-- la casa dice el impacto, sin IA
-- lo que se rehace lo hace su dueño
-
-**Flujo**
-
-1. **Tú cambias algo** (tú) *(en parte)*. Las fechas, quién viaja, lo que quieres gastar, un gusto o el destino. Lo que falta: el destino: otro destino abre un viaje nuevo, y este se queda como está (lo más prudente; espera tu sí). Lo demás está hecho: las fechas, quién viaja, lo que quieres gastar, lo que buscas y lo que te importa donde duermes.
-2. **El impacto** (código de la casa) *(hecho)*. Dice, sin IA, qué deja de valer con tu cambio: unas fechas nuevas tiran todos los precios y pueden tirar los avisos; un viajero más cambia la habitación y el precio; un gusto nuevo, solo el alojamiento. Y cuánto costaría rehacerlo.
-3. **Tu adelante** (tu aprobación) *(hecho)*. Si rehacer pide trabajo de la IA, lo ves antes y das el adelante.
-   *según lo que cambia, lo lleva*
-5. **El del calendario** (asiento de ia) *(en parte)*. Los avisos de las fechas nuevas. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
-6. **El de los papeles** (asiento de ia) *(en parte)*. La tabla, para lo que ha cambiado. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
-7. **El de las entradas** (asiento de ia) *(en parte)*. Con otras fechas se vuelven a mirar los horarios y los precios de tus sitios. Con un viajero más no hace falta: el código vuelve a contar con los precios que ya tiene. Lo que falta: verlo con IA de verdad.
-8. **Las búsquedas, otra vez** (código de la casa) *(hecho)*. Un precio es de unas noches y de un grupo: si cambian, se busca de nuevo.
-9. **El que cruza** (asiento de ia) *(en parte)*. Rehace las tres maneras de hacerlo con la tabla nueva. Lo que falta: verlo con IA de verdad. Está hecho y probado con el caso inventado.
-10. **El ritmo, otra vez** (código de la casa) *(hecho)*. Si cambian los días o las bases, reparte las paradas de nuevo.
-11. **La versión** (código de la casa) *(hecho)*. Guarda el viaje nuevo como una versión más. La de antes se queda, por si quieres volver.
-
-**Te espera**
-
-- tu adelante, si rehacer gasta
-
-**Corre por detrás**
-
-- lo que se rehace, según el impacto
-
-**Qué ve la IA**
-
-- cada uno, lo suyo de la versión nueva
-
-**Deja guardado**
-
-- una versión nueva del viaje; la de antes se queda
-
-**Puede afectar a**
-
-- lo que diga el impacto: unas fechas nuevas rehacen casi todo; un gusto, solo su pieza
-
-**Red**
-
-- según lo que se rehace
-
-**Turnos de IA**
-
-- según el impacto
-
-## La casa: lo que cruza todos los momentos
-
-**La casa es código.** Recibe cada toque y cada entrega, decide qué pasa después, hace las cuentas y comprueba en las puertas. No razona: hace siempre lo mismo y se puede probar. Si una IA desobedece, el viaje no avanza, pero nunca avanza mal. Es lo que deja que El Dorado corra a ratos: el estado vive en ella, no en la memoria de una IA.
+**La casa es código.** Recibe cada toque, cada mensaje del conductor y cada entrega, decide qué pasa después, hace las cuentas y comprueba en las puertas. No razona: hace siempre lo mismo y se puede probar. Si una IA desobedece, el viaje no avanza, pero nunca avanza mal. Es lo que deja que El Dorado se use a ratos y por partes: el estado vive en ella, no en la memoria de una IA, tampoco en la del conductor.
 
 ### El estado de cada cosa
 
@@ -714,13 +829,16 @@ las fechas, quién viaja, el gasto o los gustos. Se abre: en cualquier momento.
 | Cada dato de fuera | visto, deducido o supuesto; siempre con su fuente y su fecha |
 | Cada trabajo de la IA | en cola, trabajando, hecho, parado o fallido; con lo que gastó de tu clave |
 | La investigación | cada paso que dio, con su hora y su sitio en el mapa, para verla en vivo y volver a verla |
+| Lo hablado | cada mensaje tuyo y del conductor, guardado con tu viaje |
+| El cuaderno de arreglos | por asiento: el rojo que era y la indicación que lo puso en verde |
 
-Cada viaje tiene su carpeta en la mesa, fuera del repositorio: ningún dato de un viajero entra en él. Lo que devuelve una fuente vive solo en el viaje que lo pidió. Cada viaje es de su dueño: nadie más lo abre, salvo con el enlace que él dé.
+Cada viaje tiene su carpeta en la mesa, fuera del repositorio: ningún dato de un viajero entra en él. Lo que devuelve una fuente vive solo en el viaje que lo pidió. Cada viaje es de su dueño: nadie más lo abre, salvo con el enlace que él dé, y quien lo abre así no puede cambiarlo.
 
 ### Quién te responde
 
 | Dónde estás | Quién responde, por dentro |
 |---|---|
+| En cualquier pantalla, el chat | El conductor: entiende lo que pides y lo lanza con las acciones de la casa. Lo que hay que leer o mirar lo hace el asiento de siempre, con su puerta |
 | La portada, tu panel y el mapa del mundo | Nadie: es código |
 | Las preguntas | Nadie: es código |
 | La caja libre | El que escucha |
@@ -728,13 +846,14 @@ Cada viaje tiene su carpeta en la mesa, fuera del repositorio: ningún dato de u
 | Los avisos de los papeles | El de los papeles |
 | La investigación, en vivo | Nadie: lo que se cuenta lo escribe el código; al final, el que explica |
 | La ficha de un alojamiento | El que mira el alojamiento |
-| El transporte o el total de un viaje | El que cruza |
+| Los vuelos o el total de un viaje | El que cruza |
 | Un día del viaje | El ritmo y mover una parada, código; un mensaje tuyo, el del día a día |
+| Tus papeles | El de los papeles; los plazos, código |
 | Tu guía | El que escribe la guía |
 | «Allí»: cómo llegar y moverte | El de moverse trae los datos y el código hace la cuenta de lo que te conviene. Ahí lees: no se escribe |
 | «Allí»: lo que conviene saber y dónde se come | El que conoce el destino. Ahí lees: no se escribe |
 | La entrada y el horario de una parada | El de las entradas, sobre lo que dicen los datos abiertos. Ahí lees: no se escribe |
-| Un cambio | La casa, con el impacto; después, el dueño de cada pieza |
+| Un cambio | La casa, con el impacto; después, el dueño de cada pieza. Si cambias la ruta, el de la ruta |
 
 **Lo que lees lo dice siempre El Dorado**, en tu idioma. El nombre de cada asiento no se enseña, ni cómo está montado por dentro.
 
@@ -743,31 +862,58 @@ Cada viaje tiene su carpeta en la mesa, fuera del repositorio: ningún dato de u
 | Puerta | Momento | Qué se comprueba | Estado |
 |---|---|---|---|
 | 1. ¿El viaje, claro? | Empezar | Los campos base, completos; cada gusto y cada límite, con su cita literal; tres preguntas de más como mucho | hecho |
-| 2. ¿Algún papel bloquea? | Empezar, El transporte y Cambios | La tabla, completa; cada respuesta, de un dominio oficial y con su fecha; «en regla», con dos fuentes de sitios distintos o una del gobierno del destino; si bloquea, se para antes de lo caro (mirar cada alojamiento y elegir qué ver). Hecha al empezar, en el transporte (con el país de un aeropuerto nuevo) y en los cambios (otro pasaporte). De una escala no se sabe el país, y no se mira | en parte |
-| 3. ¿Las noches suman? | La investigación | Las noches, los traslados con su duración y su fuente, dos noches por base, lo imprescindible, dentro, y cada zona con su centro y su radio | hecho |
-| 4. ¿La búsqueda es de fiar? | La investigación y El alojamiento | Los mínimos, uno a uno; el precio, de esas fechas y ese grupo; cada dato, con su fuente; la habitación, la de ese precio | en parte |
-| 5. ¿Cada nivel, con su prueba? | La investigación y El alojamiento | Cada nivel, de su lista y con su foto o su opinión; la foto, de la habitación de ese precio y del inventario; sin prueba, «no se sabe» | hecho |
-| 6. ¿Cada número sale de la tabla? | La investigación, El transporte y Cambios | Los números, iguales a los del código; las piezas, de las mismas fechas; cada palanca, con su estado; dos rondas | hecho |
-| 7. ¿Sin promesas y con su aviso? | La investigación y Cerrar el viaje | Los números del texto, en la tabla; ninguna palabra prohibida; el aviso de IA y el de los precios | hecho |
+| 2. ¿Algún papel bloquea? | Empezar, Los requisitos, Los vuelos y Cambios | La tabla, completa; cada respuesta, de un dominio oficial y con su fecha; «en regla», con dos fuentes de sitios distintos o una del gobierno del destino; si bloquea, se para antes de lo caro (mirar cada alojamiento y elegir qué ver). Hecha al empezar, en el transporte (con el país de un aeropuerto nuevo) y en los cambios (otro pasaporte). De una escala no se sabe el país, y no se mira | en parte |
+| 3. ¿Las noches suman? | El viaje entero y Cambios | Las noches, los traslados con su duración y su fuente, dos noches por base, lo imprescindible, dentro, y cada zona con su centro y su radio | hecho |
+| 4. ¿La búsqueda es de fiar? | El viaje entero y El alojamiento | Los mínimos, uno a uno; el precio, de esas fechas y ese grupo; cada dato, con su fuente; la habitación, la de ese precio | en parte |
+| 5. ¿Cada nivel, con su prueba? | El viaje entero y El alojamiento | Cada nivel, de su lista y con su foto o su opinión; la foto, de la habitación de ese precio y del inventario; sin prueba, «no se sabe» | hecho |
+| 6. ¿Cada número sale de la tabla? | El viaje entero, Los vuelos y Cambios | Los números, iguales a los del código; las piezas, de las mismas fechas; cada palanca, con su estado; dos rondas | hecho |
+| 7. ¿Sin promesas y con su aviso? | El viaje entero y Cerrar el viaje | Los números del texto, en la tabla; ninguna palabra prohibida; el aviso de IA y el de los precios | hecho |
 | 8. ¿Todo cuadra? | Cerrar el viaje | Las horas con la entrada al alojamiento, las noches con las fechas, los enlaces vivos y ningún precio caducado | hecho |
-| 9. ¿Cada día cabe? | La investigación y El día a día | Cada parada existe en los datos, con su sitio y su fuente; ninguna repetida; las horas caben en el día; ningún salto pasa del tope; y ninguna parada cae en un día que se sabe que cierra, desde que el de las entradas lo dice (25-nov) | hecho |
+| 9. ¿Cada día cabe? | El viaje entero y Las actividades | Cada parada existe en los datos, con su sitio y su fuente; ninguna repetida; las horas caben en el día; ningún salto pasa del tope; y ninguna parada cae en un día que se sabe que cierra, desde que el de las entradas lo dice (25-nov) | hecho |
 | 10. ¿La guía dice lo que dice el viaje? | La guía | Cada sitio, cada hora y cada precio, en el viaje cerrado; cada foto, con su autor y su licencia; ninguna palabra prohibida; su aviso | hecho |
-| 11. ¿Cada manera de moverse, con su precio y su página? | La investigación | Cada manera de ir y cada precio, de una página que se abrió de verdad, de quien lleva ese transporte; con su moneda y su fecha; sin decir qué es lo mejor | hecho |
-| 12. ¿Lo del destino, con su página y sin promesas? | La investigación | Cada cosa, de una página que se abrió de verdad; en su clase y sin pasar de su tope; ningún restaurante con nombre; ninguna palabra prohibida. Tras su revisión: tampoco canales ni negocios con nombre, y en un idioma sin sus listas de palabras las frases no llegan a la pantalla, y se dice | hecho |
-| 13. ¿Cada entrada y cada horario, con su página? | La investigación, El día a día y Cambios | Cada precio y cada horario, de la web del sitio o de una oficial; con su moneda y su fecha; solo de los sitios elegidos; el horario, para tus fechas. También con tu botón en el día a día y al cambiar tus fechas. Tras su revisión: dónde reservar y la web oficial, también de una página que se abrió, o la de los datos abiertos, dicha como tal | hecho |
+| 11. ¿Cada manera de moverse, con su precio y su página? | El viaje entero | Cada manera de ir y cada precio, de una página que se abrió de verdad, de quien lleva ese transporte; con su moneda y su fecha; sin decir qué es lo mejor | hecho |
+| 12. ¿Lo del destino, con su página y sin promesas? | El viaje entero | Cada cosa, de una página que se abrió de verdad; en su clase y sin pasar de su tope; ningún restaurante con nombre; ninguna palabra prohibida. Tras su revisión: tampoco canales ni negocios con nombre, y en un idioma sin sus listas de palabras las frases no llegan a la pantalla, y se dice | hecho |
+| 13. ¿Cada entrada y cada horario, con su página? | El viaje entero, Las actividades y Cambios | Cada precio y cada horario, de la web del sitio o de una oficial; con su moneda y su fecha; solo de los sitios elegidos; el horario, para tus fechas. También con tu botón en las actividades y al cambiar tus fechas. Tras su revisión: dónde reservar y la web oficial, también de una página que se abrió, o la de los datos abiertos, dicha como tal | hecho |
 | La de la respuesta | El alojamiento | Lo que contesta el que mira a tu pregunta por un alojamiento: su prueba, de lo que se le dio; sus números, en la ficha o en las opiniones; nada de dinero ni de promesas; y una foto que no es de la habitación no prueba una respuesta sobre ella | hecho |
+| La de las palabras del conductor | El conductor | Lo que escribe en el chat: ninguna cifra que no esté en tu viaje, ninguna promesa, ninguna dirección que no venga de sus datos, y en tu idioma | pendiente |
 | La de todos | Cada asiento, al entregar | Cada paso dejó su archivo y en su orden; cada dato, con su fuente, su fecha y su etiqueta; cada página citada se consultó de verdad: está en la memoria de lo consultado de ese asiento, que guarda la casa | hecho |
 
-Una puerta mide las cuentas, la forma, de dónde sale cada cosa y que las piezas casen. No mide si un juicio es acertado: eso lo cubren el banco, las dos fuentes, otra pasada a ciegas y tu confirmación. Un rojo vuelve a su dueño, dos veces como mucho; después lo coge el conductor.
+Una puerta mide las cuentas, la forma, de dónde sale cada cosa y que las piezas casen. No mide si un juicio es acertado: eso lo cubren el banco, las dos fuentes, otra pasada a ciegas, tu confirmación y tu ensayo. Un rojo vuelve a su dueño, dos veces como mucho. Un asiento que no contesta, o una fuente que falla, se vuelve a pedir una vez, sin IA, antes de parar. Si sigue mal, lo coge el conductor: puede repetir ese asiento con su indicación, dos veces por paso como mucho y bajo tu techo, y la vuelta nueva pasa las mismas puertas.
+
+## El conductor y los tres motores
+
+**El Dorado es el mapa y el conductor.** Por dentro tiene tres motores que se usan sueltos o juntos, y el viaje entero es su suma, con sus días, sus tres maneras, sus capas y su presupuesto, con una base o con varias. Lo que antes eran momentos (el alojamiento, el transporte, el día a día, los cambios, cerrar y la guía) son ahora cosas que le pides al conductor o haces con un mando, con las mismas acciones de la casa.
+
+- **EL CONDUCTOR. Contigo en cada pantalla.** Un chat que sabe tu viaje y sus versiones, por dónde va, lo gastado, lo que espera de ti, lo hablado y lo que tienes delante. Entiende y dirige; no hace la obra: lo que pides lo hace con las acciones de la casa, que la casa comprueba antes. Lo que gasta te lo enseña antes y te lleva a tu botón. Lo que escribe pasa su puerta de palabras. Cada mensaje gasta de tu IA, y se dice antes de mandarlo.
+- **LOS MANDOS. Siguen donde están.** El mapa, las fichas y lo que se hace con un toque (el ritmo, elegir una manera, mover una parada) se quedan. El chat es otra manera de pedir lo mismo, y la manera de pedir lo que no tiene mando.
+- **MOTOR 1. Los requisitos.** El de los papeles: qué pide cada país a cada viajero, con su fuente oficial y su fecha, y sus plazos. Suelto, con los pasaportes, el destino y los días.
+- **MOTOR 2. El alojamiento.** La búsqueda, las cribas y el que mira: dónde dormir, cada alojamiento con cómo es de verdad, su precio con su fecha y su enlace. Suelto, con dónde, cuándo y quiénes. También uno que has visto tú.
+- **MOTOR 3. Las actividades.** Los sitios, el del día a día, que elige qué ver, y el de las entradas: lo que merece tu tiempo, lo que cuesta y cuándo abre, repartido en tus días a tu ritmo. Suelto, con dónde, cuándo y qué buscas.
+- **JUNTOS. El viaje entero.** La suma de los tres, con la ruta, los vuelos, las capas del destino, el cruce, las tres maneras y el presupuesto, en vivo y en el mapa. Lo que saca un motor suelto tiene la misma forma que su parte del viaje entero.
+- **NO ES UN MOTOR. Los vuelos.** No hay fuente en vivo ni se busca como en un comparador. El precio guardado para tus fechas, si lo hay; si no, una media de los días de alrededor, dicha como una cuenta. Siempre se te pide verificarlo, y puedes pasar tu captura, que entra como tuya.
+- **QUE NO SE PARE. Volver a llamar, y arreglar.** La casa vuelve a llamar sola, una vez y sin IA, al asiento que no contestó, y vuelve a pedir la fuente que falló, antes de parar. Si sigue mal, el conductor puede repetir el asiento con su indicación, dos veces por paso, bajo tu techo, sin cambiar una entrega ni dar una puerta por buena. Lo que funcionó va al cuaderno de ese asiento.
+
+## Los viajes de varias bases
+
+**Para recorrer un país durmiendo en varios sitios.** En tu ensayo, Indonesia en tres semanas: el de la ruta lo planteó bien, con cinco bases (Borobudur, el Bromo, el Agung, Nusa Penida y Lombok), y la investigación se paró ahí, porque hoy solo sabe terminar un viaje de una sola base. Firmados el 30-nov, con sus cuatro números de partida.
+
+- **TU VIAJE. Base a base.** Varias bases, cada una con sus noches, sus zonas y su alojamiento. Tus días van por base, y el día del traslado se queda en la base a la que llegas, con medio día menos. En el mapa ves cada base, sus días y la línea de un traslado a otro.
+- **TRASLADOS. Medidos por el código.** Sin IA. Entre cada base y la siguiente: en coche y en transporte, con la fuente de rutas; en avión, con la de vuelos, de solo ida entre los aeropuertos de cerca y el día del cambio; y el ferri, de lo que diga el de moverse con su página. Cada uno con lo que tarda, lo que cuesta y su fuente. De un ferri sin fuente, «no se sabe». Medio día de traslado como mucho: si no cabe, el de la ruta lo rehace con los tiempos ya medidos.
+- **LLEGAR Y VOLVER. Dos vuelos de ida.** Llegas a la primera base y vuelves desde la última, y no una ida y vuelta al mismo sitio. Así entran las palancas de entrar por un sitio y salir por otro, y de cambiar el orden de la ruta.
+- **DÓNDE DORMIR. Una búsqueda por base.** Con sus fechas, sus zonas y su puerta 4. De cerca se miran dos por base (el más barato y el mejor por lo que cuesta) y diez como mucho en todo el viaje: mirar es lo que más gasta.
+- **QUÉ VER. Alrededor de cada base.** Los sitios se piden alrededor de cada base, y no solo en la caja del destino: así una base con excursiones trae lo que tiene cerca. El del día a día elige por base, y el código reparte los días de cada una.
+- **LAS TRES. Un alojamiento por base.** El código arma cada manera con un alojamiento por base: la más barata, la mejor por lo que cuesta y otra con una base cambiada. Su total suma dormir en cada base, llegar, volver y los traslados. El que cruza elige entre lo que le da la tabla, con la puerta 6.
+- **LO DEMÁS. Por base.** Moverte allí, con la cama de cada día, y lo de una base a otra, que ya trae el de moverse con las mismas búsquedas que hoy; el presupuesto, con los traslados; cerrar, con el precio de hoy de cada alojamiento en sus fechas; y tu guía, por base. Cambiar el alojamiento de una base no rehace las demás. No reserva ni un traslado: lo enseña con su enlace.
+- **LO QUE CUESTA. Unos 11 dólares.** Con el tope de diez miradas, un viaje de cinco bases rondaría los 11 dólares, frente a los 7 de Lisboa; sin tope, unos 22. Lo que cuestan las capas se mide en el ensayo.
 
 ## La web: lo que ves y cómo se mueve
 
-**Por dentro es un panel, y el mapa es su pieza central.** Un carril lleva de planear a tus viajes y a tu clave; el mapa solo no basta. En el mapa todo pasa sobre él, y a su lado (debajo, en el móvil) una hoja lleva la conversación y las fichas, por pestañas: los días, dónde dormir, las cuentas y los avisos. Es una web propia, como la de DaVi, con su portada y su panel. Tiene que quitar fricción, funcionar igual de bien en el móvil y estar a la altura de las webs que ganan premios: por eso se diseña y se revisa con capturas, pantalla a pantalla.
+**Por dentro es un panel, y el mapa es su pieza central.** Un carril lleva de planear a tus viajes y a tu clave; el mapa solo no basta. En el mapa todo pasa sobre él, y a su lado (debajo, en el móvil) una hoja lleva las fichas, por pestañas (los días, dónde dormir, las cuentas y los avisos), y el chat con el conductor, que va contigo a todas las pantallas. Es una web propia, como la de DaVi, con su portada y su panel. Tiene que quitar fricción, funcionar igual de bien en el móvil y estar a la altura de las webs que ganan premios: por eso se diseña y se revisa con capturas, pantalla a pantalla.
 
 - **PRINCIPIO 1. Dos datos para empezar.** Dónde y cuándo. Lo demás se pregunta con toques mientras el código ya busca: ningún formulario antes de ver algo.
 - **PRINCIPIO 2. Primero lo rápido.** El mapa se precarga en cuanto entras en el panel, y mientras se despliega hay una pantalla de carga, no un hueco. En segundos, lo que no necesita IA: las zonas, cuántos alojamientos hay y desde cuánto. Lo que tarda llega después, y se dice cuánto falta.
 - **PRINCIPIO 3. Lo que se mueve es verdad.** Cada pulso en el mapa es una búsqueda de verdad en ese sitio, y cada número, un recuento del código. El movimiento explica lo que pasa; no adorna.
-- **PRINCIPIO 4. El mapa y la lista, juntos.** Cada tarjeta tiene su punto y cada punto su tarjeta. Lo que dice la IA nunca queda en un chat aparte: vive en el mapa.
+- **PRINCIPIO 4. El mapa y la lista, juntos.** Cada tarjeta tiene su punto y cada punto su tarjeta. El chat va al lado de lo que ves, no en otra página: lo que el conductor lanza se ve en el mapa y en sus fichas, y los mandos de un toque siguen donde están.
 - **PRINCIPIO 5. Una idea, bien hecha.** El viaje se dibuja solo ante ti. La tinta y el gris de Cortex y, suyo, el oro, que solo se usa para lo que el agente encuentra; una cursiva de mapa antiguo para los lugares; la cámara que vuela para explicar, y un mapa plano, sin 3D.
 - **PRINCIPIO 6. Para todos.** Rápida en un móvil normal, usable con teclado y con lector de pantalla, en claro y en oscuro, y quieta si pides menos movimiento.
 
@@ -775,11 +921,14 @@ Una puerta mide las cuentas, la forma, de dónde sale cada cosa y que las piezas
 
 | Pantalla | Qué ves | Qué haces | Estado |
 |---|---|---|---|
+| El chat | En todas las pantallas, al lado de lo que ves: lo que le pides al conductor, lo que va a hacer, lo que costaría y tu botón si gasta | Le escribes; cada mensaje dice antes lo que gasta | pendiente |
+| Un motor suelto | Solo dónde dormir, solo qué ver o solo los papeles, sin un viaje entero, con lo mínimo que pide cada uno | Lo eliges al empezar, o se lo pides al conductor | pendiente |
+| Un viaje compartido | Tu viaje, en el mapa, con sus días y sus cuentas, para quien viaja contigo | Lo mira; no puede cambiar nada | pendiente |
 | La portada | Qué es El Dorado, un viaje de ejemplo que se dibuja solo, cómo funciona, qué cuida y qué cuesta | Tocas el ejemplo, te registras o entras | en parte |
 | El mapa del mundo | El mundo, en plano, con una barra arriba: dónde y cuándo | Escribes o tocas un destino; el mapa vuela hasta allí | hecho |
 | El primer vistazo | Tu destino con sus zonas, cuántos alojamientos pasan los mínimos y desde cuánto, y los días baratos para volar | Pulsas «Empezar la investigación» | en parte |
 | La investigación | El mapa vivo: pulsos donde se busca, contadores y hallazgos que aparecen; al lado, las preguntas, lo que he entendido y lo que falta | Contestas, miras o te vas: sigue sola | en parte |
-| Tu viaje | El mapa con una capa por día, las paradas numeradas con su foto y sus flechas, y la hoja por pestañas: los días, dónde dormir, las cuentas y los avisos; las tres maneras y las palancas | Cambias de día, mueves el ritmo, abres una ficha, quitas, añades o mueves una parada | en parte |
+| Tu viaje | El mapa con una capa por día, las paradas numeradas con su foto y sus flechas, y la hoja por pestañas: los días, dónde dormir, las cuentas y los avisos; las tres maneras y las palancas. Con varias bases, cada base con sus días y la línea de cada traslado | Cambias de día, mueves el ritmo, abres una ficha, quitas, añades o mueves una parada | en parte |
 | Una ficha | Un alojamiento: sus fotos, cómo es con su prueba, su precio con su fecha y lo que te deja cerca. Una parada: por qué ir, cuánto lleva y cómo llegar | Eliges, descartas o preguntas | en parte |
 | Cerrar el viaje | Los precios de hoy, lo que ha cambiado y dónde se reserva cada cosa | Vas a reservar, a la web de quien vende | hecho |
 | Tu guía | El cuaderno de tu viaje | Lo imprimes, lo guardas como PDF o lo descargas | hecho |
@@ -790,7 +939,7 @@ La portada va en inglés y en español, como la de DaVi; lo que ves dentro, en t
 
 ## Así se busca y se elige
 
-Lo mismo para un vuelo y para un alojamiento, en este orden: qué se descarta, qué se suma al precio y qué se puntúa. Al final, cómo se mira un alojamiento, que es lo que la nota y las estrellas no dicen.
+Lo mismo para un alojamiento y para un vuelo, con lo que se sepa de él, en este orden: qué se descarta, qué se suma al precio y qué se puntúa. Al final, cómo se mira un alojamiento, que es lo que la nota y las estrellas no dicen.
 
 - **CRIBA 1. ¿Vale o no vale?.** Sí o no, sin ponderar. Lo que no vale se descarta, y se dice por qué: un papel que bloquea, una escala imposible, un alojamiento donde no cabéis o al que le falta algo imprescindible para ti.
 - **CRIBA 2. ¿Cuánto cuesta de verdad?.** Todo lo que tiene precio se suma al precio: la maleta, el asiento, llegar al aeropuerto, la tasa turística, la limpieza, el transporte de cada día si está lejos. Suma el código.
@@ -799,6 +948,7 @@ Lo mismo para un vuelo y para un alojamiento, en este orden: qué se descarta, q
 - **PALANCAS. Lo que ahorra cada cambio.** Aunque tus fechas sean fijas: salir un día antes o volver uno después, otro hotel, otra zona, otro aeropuerto. El código pide esos precios y hace la resta; el que cruza elige cuáles merece la pena contarte, con lo que ganas y lo que pierdes.
 - **MIRAR. Cómo es de verdad.** Primero mira y después juzga, por lista; niveles ya escritos, cada uno con su foto; el estado se juzga y el estilo solo se nombra; se valora la habitación de ese precio, no la suite.
 - **LOS DÍAS. Qué ver y a qué ritmo.** El del día a día dice qué merece tu tiempo y qué no, y por qué. El código lo reparte por días: lo que está cerca, junto, y tantas paradas como pida tu ritmo. Entre parada y parada, una flecha y lo que se anda; la ruta exacta, en Google Maps.
+- **LOS VUELOS. Un dato que verificas.** No hay fuente en vivo. El precio guardado para tus fechas si lo hay; si no, una media de los días de alrededor, dicha como una cuenta. Siempre se te pide verificarlo, y tu captura entra como tuya. Lo de El Dorado es cruzarlo con tu viaje y sus alternativas.
 
 ## Qué se comprueba, y quién
 
@@ -811,13 +961,14 @@ Nadie se pone nota a sí mismo: lo medible lo mide el código, y lo demás lo mi
 | Que las piezas casen | El código | La llegada con la entrada al alojamiento; todo, de las mismas fechas; cada número del texto, el de la tabla | en parte |
 | Cada puerta | Sus trampas | Casos inventados con un fallo puesto a propósito: si la puerta no lo caza, la que está mal es la puerta | en parte |
 | Si un juicio es acertado | El banco | Hoteles juzgados por nosotros a mano, papeles sabidos y búsquedas con la respuesta sabida: el asiento tiene que coincidir | por decidir |
-| El viaje entero | Un revisor que no lo hizo | Lo lee en frío, como el viajero y como un profesional | por decidir |
+| El viaje entero | Tú, en tu ensayo | Lo lees como viajero. No hay un asiento revisor (tu decisión del 30-nov): para tu ensayo necesitas el conductor y que todo funcione | pendiente |
+| Lo que arregla el conductor | Las mismas puertas | La vuelta que pide pasa las mismas puertas que cualquiera; lo que guarda en el cuaderno sale solo de los rojos de las puertas, y lo que tocaría un contrato, una puerta o el código va a tu lista | pendiente |
 | Cómo se ve la web | Capturas, miradas una a una | Cada pantalla, en ancho y en móvil, en claro y en oscuro, y cada animación: lo que no cuadra se arregla antes de enseñártelo | pendiente |
 | Que la web aguanta | El código | Que carga rápido en un móvil, que se usa con teclado y con lector de pantalla, y que nada se mueve si pides menos movimiento | pendiente |
 
 ## Los asientos
 
-Todos piensan igual, en seis pasos, que contestan de una vez y la casa escribe, cada uno en su archivo: acuse, plan, notas (cada dato con su fuente, su fecha y su etiqueta: visto, deducido o supuesto), cuentas (se las pide al código), autocrítica y entrega. Ninguno hace cuentas ni se pone nota. Piensan con Claude, con la clave del viajero, y cada uno solo puede abrir su puesto.
+Todos piensan igual, en seis pasos, que contestan de una vez y la casa escribe, cada uno en su archivo: acuse, plan, notas (cada dato con su fuente, su fecha y su etiqueta: visto, deducido o supuesto), cuentas (se las pide al código), autocrítica y entrega. Ninguno hace cuentas ni se pone nota. Piensan con Claude, con la clave del viajero, y cada uno solo puede abrir su puesto. Cada motor junta los suyos: los requisitos, el de los papeles; el alojamiento, el que mira; las actividades, el del día a día y el de las entradas. El conductor los dirige a todos, y no hace el trabajo de ninguno.
 
 | Asiento | Qué hace | Sale a internet | Estado |
 |---|---|---|---|
@@ -828,19 +979,19 @@ Todos piensan igual, en seis pasos, que contestan de una vez y la casa escribe, 
 | El que mira el alojamiento | Las fotos y las opiniones de cada finalista: la ficha de cómo es, con niveles y pruebas. Hecho, a ciegas y sin salir a internet, y probado con cinco alojamientos de verdad; falta el contraste con otras webs | Sí | en parte |
 | El que cruza | Lee la tabla del código, recorre la lista fija de palancas, cierra las tres maneras de hacer el viaje y elige qué palancas contarte. Hecho con el alojamiento y con el transporte que haya; las palancas del transporte esperan a su búsqueda | No | en parte |
 | El que explica | Escribe qué ganas y qué pierdes con cada manera, y lo que ahorra cada palanca; los números, con sus diferencias ya hechas, se los da el código. Al cerrar, una frase de cada reserva y de cada plazo, con el orden que le da el código. Sin estrenar al cerrar con IA de verdad | No | en parte |
-| El conductor | Vigila la investigación, devuelve cada rojo a su dueño y cuida el tiempo y el gasto. Hecho: devolver cada rojo, el tiempo, el gasto y el acta son cosa del código; el asiento solo entra cuando una investigación se para, y elige entre una vuelta más de ese asiento, con una indicación, o parar y contarte qué pasó y qué puedes hacer. Estrenado con una parada de verdad, en la que pidió la vuelta de más y acertó; falta ver de verdad la otra salida | No | en parte |
+| El conductor | Contigo en cada pantalla, en el chat: sabe tu viaje y sus versiones, por dónde va, lo gastado, lo que espera de ti, lo hablado y lo que tienes delante; entiende lo que pides y lo lanza con las acciones de la casa, que lo comprueba antes; lo que gasta te lo enseña y te lleva a tu botón. Cuando algo se rompe y volver a llamar sin IA no basta, repite el asiento con su indicación, dos veces por paso, y guarda lo que funcionó en el cuaderno de ese asiento. Lo que escribe pasa su puerta de palabras. Hecho hasta hoy: entra una sola vez cuando una investigación se para, y elige entre una vuelta más de ese asiento o parar y contártelo; estrenado con una parada de verdad, en la que acertó. Falta todo lo del chat, sus acciones, su puerta y el cuaderno | No | en parte |
 | El del día a día | Qué merece tu tiempo y qué no, en qué orden y cuánto lleva; repartirlo por días es cosa del código. Hecho con los sitios de los datos abiertos y sin salir a internet: lo que echa en falta lo dice, y no entra hasta que una fuente lo traiga | Sí | en parte |
 | El que escribe la guía | Los textos de tu cuaderno: cada día, contado para quien lo va a andar, solo con lo que hay en el viaje. Hecho, a falta de su primera guía con IA de verdad. Con las capas cuenta también dónde comer y puede decir un precio o una hora de allí, solo de los de tu viaje; lo que te pierdes en autobús, por decidir | No | en parte |
 | El de moverse | Cómo llegas de donde aterrizas a donde duermes, qué transporte hay y lo que cuesta un billete y un abono. Lo que te conviene lo calcula el código. Hecho, a falta de verlo con IA de verdad | Sí | en parte |
 | El que conoce el destino | Los barrios de tu ruta, los horarios de allí, el dinero, lo práctico, lo que conviene evitar y dónde se come, sin restaurantes con nombre. Hecho, a falta de verlo con IA de verdad | Sí | en parte |
 | El de las entradas | Lo que cuesta y cuándo abre cada sitio de tus días, y si hay que reservar y dónde. Hecho, a falta de verlo con IA de verdad | Sí | en parte |
-| El revisor | Lee el viaje entero en frío, sin haberlo hecho | No | por decidir |
+| Quien lee tu captura | Lee la captura de un vuelo que has visto en un comparador y la pasa a tu viaje, como tuya | No | por decidir |
 
-El detalle de cada uno (lo que lee, cómo piensa, sus normas y su entrega) está en `docs/asientos.md`. Sus contratos, en inglés, se escriben en la obra.
+El detalle de cada uno (lo que lee, cómo piensa, sus normas y su entrega) está en `docs/asientos.md`. Sus contratos, en inglés, se escriben en la obra. No hay asiento revisor: el viaje entero lo revisas tú en tu ensayo (tu decisión del 30-nov).
 
 ## Los datos: de dónde sale cada cosa
 
-Los datos se sacan en el momento, cuando se piden; el viajero no trae nada, no hay base de hoteles ni de sitios que mantener y no se lee ninguna web a escondidas. Cada fuente es un enchufe que se apaga sin tocar el resto. Lo único que se guarda es lo tuyo: tu cuenta y tus viajes.
+Los datos se sacan en el momento, cuando se piden; el viajero no tiene que traer nada (puede pasar un alojamiento que ha visto o la captura de un vuelo, y entra marcado como suyo), no hay base de hoteles ni de sitios que mantener y no se lee ninguna web a escondidas. Cada fuente es un enchufe que se apaga sin tocar el resto. Lo único que se guarda es lo tuyo: tu cuenta y tus viajes.
 
 | Pieza | De dónde sale hoy | Estado |
 |---|---|---|
@@ -849,7 +1000,9 @@ Los datos se sacan en el momento, cuando se piden; el viajero no trae nada, no h
 | Lo que dicen los viajeros, por temas | LiteAPI, el texto de las opiniones; el buscador de la IA, lo de otras webs | en parte |
 | El precio en otras agencias y los pisos | Parallel, casado por posición | en parte |
 | Los vuelos guardados y los días baratos | Aviasales | hecho |
-| El precio de un vuelo en vivo, con sus escalas y su maleta | Sin fuente todavía | por decidir |
+| El precio de un vuelo, si no hay uno guardado para tus fechas | Una media de los días de alrededor, de los mismos precios guardados, dicha como una cuenta. Sin fuente en vivo, por tu decisión del 30-nov | pendiente |
+| Un vuelo que has visto tú | Tu captura de un comparador: se lee y entra en tu viaje como tuya, con su fecha | pendiente |
+| Un alojamiento que has visto tú | La misma fuente: se busca en ella y se le pone precio para tus fechas. Si no está, se dice | pendiente |
 | Las fotos de viajeros | Sin fuente segura todavía | por decidir |
 | Los papeles, las fiestas y lo que se agota | Las webs oficiales y el buscador de la IA. Hecho; la lista de dominios oficiales es una semilla de pocos países | en parte |
 | Los sitios que ver | Wikidata y Wikipedia, pedidos en el momento: qué es cada sitio, dónde está, cuánto se habla de él y lo que dice su artículo. Qué es un sitio lo dice la clase de la que desciende en la fuente, no su nombre ni su idioma: vale igual para una capital, un pueblo o un valle. Son libres: piden citar la fuente. OpenStreetMap, sin enchufar todavía | en parte |
@@ -870,24 +1023,25 @@ Tú solo hablas con la web, y la web solo con la casa. Dentro, la casa lanza cad
 
 - **Tú**: en el navegador o en el móvil, en tu idioma
 - **La web**: propia, como la de DaVi: la portada, tu panel, el mapa del mundo, la investigación en vivo, tu viaje por días y cada pieza con su ficha
-- **Nuestro servidor**: la casa (el estado, lo que lanza cada paso, lo que cuenta en vivo, las puertas, el impacto y las versiones); la puerta a la web (lo único que la web puede pedir, y cada viaje solo a su dueño); los asientos (cada uno con su contrato y solo con lo suyo); el recolector (un enchufe por fuente, con tipos comunes; construido); las cribas, el cruce y el ritmo (descarta, suma, pone nota, saca las palancas y reparte los días); la mesa (una carpeta por viaje, con sus versiones, fuera del repositorio); las cuentas (quién eres, tus viajes y tu clave de IA, cifrada); lo nuestro (las listas, los niveles, los pesos, las palancas y el banco)
+- **Nuestro servidor**: la casa (el estado, lo que lanza cada paso, lo que cuenta en vivo, las puertas, el impacto, las versiones y sus acciones, hechas como motores); el conductor (en el chat: entiende lo que pides y lanza las acciones de la casa); la puerta a la web (lo único que la web puede pedir, y cada viaje solo a su dueño); los asientos (cada uno con su contrato y solo con lo suyo); el recolector (un enchufe por fuente, con tipos comunes; construido); las cribas, el cruce y el ritmo (descarta, suma, pone nota, saca las palancas y reparte los días); la mesa (una carpeta por viaje, con sus versiones, fuera del repositorio); las cuentas (quién eres, tus viajes y tu clave de IA, cifrada); lo nuestro (las listas, los niveles, los pesos, las palancas y el banco)
 - **Fuera**: la IA (Claude, con tu clave: piensa, mira las fotos y busca); las fuentes de datos (LiteAPI, Aviasales, Parallel y los datos abiertos de sitios y de mapas); internet (las webs oficiales y la de cada hotel)
 
 | Parte | Dónde vive y qué hace | Estado |
 |---|---|---|
 | El recolector | En `agent/tools/fuentes/`. Traduce lo de cada fuente a unos tipos comunes; el resto del agente no sabe de dónde vino cada dato. Las claves, en el entorno, nunca en el repositorio | hecho |
-| Los pasos de código | En `agent/scripts/`: los mínimos, los finalistas, las opiniones por temas, el cruce por posición, la búsqueda de alojamiento entera, las cribas con los gustos, las cuentas de la ruta, las paradas y el ritmo | en parte |
-| Las puertas | En `agent/gates/`. La de todos, la 1 (lo entendido y el que escucha), la 2 (los papeles), las de la investigación (la 3, la 4, la 5, la 6, la 7 y la 9), las comprobaciones del calendario y la del conductor, cada una con sus trampas. Falta la 8 | en parte |
+| Los pasos de código | En `agent/scripts/`: los mínimos, los finalistas, las opiniones por temas, el cruce por posición, la búsqueda de alojamiento entera, las cribas con los gustos, las cuentas de la ruta, las paradas y el ritmo, la búsqueda de transporte, el primer vistazo, el presupuesto y las capas. Falta la media de los vuelos y lo de varias bases | en parte |
+| Las puertas | En `agent/gates/`. La de todos, la 1 (lo entendido y el que escucha), la 2 (los papeles), las de la investigación (la 3, la 4, la 5, la 6, la 7 y la 9), la 8 al cerrar, la 10 de la guía, las de las capas (la 11, la 12 y la 13), la de la respuesta, las comprobaciones del calendario y la del conductor, cada una con sus trampas. Falta la de las palabras del conductor en el chat | en parte |
 | Lo que lanza | En `agent/launcher/`. Una búsqueda desde la terminal, cómo se lanza un asiento, con su puesto y su sello, y la investigación entera, paso a paso y desde el disco: para cuando toca un asiento, y un rojo vuelve a su dueño dos veces como mucho. Cuenta en vivo lo que va pasando, sacado de lo que hay en el disco, y la lleva sola: lanza cada asiento que espera, con tu adelante y sin pasar de tu techo de gasto, y apunta cada trabajo con lo que gastó. Lanza por detrás, sin esperarlos, al del calendario y al de los papeles; llama al conductor cuando un asiento para la investigación; y deja el acta. Ya ha llevado investigaciones enteras con la IA de verdad | en parte |
 | La mesa | Fuera del repositorio. Una carpeta por viaje, que solo abre su dueño: su ficha (cómo está, sus investigaciones y sus versiones), su diario, que solo crece, y una carpeta por investigación y por versión; una versión no se vuelve a escribir | hecho |
-| Los contratos de los asientos | En `agent/contracts/`, en inglés: el método común y uno por asiento. Hechos, el método común y los del que escucha, el del calendario, el de los papeles, la ruta, el que mira el alojamiento, el del día a día, el que cruza, el que explica y el conductor. Faltan los del transporte y los de cerrar el viaje | en parte |
+| Los contratos de los asientos | En `agent/contracts/`, en inglés: el método común y uno por asiento. Hechos, el método común y los del que escucha, el del calendario, el de los papeles, la ruta, el que mira el alojamiento, el del día a día, el que cruza, el que explica, el conductor de hoy, el que escribe la guía y los tres de las capas. Falta el del conductor en el chat | en parte |
 | La web | En `web/`, en este repositorio: una web propia, como la de DaVi, con la misma familia de piezas que Cortex. Habla con la casa, que es lo único con lo que habla: empieza un viaje tuyo, lo sigue en vivo y lo enseña; y en seco, sin casa, enseña un viaje grabado. Falta desplegarla contra la casa de tu servidor | en parte |
 | La puerta de la casa a la web | Lo que la web puede pedir y lo que la casa cuenta en vivo. Hecho el lado de la casa, en `agent/launcher/`: la web entra con su llave, cada viaje se da solo a su dueño y lo que sale son claves y números. Del lado de la web, la pasarela por la que el navegador llega a la casa. El mapa abre un viaje tuyo que esté hecho, lo empieza en la casa y la escucha en vivo: visto de punta a punta en el ensayo del 24-nov, con la casa en local. Falta con la casa en tu servidor | en parte |
 | La IA | Claude, con la clave de cada viajero (tu decisión del 23-nov), con una llamada directa por asiento (tu decisión del 24-nov): la casa le manda su contrato y su material y recibe sus seis pasos en una respuesta, que ella misma escribe en el puesto. El asiento no toca ningún disco. Hecho lo que monta la llamada, reparte la respuesta y cuenta lo que cuesta, y la pieza que llama a Claude, con la librería oficial de Anthropic (tu sí del 24-nov); tu clave se comprueba al ponerla. La llamada directa está probada sin llamar a nadie. Para tus pruebas, la casa piensa con tu cuenta de Claude, por Claude Code, como el ensamblador (tu decisión del 24-nov): así se han hecho ya investigaciones enteras. La web se queda en Vercel y la casa va en tu servidor, con su puerta con candado: falta instalarla. La clave de cada viajero queda para cuando lo usen otros | en parte |
 | Las cuentas | Registro con tu correo y una contraseña, sesión, tu clave cifrada y tus viajes (tu decisión del 24-nov: registrarse bien, sin llave de entrada). Las guarda la casa, en la mesa, sin servicios de fuera. Hecho: registrarse, entrar, salir, la clave de IA, cifrada, y tus viajes, que salen de tu cuenta, en la casa y en la web | hecho |
-| Dónde corre | La web y la casa, en servidores nuestros. El motor entero se sube a un servidor al final, con las pruebas hechas (tu decisión del 24-nov) | pendiente |
+| Las acciones de la casa y el conductor | En `agent/launcher/`: la lista cerrada de lo que la casa sabe hacer, cada acción hecha como un motor, con lo que pide, lo que comprueba y si gasta; el conductor del chat, que solo puede pedir esas acciones; lo hablado, con el viaje; y el cuaderno de arreglos de cada asiento | pendiente |
+| Dónde corre | Para tus pruebas, la casa en tu servidor y la web en Vercel. Dónde corre al publicar, aparcado hasta que el agente funcione | pendiente |
 
-## Siempre, en todos los momentos
+## Siempre, en todas las pantallas
 
 1. Nada inventado: lo que no se encuentra es «no se sabe».
 2. Ningún precio sin su enlace y su fecha.
@@ -907,9 +1061,31 @@ Tú solo hablas con la web, y la web solo con la casa. Dentro, la casa lanza cad
 16. No promete: es «el más barato que encontramos».
 17. Ninguna regla lleva el nombre de un país, una aerolínea o un hotel.
 18. Cada asiento lee solo lo suyo y entrega solo en su ficha.
-19. Nada que gaste arranca sin un botón tuyo.
-20. Lo que entrega lleva su aviso: hecho con IA, puede tener errores; los precios son orientativos.
-21. Nunca explica cómo funciona por dentro.
+19. Nada que gaste arranca sin un botón tuyo: lo que gasta, el conductor te lo enseña antes y te lleva a él.
+20. Cada mensaje al conductor gasta de tu IA, y se dice antes de mandarlo.
+21. El conductor entiende y dirige; la obra la hacen la casa y los asientos, con sus puertas.
+22. Lo que escribe el conductor pasa su puerta de palabras.
+23. Ningún arreglo toca un contrato, una puerta o el código: eso es del PM.
+24. Un vuelo es un dato que verificas tú: un precio guardado, o una cuenta dicha como cuenta.
+25. Lo que traes tú (un alojamiento o un vuelo) entra marcado como tuyo.
+26. Lo que entrega lleva su aviso: hecho con IA, puede tener errores; los precios son orientativos.
+27. Nunca explica cómo funciona por dentro.
+
+## Aparcado, y fuera
+
+Lo que no se hace ahora, dicho con su porqué. Lo aparcado se mira cuando el agente funcione; lo de fuera, no se hace.
+
+| Qué | Por qué | Hasta cuándo |
+|---|---|---|
+| Los enlaces de afiliado | Van con lo legal y con vender: «aún no, eso cuando comercialicemos» | Cuando se comercialice |
+| El precio de El Dorado y cómo se cobra | Primero tiene que funcionar el agente. La IA va aparte, con la clave de cada viajero | Cuando el agente funcione |
+| Dónde corre la casa al publicar | Para tus pruebas ya corre en tu servidor; al público, «ya se verá» | Cuando el agente funcione |
+| Su sitio en Cortex | Se hace en el repositorio de las webs, que desde aquí solo se lee; «ya se verá» | Cuando el agente funcione |
+| Los dibujos de la guía | Una colección propia o generados para cada viaje. Primero, que el viaje salga bien | Cuando el agente funcione |
+| Vigilar el precio sin que entres | Pide que la casa mire sola cada cierto tiempo y un servicio para avisarte | Cuando el agente funcione |
+| Lo legal de las fuentes | Es un MVP sin uso comercial: las condiciones de cada fuente, con qué derechos se enseñan las fotos y la clave de producción se cierran con el abogado | Antes de vender |
+| El asiento revisor | Fuera: el viaje entero lo revisas tú en tu ensayo | No se hace |
+| Los vuelos en vivo | Fuera: un vuelo es un dato que verificas; lo de El Dorado es cruzarlo con tu viaje | No se hace |
 
 ## Lo decidido contigo, y por qué
 
@@ -918,7 +1094,7 @@ El registro de lo que pediste, con tus palabras cuando las hay. Entero y con sus
 **Del encargo (21 de noviembre)**
 
 - **Un agente de viajes, para vender en Cortex.** «Planificar viajes al mejor precio», en su propio repositorio y con el método del ensamblador.
-- **De una tirada primero, por momentos después.** «Primero E2E y luego el usuario podrá usarlo por momentos», «por verticales, como DaVi». Por eso esta hoja va por momentos.
+- **De una tirada primero, por momentos después.** «Primero E2E y luego el usuario podrá usarlo por momentos», «por verticales, como DaVi». Así fueron las versiones 1 y 2. En la 3, los momentos son lo que le pides al conductor o haces con un mando, y los motores se usan sueltos.
 - **La salida, en la propia web.** «Quiero un mapa interactivo y demás como output en la propia web; ya veremos cómo lo construimos.»
 - **Las preguntas son una base.** Cinco toques y una casilla. «Son una base, pero puede haber más»: el agente pregunta más solo si la respuesta cambia el viaje.
 - **Un alojamiento no es su nota.** «Nos fijamos por la vista, cómo de aesthetic es la habitación, cómo de moderno; tiene gimnasio y piscina, ok, pero ¿es grande, tiene vistas, máquinas modernas? Eso hay que saber sacarlo también.»
@@ -955,3 +1131,23 @@ El registro de lo que pediste, con tus palabras cuando las hay. Entero y con sus
 
 - **La web en seco, con tu visto bueno.** «Okay», a la tanda 2 y a lo que proponía para empezar la 3.
 - **«Descuidado», en dos campos.** Salía en hoteles cuyas fotos se ven nuevas, porque mandaban las opiniones. Ahora cómo se ve sale de las fotos de la habitación, y cómo lo mantienen, de lo que cuentan los viajeros.
+
+**De las capas y tu ensayo (25 a 27 de noviembre)**
+
+- **Las capas del destino.** «Integra las capas, y cuando estén le damos el try»: lo que cuesta y cuándo abre cada sitio, cómo moverte y lo que cuesta, lo que conviene saber y el presupuesto entero.
+- **El ensayo lo haces tú.** «El ensayo es mejor que lo haga yo haciendo una prueba real.»
+- **Siempre algo que mirar.** «Siempre que esté trabajando la IA tiene que haber algo que distraiga a la gente y además que dé señales de estar trabajando.»
+- **Mover las fechas es moverlas un poco.** «Lo que te tiene que salir es ±3 días, no 10 días de diferencia.»
+
+**De la versión 3 (30 de noviembre)**
+
+- **Diagnóstico antes de arreglar.** «Aún veo que lo de hacer todo E2E no está del todo bien y se para cada dos por tres, diagnóstico de qué pasa primero.» De ahí, que no se pare: volver a llamar sin IA, y el conductor.
+- **Un orquestador con el que hablas.** «Para este tipo de agente me da la impresión de que un orquestador ayudaría mucho, el user solo habla todo el rato con el orquestador y entendiendo al user este sabe que lanzar y donde está del proceso.»
+- **Por momentos, lo hace el propio agente.** «Un agente por momentos en este caso complica al usuario [...] es el propio agente el que debería poder permitir usar por momentos el aplicativo.»
+- **El chat convive con los mandos.** «Convive, yo lo veo como un super user que te acompaña allí en la hoja que estés y con lo que veas.»
+- **Cada mensaje gasta.** «Es normal, tira de API es lo que hay.»
+- **Un agente con varios motores.** «Al final esto va a ser un agente con varios motores, que lo mismo, la persona en ese momento no quiere un viaje E2E [...] o de buscador de alojamientos o de buscador de requisitos o de buscador de actividades»; «tiene que ser una página como muy flexible».
+- **Los vuelos, sin fuente en vivo.** «Se sacan si hay de lo que tenemos, si no se hace una media de los días alrededor y siempre se pide verificar al usuario y listo»; y no como buscador de vuelos, sino por «el posterior cruce con todo el viaje en general y alternativas».
+- **El viaje entero lo revisas tú.** «Lo reviso yo, para eso es el ensayo, pero para hacerlo necesito el conductor y que todo funcione decentemente.» No hay asiento revisor.
+- **Compartir un viaje.** «Hay que añadirlo, debería ser fácil.»
+- **Firmado todo.** «Firmo todo si, tienes independencia para hacer todo lo que hemos hablado.» El conductor, los motores, los viajes de varias bases con sus números de partida, esta versión 3 y la regla de la lista: con una tanda en marcha no entra nada nuevo; va a «La lista» del registro y se mira al cerrarla.

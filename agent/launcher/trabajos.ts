@@ -25,6 +25,12 @@ export type Trabajo = {
    * que pudo gastar entero. Cuenta para el techo del viajero, nunca como lo gastado.
    */
   cota?: number | null;
+  /**
+   * Qué llamada es a su puesto (16.1): la segunda, si la primera acabó sin entregar por algo que se pasa solo y la casa
+   * le volvió a llamar. Sin ella, la primera. La llamada apartada queda como otro trabajo, `<puesto>-llamada-<n>`,
+   * con lo que gastó, que sigue contando.
+   */
+  llamada?: number;
 };
 
 function trabajoQueVale(t: unknown): t is Trabajo {
@@ -35,7 +41,10 @@ function trabajoQueVale(t: unknown): t is Trabajo {
     typeof x.asiento === "string" &&
     ESTADOS_DE_UN_TRABAJO.includes(x.estado as EstadoDeUnTrabajo) &&
     (x.gasto === null || gastoQueVale(x.gasto)) &&
-    (x.cota === undefined || x.cota === null || (typeof x.cota === "number" && Number.isFinite(x.cota) && x.cota >= 0))
+    (x.cota === undefined ||
+      x.cota === null ||
+      (typeof x.cota === "number" && Number.isFinite(x.cota) && x.cota >= 0)) &&
+    (x.llamada === undefined || (typeof x.llamada === "number" && Number.isInteger(x.llamada) && x.llamada >= 1))
   );
 }
 
@@ -57,6 +66,19 @@ export function apuntarTrabajo(run: string, t: Trabajo): void {
   const i = todos.findIndex((x) => x.puesto === t.puesto);
   if (i < 0) todos.push(t);
   else todos[i] = t;
+  guardarJson(join(run, TRABAJOS), todos);
+}
+
+/**
+ * Aparta el trabajo de una llamada que no entregó (16.1): queda en su sitio con otro nombre, el de su llamada
+ * apartada, y con lo que gastó, que sigue contando para el techo y para lo gastado. Su puesto queda libre.
+ */
+export function apartarTrabajo(run: string, t: Trabajo, apartado: string): void {
+  const todos = trabajosDe(run).filter((x) => x.puesto !== apartado);
+  const i = todos.findIndex((x) => x.puesto === t.puesto);
+  const suyo = { ...t, puesto: apartado };
+  if (i < 0) todos.push(suyo);
+  else todos[i] = suyo;
   guardarJson(join(run, TRABAJOS), todos);
 }
 

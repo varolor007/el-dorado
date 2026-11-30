@@ -27,11 +27,12 @@ import { deLaManera, horasDelViaje, maneraDeLaGuia, paraLaGuia, type LoQueDicen 
 import { lugarDe } from "../scripts/ruta.ts";
 import { bajarFotos, type Encoger, type Traer } from "../tools/fotos.ts";
 import type { Sitio } from "../tools/sitios.ts";
-import { lanzarAsiento, ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
+import { ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
 import { apuntar, guardarJson, leerVersion, type ViajeEnLaMesa } from "./mesa.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
-import { acaboSinEntregar, apuntarTrabajo, gastoDe, trabajosDe } from "./trabajos.ts";
+import { lanzarConOtraLlamada } from "./llamadas.ts";
+import { acaboSinEntregar, gastoDe, trabajosDe } from "./trabajos.ts";
 
 export const GUIAS = "guias";
 /** Las vueltas que tiene el que escribe la guía cuando la puerta 10 le devuelve lo suyo: dos, como todos. */
@@ -310,13 +311,16 @@ export async function llevarLaGuia(
       return parar(carpeta, [{ donde: "spend", que: "lo gastado llegó al techo que aceptó el viajero, o no se sabe" }]);
     const puesto = puestosDe(carpeta).find((p) => p.id === e.espera);
     if (puesto === undefined) throw new Error(`falta el puesto ${e.espera}`);
-    const base = { puesto: puesto.id, asiento: puesto.asiento, desde: ahora().toISOString(), hasta: null, gasto: null };
-    apuntarTrabajo(carpeta, { ...base, estado: "working", fallo: null });
-    const r = await lanzarAsiento(puesto, lanzador, o.tope ?? TOPE_DE_UN_ASIENTO);
-    const entregado = existsSync(join(puesto.carpeta, "out", "delivery.json"));
-    const estado = r.fueraDeTope ? "stopped" : r.error !== null || !entregado ? "failed" : "done";
-    const fallo = estado === "done" ? null : (r.error ?? "acabó sin dejar su entrega");
-    apuntarTrabajo(carpeta, { ...base, estado, hasta: ahora().toISOString(), gasto: r.gasto, fallo });
+    // Si no entrega por algo que se pasa solo, se le llama otra vez, con lo mismo y bajo el mismo techo (16.1).
+    const puedeGastar = (): boolean => {
+      const g = gastoDe(carpeta);
+      return adelante.techo === null || (g.sabido && g.usd < adelante.techo);
+    };
+    await lanzarConOtraLlamada(carpeta, puesto, lanzador, {
+      ahora,
+      tope: o.tope ?? TOPE_DE_UN_ASIENTO,
+      puedeGastar,
+    });
   }
   const e = sigueLaGuia(v, n);
   if (e.estado === "working" && e.espera === null) return montarLaGuia(v, n, { ...o, hoy: ahora() });

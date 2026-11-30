@@ -56,13 +56,13 @@ import { enlaceQueVale } from "../tools/enlaces.ts";
 import { hora24 } from "../tools/horas.ts";
 import { completo } from "../scripts/finalistas.ts";
 import { paraElGrupo, type FuenteAlojamiento, type FuenteTransporte, type Vuelo } from "../tools/fuentes/tipos.ts";
-import { lanzarAsiento, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
+import { recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { direccionDeDentro, paginaDeFuera } from "./consultado.ts";
 import { sinPalabras } from "./escuchar.ts";
 import { estanciaDe } from "./investigar.ts";
 import { guardarCierre, guardarJson, leerVersion, ultimoCierre, type ViajeEnLaMesa } from "./mesa.ts";
 import { montarPuesto, puestosDe, type Pieza } from "./puesto.ts";
-import { apuntarTrabajo } from "./trabajos.ts";
+import { lanzarConOtraLlamada } from "./llamadas.ts";
 import { presupuestoDelCierre, presupuestoParaElAsiento } from "./presupuesto_delante.ts";
 
 /** Las fuentes a las que se vuelve a pedir el precio, y quien comprueba los enlaces. */
@@ -512,17 +512,12 @@ async function elOrden(
     const puesto =
       puestosDe(carpeta).find((p) => p.id === id) ??
       montarPuesto(carpeta, id, "trip-explainer", devuelto === null ? piezas : [...piezas, devuelto]);
-    const base = { puesto: id, asiento: puesto.asiento, desde: ahora().toISOString(), hasta: null, gasto: null };
-    apuntarTrabajo(carpeta, { ...base, estado: "working", fallo: null });
-    const r = await lanzarAsiento(puesto, o.lanzador, o.tope ?? TOPE_DE_UN_ASIENTO);
-    const entregado = existsSync(join(puesto.carpeta, "out", "delivery.json"));
-    const estado = r.fueraDeTope ? "stopped" : r.error !== null || !entregado ? "failed" : "done";
-    apuntarTrabajo(carpeta, {
-      ...base,
-      estado,
-      hasta: ahora().toISOString(),
-      gasto: r.gasto,
-      fallo: estado === "done" ? null : (r.error ?? "acabó sin dejar su entrega"),
+    // Si no entrega por algo que se pasa solo, se le vuelve a llamar una vez, con lo mismo (16.1). El cierre no tiene
+    // techo propio: lo lanzó el viajero con su botón, y la llamada de más es la misma que pidió.
+    const { estado } = await lanzarConOtraLlamada(carpeta, puesto, o.lanzador, {
+      ahora,
+      tope: o.tope ?? TOPE_DE_UN_ASIENTO,
+      puedeGastar: () => true,
     });
     if (estado !== "done") return { entrega: null, falta: "failed" };
     const metodo = recogerAsiento(puesto);

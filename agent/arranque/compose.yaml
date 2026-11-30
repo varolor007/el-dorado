@@ -51,6 +51,7 @@ services:
       PARALLEL_API_KEY: ${PARALLEL_API_KEY:-}
       GEOAPIFY_KEY: ${GEOAPIFY_KEY:-}
       ELDORADO_OVERPASS: ${ELDORADO_OVERPASS:-}
+      ELDORADO_ASIENTOS_A_LA_VEZ: ${ELDORADO_ASIENTOS_A_LA_VEZ:-}
     volumes:
       - datos:/datos
     healthcheck:
