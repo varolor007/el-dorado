@@ -850,6 +850,21 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   (bloque 15, que sigue sin firmar; era la 7 bis); la 10, en seco y el ensayo (era la 7); y la 11, enseñarlo (era la 8).
   Lo escrito antes del 30-nov las nombra con su número de entonces.
 
+- **Lo que contestó el PM a sus decisiones pendientes (30-nov).** Los enlaces de afiliado (3.9): «aún no, eso cuando
+  comercialicemos». El revisor del viaje entero (7.4): «lo reviso yo, para eso es el ensayo, pero para hacerlo necesito
+  el conductor y que todo funcione decentemente»; no se hace un asiento revisor, y confirma que el conductor va antes
+  del ensayo. Vigilar el precio (8.7): por añadir. El precio de El Dorado (9.3): cuando funcione el agente. Dónde corre
+  la casa (9.4) y su sitio en Cortex (13.2): ya se verá. Compartir un viaje (11.5): «hay que añadirlo, debería ser
+  fácil». Lo suyo del conductor (16.8): «okay». Preguntó por los vuelos en vivo (3.7), por los dibujos de la guía (12.3)
+  y por lo suyo de varias bases (15.9): se le explicaron, y siguen abiertos.
+
+- **Un agente con varios motores, en estudio** (el PM: «al final esto va a ser un agente con varios motores, que lo
+  mismo, la persona en ese momento no quiere un viaje E2E y solo quiere usarlo de comparador de vuelos [...] o de
+  buscador de alojamientos o de buscador de requisitos o de buscador de actividades»; «tiene que ser una página como muy
+  flexible»). No está en la hoja ni firmado. Lo que opinó la sesión: encaja con el conductor, y lo que se puede hacer ya
+  sin coste es dar a las acciones de la casa (16.2) forma de motor, cada una con lo mínimo que pide y sin exigir un
+  viaje entero; la propuesta en la hoja, cuando el PM lo diga.
+
 ## Pendientes
 
 - **Del conductor, contigo en cada pantalla** (firmado el 30-nov; bloque 16). Lo suyo del 16.8 quedó con lo de partida,

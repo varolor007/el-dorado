@@ -53,6 +53,12 @@ llamar sola, sin IA, lo que falla una vez) es lo más corto y lo que más parada
 explicación y se le dio otra. **No se ha construido nada de esto**: hasta su firma, la hoja firmada sigue siendo la
 versión 2.
 
+**Varios motores, en estudio (30-nov).** El PM quiere que El Dorado sirva también suelto: solo comparar vuelos, solo
+buscar alojamiento, solo los requisitos o solo qué hacer, sin pedir un viaje entero, en una página flexible. No está en
+la hoja. Encaja con el conductor: al construir el 16.2, cada acción de la casa debería poder correr con lo mínimo que
+pide, sin un viaje detrás. Ese día contestó además varias decisiones suyas (en el registro): afiliado, al comercializar;
+el viaje entero lo revisa él en el ensayo; vigilar el precio (8.7) y compartir un viaje (11.5), por añadir.
+
 **Lo siguiente, para la sesión que siga:**
 
 1. **Leer** el `CLAUDE.md`, este principio de la memoria hasta «Lo de las capas, punto a punto», y
