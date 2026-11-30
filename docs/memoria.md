@@ -10,7 +10,9 @@ esta memoria** (el estado, punto a punto, en [plan.md](plan.md)).
 
 **El diagnóstico de por qué se para el viaje de punta a punta (30-nov).** El PM lo pidió («se para cada dos por tres»),
 y después repasar los asientos uno a uno. Su página, con la cadena paso a paso y una ficha por asiento:
-https://claude.ai/artifact/NsKWcJau49wnexuymXpaBq. No se ha tocado código. Lo comprobado, leyendo la casa (`casa.ts`,
+https://claude.ai/artifact/NsKWcJau49wnexuymXpaBq. Y el mapa de lo construido, que pidió después (las piezas, un
+run con cada asiento en su sitio, un asiento por dentro y los momentos de después):
+https://claude.ai/artifact/GdJqeGJi16BkF1MfBePcaR. No se ha tocado código. Lo comprobado, leyendo la casa (`casa.ts`,
 `investigar.ts`, `conductor.ts`) y con una casa de mentira a la que se le mete un solo fallo pasajero en cada sitio:
 **(1) un asiento que no entrega una vez para el run entero**, porque un puesto se lanza una sola vez: el que escucha, el
 de la ruta, el que elige los sitios, el que cruza y el que explica; el de los papeles pasa el turno al viajero; los
