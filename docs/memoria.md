@@ -22,8 +22,17 @@ Al juntar el alojamiento con las actividades, lo común ganó una sola manera de
 `mismoGrupo`); y el precio del alojamiento suelto se pide a cien como mucho (`ALOJAMIENTO_SUELTO.precios`). Sabido:
 «suele costar» enseña lo más que puede costar; las tandas de entradas a la vez no se ven con el caso inventado; el
 alojamiento mira de uno en uno. Del PM: si los gustos del alojamiento cuentan para pasar a un viaje. Lo siguiente: sus
-tres adversarios (sobre `git diff 627ac92..HEAD`), sus arreglos y su informe en `revisiones/bloque-17.md`; y la tanda
-10, los viajes de varias bases (bloque 15), con su suelo primero (15.1).
+tres adversarios (sobre `git diff 627ac92..HEAD`) ya han mirado; sus arreglos y su informe en `revisiones/bloque-17.md`.
+
+**La tanda 10, los viajes de varias bases (bloque 15), empezada (1-dic).** Hecho y junto su suelo (15.1), con la
+batería en 1.249: la forma, en `agent/output/bases.ts` (con la receta de los puntos 15.2 a 15.8 en su cabecera;
+`viaje.ts` la vuelve a exportar), `agent/scripts/bases.ts` (`basesDeLaRuta`) y `agent/data/bases.ts` (los modos de un
+traslado y los topes de miradas firmados); en la web, `web/src/lib/bases.ts`; el caso inventado de tres bases, en
+`tests/cases/inventado/bases.ts` (`node tests/cases/inventado/bases.ts` graba su viaje para la web en seco); sus
+pruebas, en `tests/code/bases.test.ts`. Un viaje sin `porBases` se lee como de una base (`porBasesDe`,
+`maneraPorBasesDe`) y no cambia. La parada de varias bases de `investigar.ts` sigue hasta el 15.6. Pueden ir a la vez
+el 15.2, el 15.3, el 15.4, el 15.5 y el 15.8; el 15.6 va detrás del 15.4, y el 15.7 detrás del 15.6. Del PM: cuántos
+minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con

@@ -16,10 +16,13 @@ import { pegasDelTexto } from "../gates/textos.ts";
 import { CASILLAS_POR_VIAJE } from "../data/moverse.ts";
 import { DIAS_ALREDEDOR } from "../data/transporte.ts";
 import { enlaceSinClaves } from "../tools/enlaces.ts";
+import { pegasDeLasBases, type ManeraPorBases, type PorBases } from "./bases.ts";
 import { pegasDeLasCapas, type DeLasEntradas, type DeMoverse, type DelDestino, type Presupuesto } from "./capas.ts";
 
 // Las capas del destino (bloque 14): su forma en el viaje va en su propio archivo, y se exporta también desde aquí.
 export * from "./capas.ts";
+// Lo de varias bases (bloque 15), igual: su forma, sus cuentas de fechas y su lectura, en su propio archivo.
+export * from "./bases.ts";
 
 export type Punto = { lat: number; lon: number };
 
@@ -177,6 +180,11 @@ export type Manera = {
   pierde: string;
   /** Por qué es esta manera, en una frase. */
   porQue?: string;
+  /**
+   * En un viaje con bases (15.1): su alojamiento en cada base, el billete de volver, cómo va en cada traslado y su
+   * total por partes. Uno de una base, o de antes, no lo lleva: se lee con `maneraPorBasesDe`.
+   */
+  porBases?: ManeraPorBases;
 };
 
 /** Lo que ahorra un cambio: un día antes, otro hotel, otra zona. La resta la hace el código. */
@@ -564,6 +572,11 @@ export type Viaje = {
   presupuesto?: Presupuesto;
   /** El viaje cerrado: los precios de ese día, el orden y los enlaces. Solo la versión cerrada lo lleva. */
   cierre?: Cierre;
+  /**
+   * Las bases del viaje, sus traslados, y llegar y volver (15.1). Uno de una base, o de antes, no lo lleva: se lee
+   * como de una sola base con `porBasesDe`, que es por donde se piden.
+   */
+  porBases?: PorBases;
 };
 
 /** Lo que la casa cuenta en vivo. Solo datos: la frase la monta la web, en el idioma de quien mira. */
@@ -939,6 +952,7 @@ export function comprobarViaje(v: Viaje): Pega[] {
   if (v.calendario !== undefined) pegas.push(...pegasDelCalendario(v.calendario, v.entrada, v.salida));
   if (v.papeles !== undefined) pegas.push(...pegasDeLosPapeles(v.papeles));
   pegas.push(...pegasDeLasCapas(v, v));
+  pegas.push(...pegasDeLasBases(v));
   if (v.cierre !== undefined) pegas.push(...pegasDelCierre(v.cierre, v));
   if (!RITMOS.includes(v.ritmo)) pega("ritmo", "el ritmo no es de su lista");
   if (!Number.isInteger(v.habitaciones) || v.habitaciones < 1 || v.habitaciones > Math.max(1, v.adultos))

@@ -985,6 +985,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   bloque 17 está construido, y lo miran sus tres adversarios. Del PM, sin tocar: si los gustos del alojamiento cuentan
   para pasar a un viaje.
 
+- **La forma del viaje con bases (15.1), junta** (1-dic). Lo que decidió su sesión, a la vista del PM: un viaje sin
+  bases escritas (uno de una base, o uno guardado antes) se lee como de una sola base y no cambia; en un viaje de
+  varias, el alojamiento y el transporte de siempre de una manera son los de la primera base y el billete de llegar,
+  para que la web de hoy no se rompa; un billete de ida y vuelta va entero en llegar, y volver vale cero; lo que no se
+  sabe de un total no suma y va aparte, como hoy un viaje sin vuelo; el nombre de una base es el que dio el de la ruta;
+  y el número de medio día de traslado lo pone el 15.2 en datos. Del PM: cuántos minutos son medio día, y el nombre de
+  la base.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
