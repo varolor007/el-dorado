@@ -101,7 +101,7 @@ export type ElChat = {
   /** Lo que falló al mandar o al pulsar, por la clave de la casa, y en cuál de los dos. */
   fallo: FalloDelChat | null;
   decir: (said: string, delante: LoQueTienesDelante | null) => Promise<boolean>;
-  pulsar: (boton: string) => Promise<boolean>;
+  pulsar: (boton: string, mas?: { price_for: number | null }) => Promise<boolean>;
 };
 
 /**
@@ -186,10 +186,11 @@ export function useLoHablado(trip: string | null | undefined, abierto: boolean):
     return true;
   };
 
-  const pulsar = async (boton: string): Promise<boolean> => {
+  const pulsar = async (boton: string, mas?: { price_for: number | null }): Promise<boolean> => {
     setFallo(null);
-    // La web no pone techo hoy: lo que se gasta lo limita cada uno en su cuenta (16.1).
-    const r = await pideALaCasa("POST", `chat/botones/${encodeURIComponent(boton)}`, { ceiling: null });
+    // La web no pone techo hoy: lo que se gasta lo limita cada uno en su cuenta (16.1). Lo que es tuyo decir (para
+    // cuántos es el precio de tu vuelo) va con tu botón.
+    const r = await pideALaCasa("POST", `chat/botones/${encodeURIComponent(boton)}`, { ceiling: null, ...mas });
     if (r.estado !== 202) {
       setFallo({ clave: typeof r.cuerpo.error === "string" ? r.cuerpo.error : "other", al: "pulsar" });
       setDespierta((n) => n + 1);

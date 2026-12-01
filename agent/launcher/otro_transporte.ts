@@ -262,6 +262,7 @@ export function transporteDeCara(v: ViajeEnLaMesa): Record<string, unknown> {
       a: tienes?.a ?? entendido.destination.airport ?? entendido.destination.name,
       ida: entendido.dates.check_in,
       vuelta: entendido.dates.check_out,
+      viajeros: viaje.adultos + viaje.ninos.length,
     }),
     origin: entendido.origin === null ? null : { name: entendido.origin.name, airport: entendido.origin.airport },
     dates: { check_in: entendido.dates.check_in, check_out: entendido.dates.check_out },

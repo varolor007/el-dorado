@@ -3,9 +3,10 @@
 // El chat con el conductor (16.4): va contigo en todas las pantallas del panel, «un super user que te acompaña allí en
 // la hoja que estés y con lo que veas» (el PM, 30-nov). Recogido de partida, para no tapar el mapa; se abre con un
 // toque y recuerda si lo dejaste abierto. Le escribes, y él lanza lo que toca con las acciones de la casa: debajo de
-// cada mensaje suyo va cada acción con su estado. Lo que gasta no arranca solo: se enseña lo que cambiaría y lo que
-// costaría, y tu botón. Cada mensaje gasta de tu IA, y se dice debajo de la caja antes de mandarlo. Los mandos de un
-// toque siguen donde están: el chat convive con ellos. Todo lo que no escribe el conductor va por claves.
+// cada mensaje suyo va cada acción con su estado. Lo que gasta o cambia tu viaje no arranca solo: se enseña lo que va
+// a hacer, campo a campo y como lo resume la casa (tus palabras, como tu cita), lo que costaría, y tu botón. Cada
+// mensaje gasta de tu IA, y se dice debajo de la caja antes de mandarlo. Los mandos de un toque siguen donde están:
+// el chat convive con ellos. Todo lo que no escribe el conductor va por claves.
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -17,6 +18,7 @@ import {
   dondeSeVe,
   LETRAS_DE_UN_MENSAJE,
   type AccionDelChat,
+  type LineaPedida,
   type Mensaje,
 } from "../lib/chat.ts";
 import { useCuenta } from "../lib/cuenta.ts";
@@ -26,7 +28,7 @@ import { tuIa } from "../lib/tuIa.ts";
 import { useIdioma } from "../lib/usar.ts";
 import { useAbierto, useDelante, useLoHablado, type FalloDelChat } from "../lib/usarChat.ts";
 import { SenalDeTrabajo } from "./Carrusel.tsx";
-import { TuCaptura } from "./LoTuyo.tsx";
+import { ParaCuantos, TuCaptura } from "./LoTuyo.tsx";
 import { ElImpacto } from "./Momentos.tsx";
 
 type Comun = { t: Textos; idioma: string };
@@ -40,6 +42,7 @@ function LoQueCostaria({ t, idioma, impacto }: Comun & { impacto: Record<string,
   const m = t.momentos;
   const cuesta = (usd: number | null): string => (usd === null ? m.noSeSabe : m.cuesta(gastoDeIA(usd, idioma)));
   const c = costeDelBoton(impacto);
+  if (c.como === "gratis") return <p className="dato impacto__cuesta">{t.chat.noCuesta}</p>;
   if (c.como === "cambio")
     return (
       <>
@@ -57,6 +60,51 @@ function LoQueCostaria({ t, idioma, impacto }: Comun & { impacto: Record<string,
     );
   if (c.como === "sigue") return <p className="dato impacto__cuesta">{t.chat.sigue}</p>;
   return <p className="dato impacto__cuesta">{cuesta(c.usd)}</p>;
+}
+
+/** Un valor de lo pedido, en palabras: su nombre si la casa lo sabe; una lista, separada por comas. */
+const valorDe = (l: LineaPedida, c: Textos["chat"]): string =>
+  l.name ??
+  (Array.isArray(l.value)
+    ? l.value.map((v) => String(v)).join(", ")
+    : typeof l.value === "boolean"
+      ? l.value
+        ? c.si
+        : c.no
+      : String(l.value));
+
+/**
+ * Lo que va a hacer tu botón, campo a campo, como lo resume la casa con lo pedido (no lo que diga el conductor): cada
+ * campo con su nombre en la web, y tus palabras, como tu cita.
+ */
+function LoPedido({ c, asked }: { c: Textos["chat"]; asked: LineaPedida[] }) {
+  if (asked.length === 0) return null;
+  return (
+    <div className="chat__pedido">
+      <span className="rotulo">{c.loPedido}</span>
+      <dl>
+        {asked.map((l, i) => {
+          const [campo, ...resto] = l.field.split(".");
+          const nombre = c.campos[campo] ?? campo.replace(/_/g, " ");
+          const dentro = resto.join(" ").replace(/_/g, " ");
+          return (
+            <div key={i} className="chat__linea">
+              <dt className="dato">{dentro === "" ? nombre : `${nombre}: ${dentro}`}</dt>
+              {l.quote === true ? (
+                <dd>
+                  <blockquote className="chat__cita" aria-label={c.tusPalabras}>
+                    {valorDe(l, c)}
+                  </blockquote>
+                </dd>
+              ) : (
+                <dd>{valorDe(l, c)}</dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
 }
 
 /**
@@ -91,10 +139,12 @@ function LaAccion({
   lang: string | null;
   ahora: number;
   pulsado: boolean;
-  alPulsar: (boton: string) => void;
+  alPulsar: (boton: string, mas?: { price_for: number | null }) => void;
 }) {
   const c = t.chat;
   const nombre = c.acciones[a.key] ?? c.otraAccion;
+  // Para cuántos es el precio de tu vuelo: lo dices tú, con tu botón, y nada va marcado de partida.
+  const [paraCuantos, setParaCuantos] = useState<number | null>(null);
   if (a.state === "done") {
     const donde = dondeSeVe(a.key, trip, lang);
     return (
@@ -135,7 +185,11 @@ function LaAccion({
         <span className="rotulo">{c.tuBoton}</span>
         <span>{nombre}</span>
       </span>
+      {b !== null && <LoPedido c={c} asked={b.asked} />}
       {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
+      {b !== null && como === "vale" && a.key === "add_own_flight" && trip !== null && (
+        <ParaCuantos t={t} idioma={idioma} id={trip} valor={paraCuantos} alCambiar={setParaCuantos} />
+      )}
       {como === "pulsado" ? (
         <p className="dato chat__pulsado">{c.pulsado}</p>
       ) : como === "usado" ? (
@@ -144,11 +198,15 @@ function LaAccion({
         <p className="aviso">{c.caducado}</p>
       ) : (
         <div className="pie-columna">
-          <button type="button" className="boton boton--ancho" onClick={() => alPulsar(b.id)}>
+          <button
+            type="button"
+            className="boton boton--ancho"
+            onClick={() => alPulsar(b.id, a.key === "add_own_flight" ? { price_for: paraCuantos } : undefined)}
+          >
             {c.pulsar}
           </button>
           <span className="dato">
-            {c.pulsarGasta} {c.caduca(hora(b.expires, idioma))}
+            {b.impact.spends === false ? c.pulsarNoGasta : c.pulsarGasta} {c.caduca(hora(b.expires, idioma))}
           </span>
         </div>
       )}
@@ -173,7 +231,7 @@ function ElMensaje({
   lang: string | null;
   ahora: number;
   pulsados: Set<string>;
-  alPulsar: (boton: string) => void;
+  alPulsar: (boton: string, mas?: { price_for: number | null }) => void;
 }) {
   const c = t.chat;
   // Si el texto no llega, la web lo dice con sus palabras, por sus claves.
@@ -255,9 +313,9 @@ export function Chat() {
   const alTeclear = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void manda(e);
   };
-  const pulsa = (boton: string): void => {
+  const pulsa = (boton: string, mas?: { price_for: number | null }): void => {
     setPulsados((ya) => new Set(ya).add(boton));
-    void chat.pulsar(boton).then((ok) => {
+    void chat.pulsar(boton, mas).then((ok) => {
       if (!ok)
         setPulsados((ya) => {
           const sin = new Set(ya);

@@ -2,7 +2,7 @@
 # escucha en 127.0.0.1 de la red que comparten, solo lo que es de su puerta. Lo demás, cerrado: 404.
 #
 # El candado de verdad es la llave de la web, que mira la casa en cada petición (menos /salud). Aquí se pone lo que
-# cuida la puerta ahora que da a internet: solo sus rutas y sus métodos, el tamaño de lo que se manda (el mismo
+# cuida la puerta ahora que da a internet: solo las rutas que usa la web y sus métodos, el tamaño de lo que se manda (el mismo
 # tope que la casa, 64 KB, y el suyo para la captura de un vuelo), tiempos para leer las cabeceras y el cuerpo, y
 # nada de registro de cada petición, que apuntaría la sesión del viajero. No hay tiempo de escritura: lo que pasa en vivo es una conexión larga.
 
@@ -21,9 +21,12 @@
 }
 
 {$ELDORADO_DOMINIO} {
+	# Solo las rutas que la web le pide a la casa (`ADMITIDO`, en `web/src/lib/casa.ts`), y /salud; una prueba mira que
+	# sean las mismas. Las de la casa que la web no usa (los requisitos sueltos, la ruta y los sitios, que pide el
+	# conductor sin HTTP) quedan cerradas hasta que la web las use.
 	@casa {
 		method GET POST PUT DELETE
-		path /salud /vistazo /cuentas /sesiones /cuenta /cuenta/clave /cuenta/gasto /viajes /viajes/* /requisitos /requisitos/* /chat /chat/*
+		path_regexp casa ^/(salud|vistazo|cuentas|sesiones|cuenta(/clave|/gasto)?|viajes(/[a-z0-9][a-z0-9-]{0,63}(/(entendido|empezar|confirmar|reintentar|eventos|acta|guia(/documento)?|cerrar|cierre|elecciones|piezas|carrusel|impacto|versiones|volver|gustos|alojamiento(/(impacto|pregunta|encontrar|tuyo))?|dia|entradas|transporte(/(elegir|captura|tuyo))?|cambiar|version(/[1-9][0-9]{0,5})?))?)?|chat(/botones/[a-z0-9][a-z0-9-]{0,63})?)$
 	}
 
 	# La captura de un vuelo que sube el viajero (16.5): la única ruta que lleva una imagen, con su propio tope, el

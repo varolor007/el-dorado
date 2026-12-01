@@ -67,7 +67,17 @@ export function pantallaDelPlan(p: EnElPlan): { at: ClaveDePantalla; ref: string
 // ---------- lo hablado, como lo da la casa
 
 export type EstadoDeAccion = "done" | "refused" | "your_button";
-export type BotonDelChat = { id: string; impact: Record<string, unknown>; expires: string };
+/**
+ * Una línea de lo que va a hacer tu botón, como la hace la casa con lo pedido: su campo (con su camino si va dentro de
+ * otro, `dates.check_in`), su valor, su nombre si se sabe y si son tus palabras (`quote`).
+ */
+export type LineaPedida = {
+  field: string;
+  value: string | number | boolean | (string | number | boolean)[];
+  name?: string;
+  quote?: true;
+};
+export type BotonDelChat = { id: string; asked: LineaPedida[]; impact: Record<string, unknown>; expires: string };
 export type AccionDelChat = {
   key: string;
   state: EstadoDeAccion;
@@ -98,13 +108,41 @@ export type LoHablado = {
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const texto = (x: unknown): x is string => typeof x === "string";
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const escalar = (x: unknown): x is string | number | boolean =>
+  typeof x === "string" || typeof x === "boolean" || (typeof x === "number" && Number.isFinite(x));
+/** Lo más que se lee de lo pedido: líneas, letras y elementos de una lista, lo mismo que pone la casa. */
+const PEDIDO = { lineas: 16, letras: 400, elementos: 12 };
+
+/** Lo pedido de un botón, comprobado: cada línea con su forma; lo que no la tiene se queda fuera. */
+function pedidoQueVale(x: unknown): LineaPedida[] {
+  if (!Array.isArray(x)) return [];
+  return x.slice(0, PEDIDO.lineas).flatMap((l): LineaPedida[] => {
+    if (!objeto(l) || !texto(l.field) || !/^[a-z_]+(\.[a-z0-9_]+)*$/.test(l.field) || l.field.length > 80) return [];
+    const corto = (v: string | number | boolean) => (typeof v === "string" ? v.slice(0, PEDIDO.letras) : v);
+    const v = l.value;
+    const value = escalar(v)
+      ? corto(v)
+      : Array.isArray(v) && v.every(escalar)
+        ? v.slice(0, PEDIDO.elementos).map(corto)
+        : null;
+    if (value === null) return [];
+    return [
+      {
+        field: l.field,
+        value,
+        ...(texto(l.name) && l.name.trim() !== "" ? { name: l.name.slice(0, PEDIDO.letras) } : {}),
+        ...(l.quote === true ? { quote: true as const } : {}),
+      },
+    ];
+  });
+}
 
 function accionQueVale(x: unknown): AccionDelChat | null {
   if (!objeto(x) || !texto(x.key) || !["done", "refused", "your_button"].includes(x.state as string)) return null;
   let button: BotonDelChat | null = null;
   const b = x.button;
   if (objeto(b) && texto(b.id) && ID.test(b.id) && texto(b.expires) && !Number.isNaN(Date.parse(b.expires)))
-    button = { id: b.id, impact: objeto(b.impact) ? b.impact : {}, expires: b.expires };
+    button = { id: b.id, asked: pedidoQueVale(b.asked), impact: objeto(b.impact) ? b.impact : {}, expires: b.expires };
   const options = Array.isArray(x.options)
     ? x.options
         .filter((o): o is { id: string; name: string } => objeto(o) && texto(o.id) && texto(o.name))
@@ -275,9 +313,11 @@ export const rutaDeLoHablado = (trip: string | null): string =>
  * - un asiento (`close`, `close_go_on`, `guide`, `check_requirements`): `seat`, con `{ usd, from }`;
  * - cada pregunta (`ask_lodging`): `each_usd`;
  * - seguir la investigación (`confirm_understood`, `papers_go_on`, `retry_step`): `spent` y `ceiling`;
- * - empezar (`start`): `{ usd, from }`, lo que costó de media una investigación.
+ * - empezar (`start`): `{ usd, from }`, lo que costó de media una investigación;
+ * - lo que cambia tu viaje sin gastar (`sleep_here`, `remove_sight`, `back_to_version`...): `spends: false`.
  */
 export type CosteDelBoton =
+  | { como: "gratis" }
   | { como: "cambio"; impacto: Record<string, unknown>; buscara: string[] }
   | { como: "asiento"; usd: number | null }
   | { como: "cada_pregunta"; usd: number | null }
@@ -290,6 +330,8 @@ const esImpacto = (x: unknown): x is Record<string, unknown> =>
 
 export function costeDelBoton(impacto: Record<string, unknown>): CosteDelBoton {
   const dentro = esImpacto(impacto.impact) ? impacto.impact : esImpacto(impacto) ? impacto : null;
+  // Lo que cambia tu viaje sin gastar (elegir dónde dormir, quitar un sitio): no cuesta, y se dice.
+  if (dentro === null && impacto.spends === false) return { como: "gratis" };
   if (dentro !== null)
     return {
       como: "cambio",
@@ -300,4 +342,15 @@ export function costeDelBoton(impacto: Record<string, unknown>): CosteDelBoton {
   if ("each_usd" in impacto) return { como: "cada_pregunta", usd: usdQueVale(impacto.each_usd) };
   if ("spent" in impacto || "ceiling" in impacto) return { como: "sigue" };
   return { como: "suelto", usd: usdQueVale(impacto.usd) };
+}
+
+/**
+ * Lo que se manda al leer la captura de tu vuelo: su número y para cuántos es el precio si lo has dicho tú. Sin nada
+ * elegido, nada: si la captura no lo dice, la casa contesta que no lo sabe, y lo dices (1-dic).
+ */
+export function cuerpoDeLaLectura(
+  screenshot: number,
+  paraCuantos: number | null,
+): { screenshot: number; price_for: number | null } {
+  return { screenshot, price_for: paraCuantos };
 }

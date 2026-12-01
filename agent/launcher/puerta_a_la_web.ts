@@ -54,7 +54,7 @@
 //                                       él, el de sin viaje; si está contestando, y lo que ha gastado ese chat
 //   POST   /chat                       un mensaje al conductor ({ "trip", "screen", "said" }): gasta de tu IA, y
 //                                       contesta de fondo; su número
-//   POST   /chat/botones/<id>          tu botón para lo que pidió el conductor y gasta ({ "ceiling" })
+//   POST   /chat/botones/<id>          tu botón para lo que pidió el conductor ({ "ceiling", "price_for" })
 //
 // Cada ruta de un viaje y del motor es una acción de la casa (`agent/data/acciones.ts`), y pasa por su único camino
 // (`agent/launcher/acciones.ts`), el mismo que usa el conductor sin HTTP (`puerta.acciones`): la ruta es el botón
@@ -90,7 +90,14 @@ import {
   type Cuenta,
 } from "./cuentas.ts";
 import { gastoDeLaCuenta, gastoPorAsiento } from "./gasto.ts";
-import { estadoDelViaje, guardarElecciones, leerElecciones, versionesDe } from "./momentos.ts";
+import {
+  estadoDelViaje,
+  guardarElecciones,
+  huellaDelViaje,
+  leerElecciones,
+  nombresDelViaje,
+  versionesDe,
+} from "./momentos.ts";
 import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "../data/momentos.ts";
 import { EleccionQueNoVale, paraElCierre } from "../scripts/elecciones.ts";
 // Dos momentos llaman igual a su pedido que no vale: el del transporte entra aquí con su apellido.
@@ -2329,7 +2336,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     hacer,
     impacto,
     comprobar: comprobarAccion,
-    versionDe: (p) => (p.partes[0] === "viajes" ? suViaje(p).ficha.version : null),
+    huellaDe: (p) => (p.partes[0] === "viajes" ? huellaDelViaje(suViaje(p)) : null),
+    nombres: (p) => (p.partes[0] === "viajes" ? nombresDelViaje(suViaje(p)) : {}),
   });
 
   // ---------- el conductor en el chat (16.3)
@@ -2373,7 +2381,14 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       // Un techo que no vale se dice antes de pulsar: así el botón sigue ahí.
       if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
         throw new Fallo(400, "bad_ceiling");
-      const h = await camino.pulsar({ cuenta: p.cuenta, cliente: p.cliente }, id, { techo: techo as number | null });
+      // Para cuántos es el precio de tu vuelo, si lo dices tú (16.5): solo con tu botón.
+      const para = dado.price_for ?? null;
+      if (para !== null && (typeof para !== "number" || !Number.isInteger(para) || para <= 0))
+        throw new Fallo(400, "bad_price_for");
+      const h = await camino.pulsar({ cuenta: p.cuenta, cliente: p.cliente }, id, {
+        techo: techo as number | null,
+        ...(para === null ? {} : { paraCuantos: para as number }),
+      });
       if (!h.hecho) throw new Fallo(h.estado, h.por, "mas" in h ? h.mas : {});
       return { estado: 202, cuerpo: { key: h.clave, response: h.respuesta.cuerpo } };
     }

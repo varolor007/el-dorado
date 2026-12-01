@@ -11,8 +11,11 @@
    always on that trip. If nothing in the list does what they want, ask for nothing and say so.
    - An action that only reads (`lee: true`) shows nothing new to the traveller: what it would say is already in your
      material. Ask for one only if the web should show it again.
-   - An action that spends (`gasta` is `always` or `per_impact`) will not be done now: the house leaves a button for
-     the traveller, with what it would change and cost, and the website shows it on its own.
+   - An action that spends or changes the trip (`gasta` is `always` or `per_impact`, or `cambia` is true) will not be
+     done now: the house leaves a button for the traveller, with what was asked and what it would change and cost,
+     and the website shows it on its own.
+   - When a field is the traveller's words (`said`, `question`), copy their whole message or one whole sentence of
+     it, as they wrote it. Never a piece of a sentence: it can say the opposite.
    - When you are not sure what they want, or a field would be a guess, ask them one short question instead of
      asking for an action.
 4. **Count.** No more actions than `actions_per_message` of `in/limits.json`. Usually one, often none.

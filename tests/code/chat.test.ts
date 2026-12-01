@@ -198,18 +198,21 @@ test("entiende y pide una acción que no gasta: la casa la hace; sin viaje, abre
   });
 });
 
-test("con un viaje: lo ve, y una acción que no gasta se hace", async () => {
+test("con un viaje: lo ve, y una acción que no gasta pero cambia el viaje espera tu botón", async () => {
   await conCasa(async ({ mesa, conductor, sesion, enElMapa, habla }) => {
     const ana = await sesion(CORREO);
     const id = await enElMapa(ana);
     conductor.responde = () =>
       entregaDelChat({
-        text: "Vuelves a la versión 1.",
+        text: "Con tu botón vuelves a la versión 1.",
         actions: [{ key: "back_to_version", fields: { version: 1 } }],
       });
     const hablado = await habla(ana, { trip: id, screen: { at: "trip", ref: null }, said: "Vuelve a la primera" });
-    assert.deepEqual(ultimo(hablado).actions, [{ key: "back_to_version", state: "done", why: null, button: null }]);
-    assert.equal(ultimo(hablado).text, "Vuelves a la versión 1.");
+    const accion = ultimo(hablado).actions[0];
+    assert.equal(accion.state, "your_button");
+    assert.equal(accion.button.impact.spends, false);
+    assert.deepEqual(accion.button.asked, [{ field: "version", value: 1 }]);
+    assert.equal(ultimo(hablado).text, "Con tu botón vuelves a la versión 1.");
     const visto = conductor.visto[0];
     assert.ok(["trip.json", "waiting.json", "pieces.json"].every((p) => visto.piezas.includes(p)));
     assert.equal(visto.trip?.id, id);
@@ -229,7 +232,7 @@ test("una acción que gasta deja su botón, sin lanzar nada; tu botón la hace",
     conductor.responde = () =>
       entregaDelChat({
         text: "Te preparo más mercados para tus días: verás lo que costaría antes de decidir.",
-        actions: [{ key: "day_message", fields: { said: "more markets" } }],
+        actions: [{ key: "day_message", fields: { said: "Quiero más mercados" } }],
       });
     const hablado = await habla(ana, { trip: id, screen: null, said: "Quiero más mercados" });
     const accion = ultimo(hablado).actions[0];

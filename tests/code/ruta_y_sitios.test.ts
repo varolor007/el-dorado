@@ -488,12 +488,14 @@ test("pedido por el conductor o con el mando de la web, quitar y añadir un siti
     const ana = await c.sesion(CORREO);
     const porElChat = await c.enElMapa(ana);
     const porLaWeb = await c.enElMapa(ana);
-    // El conductor quita el castillo: no gasta, y se hace sin botón.
-    const h = await c.puerta.acciones.hacer("remove_sight", c.quien(ana), {
-      viaje: porElChat,
-      pedido: { sight: "Castillo Inventado" },
-    });
-    assert.equal(h.hecho, true);
+    // El conductor quita el castillo: no gasta, pero cambia tu viaje, así que espera tu botón, y lo dice.
+    const conTuBoton = async (clave: string, sight: string): Promise<boolean> => {
+      const h = await c.puerta.acciones.hacer(clave, c.quien(ana), { viaje: porElChat, pedido: { sight } });
+      assert.ok(!h.hecho && h.por === "your_button" && "espera" in h, JSON.stringify(h));
+      assert.deepEqual(h.espera.asked, [{ field: "sight", value: sight }]);
+      return (await c.puerta.acciones.pulsar(c.quien(ana), h.espera.button)).hecho;
+    };
+    assert.equal(await conTuBoton("remove_sight", "Castillo Inventado"), true);
     // El mando de la web quita el mismo, con tus elecciones enteras.
     const mando = await c.pide("PUT", `/viajes/${porLaWeb}/elecciones`, ana, {
       choices: { ...leerElecciones(c.viaje(porLaWeb)), removed: ["Q8"] },
@@ -508,15 +510,7 @@ test("pedido por el conductor o con el mando de la web, quitar y añadir un siti
       diasElegidos(viajeDe(web), leerElecciones(web)),
     );
     // Y volver a añadirlo, igual: el conductor por su nombre, la web quitándolo de lo quitado.
-    assert.equal(
-      (
-        await c.puerta.acciones.hacer("add_sight", c.quien(ana), {
-          viaje: porElChat,
-          pedido: { sight: "castillo inventado" },
-        })
-      ).hecho,
-      true,
-    );
+    assert.equal(await conTuBoton("add_sight", "castillo inventado"), true);
     await c.pide("PUT", `/viajes/${porLaWeb}/elecciones`, ana, {
       choices: { ...leerElecciones(c.viaje(porLaWeb)), removed: [] },
       version: 1,
