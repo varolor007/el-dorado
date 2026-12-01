@@ -993,6 +993,17 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   y el número de medio día de traslado lo pone el 15.2 en datos. Del PM: cuántos minutos son medio día, y el nombre de
   la base.
 
+- **La revisión del bloque 17, hecha; sus arreglos, en obra** (1-dic): tres adversarios, ningún bloqueante. Los
+  arreglos, en tres sesiones de obra: la casa de los motores, su web y el conductor. Decidido con lo más prudente, a la
+  vista del PM: el conductor solo da el nombre del sitio, y el sitio de verdad lo pone el buscador de lugares y lo
+  confirma el viajero; la casa dará dos números antes de un botón, lo que suele costar y lo más que puede costar; la
+  caja del sitio lleva tope en los tres motores y en lo entendido de un viaje, por cuántos trozos pediría a los datos
+  abiertos; los gustos del alojamiento dejan de contar para pasar lo mirado a un viaje (solo se reusa a quien vuelve a
+  salir finalista), y la web intenta llevarlos al viaje; en la espera de «solo qué ver», el carrusel de sitios. Del
+  PM: si el tope de diez consultas al día es por motor, como está, o por cuenta; qué número enseña el botón; si la
+  espera de los papeles y de dónde dormir lleva carrusel, que pide traer sitios solo para eso; que de las actividades
+  solo pasen las entradas; que el nombre del sitio no cuente; y los números de partida de los motores.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
