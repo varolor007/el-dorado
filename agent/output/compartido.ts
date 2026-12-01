@@ -22,6 +22,7 @@ import type {
   BaseDelViaje,
   CaminoGuardado,
   DeLasEntradas,
+  DeLaCasa,
   Dia,
   Foto,
   Horario,
@@ -310,14 +311,37 @@ const extremo = (x: unknown): PorBases["llegar"] => {
   return { base: clave(e.base), fecha: fechaONada(e.fecha), transportes: textos(e.transportes, TOPE.clave) };
 };
 
+/** Un diccionario de claves a lo que dé su ayuda: lo que no pasa por ella, o una clave que no es un texto, se cae. */
+const diccionario = <T>(x: unknown, como: (y: unknown) => T | undefined): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries(o(x)).flatMap(([k, y]) => {
+      const v = como(y);
+      return k.length > TOPE.clave || v === undefined ? [] : [[k, v]];
+    }),
+  );
+
+/**
+ * Lo que sabe la casa de cada base, para que quien abre el enlace reparta los días como el dueño: de qué base es cada
+ * parada y cada alojamiento (claves) y lo que tarda cada traslado (un número, o null si se le quitó medio día).
+ */
+const deLaCasa = (x: unknown): DeLaCasa => {
+  const d = o(x);
+  return {
+    paradas: diccionario(d.paradas, (y) => texto(y, TOPE.clave) ?? undefined),
+    alojamientos: diccionario(d.alojamientos, (y) => texto(y, TOPE.clave) ?? undefined),
+    minutos: diccionario(d.minutos, (y) => (y === null ? null : (numero(y) ?? undefined))),
+  };
+};
+
 const porBases = (x: unknown): PorBases => {
   const p = o(x);
-  return {
+  return sinUndefined({
     bases: lista(p.bases).map(base),
     traslados: lista(p.traslados).map(traslado),
     llegar: extremo(p.llegar),
     volver: extremo(p.volver),
-  };
+    deLaCasa: siLoTrae(p.deLaCasa, deLaCasa),
+  });
 };
 
 const camino = (x: unknown): CaminoGuardado => {

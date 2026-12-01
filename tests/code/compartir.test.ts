@@ -33,6 +33,7 @@ import { fotoCompartida, type Compartido } from "../../agent/output/compartido.t
 import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
 import type { Elecciones } from "../../agent/scripts/elecciones.ts";
 import { repartirPorBases } from "../../web/src/lib/bases.ts";
+import { repartirElViaje } from "../../agent/scripts/ritmo_por_base.ts";
 import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
 import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
@@ -804,4 +805,62 @@ test("un viaje de varias bases se comparte entero, y la web reparte sus días ig
       );
     }
   }
+});
+
+test("con varias bases, el compartido reparte como el dueño aunque el reparto sin lo de la casa sea otro", () => {
+  // Ocho sitios más en la sierra, y uno de la sierra que queda más cerca del lago: con lo que sabe la casa (de qué
+  // base es cada uno y lo que tarda cada traslado) los días cambian; sin ello, cada traslado vale medio día y cada
+  // sitio va a la base más cercana.
+  const v = viajeDeBasesInventado();
+  const sierra = v.paradas.find((p) => p.id === "Q201")!;
+  for (let i = 1; i <= 8; i++)
+    v.paradas.push({
+      ...sierra,
+      id: `Q2x${i}`,
+      nombre: `Mirador inventado ${i}`,
+      minutos: 45,
+      imprescindible: false,
+      punto: { lat: sierra.punto.lat + i * 0.002, lon: sierra.punto.lon + i * 0.002 },
+    });
+  v.paradas.push({ ...sierra, id: "Q2y1", nombre: "Cueva inventada", minutos: 60, punto: { lat: 11.5, lon: 21.85 } });
+  const pb = v.porBases!;
+  pb.deLaCasa = {
+    ...pb.deLaCasa!,
+    paradas: {
+      ...pb.deLaCasa!.paradas,
+      ...Object.fromEntries(v.paradas.map((p) => [p.id, pb.deLaCasa!.paradas[p.id] ?? "b2"])),
+    },
+  };
+  const casa = repartirElViaje(v, "normal");
+  v.dias = casa.dias;
+  v.fuera = casa.fuera;
+  v.porQueFuera = casa.porQue;
+  const sinLoDeLaCasa: Viaje = { ...v, porBases: { ...pb, deLaCasa: undefined } };
+  const cama = () => null;
+  const distintos = (["calm", "normal", "full"] as const).filter(
+    (r) => JSON.stringify(repartirPorBases(v, r, cama)) !== JSON.stringify(repartirPorBases(sinLoDeLaCasa, r, cama)),
+  );
+  assert.ok(distintos.length > 0, "el caso no distingue el reparto con y sin lo de la casa");
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  assert.deepEqual(c.viaje.porBases?.deLaCasa, pb.deLaCasa);
+  for (const ritmo of ["calm", "normal", "full"] as const)
+    assert.deepEqual(repartirPorBases(c.viaje, ritmo, cama), repartirPorBases(v, ritmo, cama), ritmo);
+});
+
+test("lo de la casa sale hoja a hoja: lo que no es una clave o un número no pasa", () => {
+  const v = viajeDeBasesInventado();
+  v.porBases!.deLaCasa = {
+    paradas: { Q101: "b1", Q102: { malo: true } as unknown as string },
+    alojamientos: { "a-b1-1": "b1", "a-b1-2": 7 as unknown as string },
+    minutos: { "b1>b2": 75, "b2>b3": null, otro: "mucho" as unknown as number },
+    secreto: "no sale",
+  } as never;
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  assert.deepEqual(c.viaje.porBases?.deLaCasa, {
+    paradas: { Q101: "b1" },
+    alojamientos: { "a-b1-1": "b1" },
+    minutos: { "b1>b2": 75, "b2>b3": null },
+  });
 });

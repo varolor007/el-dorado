@@ -33,7 +33,8 @@ export const LO_QUE_SALE = [
     "price with its date, up to six photos and the zone",
   "how you get there: the transports of the three ways; kind, from, to, dates, stops and price with its date",
   "the three ways: their lodging, their transport and their total; with several bases, each base and its part",
-  "the bases, their nights and the transfers between them, with what each mode takes and costs",
+  "the bases, their nights and the transfers between them, with what each mode takes and costs, and which base " +
+    "each stop and lodging belongs to, so the days are shared out as the owner sees them",
   "what the owner chose: the way, the lodging, the transport, the pace and the stops removed, added or moved",
   "a closed trip: with which way, its total and the day it was closed",
   "until when the link works",
