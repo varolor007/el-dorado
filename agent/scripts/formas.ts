@@ -313,7 +313,10 @@ export type PartesDeLaFila = {
   lodging: { base: string; total: number }[];
   getting_there: number | string;
   getting_back: number | string;
+  /** Lo que suman los traslados que se saben, o «unknown» si no se sabe ninguno. */
   transfers: number | string;
+  /** Los ids de los traslados que no suman: los demás sí están en `transfers` y en el total. */
+  transfers_not_added: string[];
 };
 
 /** Lo de varias bases de la tabla (15.6): las bases, cómo se va de una a otra, los billetes y cada alojamiento. */

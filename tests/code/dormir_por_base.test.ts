@@ -221,13 +221,75 @@ test("el paso guarda lo de cada base en el run, y no vuelve a buscar si ya está
   }
 });
 
+/** La fuente de las tres bases que deja de contestar en cuanto se le pide la lista de una base (por su entrada). */
+function queFallaEn(entrada: string): FuenteAlojamiento {
+  const f = fuenteDeBases();
+  return {
+    ...f,
+    async lista(e, m) {
+      if (e.entrada === entrada) throw new Error("la fuente no contesta");
+      return f.lista(e, m);
+    },
+  };
+}
+
+test("si la fuente falla a mitad de las bases, al volver solo se busca en las que faltan", async () => {
+  const run = nuevoRun();
+  const limpio = nuevoRun();
+  try {
+    const [, , b3] = bases().bases;
+    await assert.rejects(
+      dormirPorBase(run, ENTENDIDO_DE_BASES, ruta(), bases(), { alojamiento: queFallaEn(b3.entrada) }),
+      /no contesta/,
+    );
+    assert.equal(existsSync(join(run, DORMIR_POR_BASE)), false);
+    const { fuente, llamadas } = apuntada(fuenteDeBases());
+    const dicho = await dormirPorBase(run, ENTENDIDO_DE_BASES, ruta(), bases(), { alojamiento: fuente });
+    assert.deepEqual(dicho, { puerta: [], sinCama: [] });
+    // Solo la tercera base pide a la fuente: las dos de antes ya estaban guardadas.
+    assert.ok(llamadas.length > 0);
+    for (const l of llamadas.filter((x) => x.startsWith("lista") || x.startsWith("precios")))
+      assert.ok(l.includes(`${b3.entrada}>${b3.salida}`), l);
+    // Y lo guardado es lo mismo que sin fallo.
+    await dormirPorBase(limpio, ENTENDIDO_DE_BASES, ruta(), bases(), { alojamiento: fuenteDeBases() });
+    const leer = (r: string) => JSON.parse(readFileSync(join(r, DORMIR_POR_BASE), "utf8")) as { bases: unknown[] };
+    assert.deepEqual(leer(run), leer(limpio));
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+    rmSync(limpio, { recursive: true, force: true });
+  }
+});
+
+test("lo guardado a medias no vale con otras zonas: esa base y las de detrás se buscan otra vez", async () => {
+  const run = nuevoRun();
+  try {
+    const [, , b3] = bases().bases;
+    await assert.rejects(
+      dormirPorBase(run, ENTENDIDO_DE_BASES, ruta(), bases(), { alojamiento: queFallaEn(b3.entrada) }),
+    );
+    // La ruta de ahora da a la primera base otra zona: lo guardado de ella ya no vale.
+    const otras = bases();
+    otras.bases[0].zonas = otras.bases[0].zonas.slice(0, 1);
+    const { fuente, llamadas } = apuntada(fuenteDeBases());
+    await dormirPorBase(run, ENTENDIDO_DE_BASES, ruta(), otras, { alojamiento: fuente });
+    // Cada base quita lo que ya salía en las de antes: si cambia la primera, las de detrás se buscan con ella.
+    for (const b of otras.bases)
+      assert.ok(
+        llamadas.some((l) => l.startsWith("lista") && l.includes(`${b.entrada}>${b.salida}`)),
+        b.id,
+      );
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+  }
+});
+
 test("una base sin ningún alojamiento se dice con su nombre, y las demás siguen con el suyo", async () => {
   const hechas = await buscarPorBase(ENTENDIDO_DE_BASES, ruta(), bases(), {
     alojamiento: fuenteDeBases({ vacia: "b2" }),
   });
   const sin = rojosSinCama(hechas);
   assert.equal(sin.length, 1);
-  assert.equal(sin[0].donde, "b2");
+  assert.equal(sin[0].donde, "alojamiento");
   assert.match(sin[0].que, /^Sierra Inventada: /);
   assert.match(sin[0].que, /no tiene ningún alojamiento/);
   assert.ok(hechas[0].busqueda.finalistas.length > 0 && hechas[2].busqueda.finalistas.length > 0);

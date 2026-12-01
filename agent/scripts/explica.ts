@@ -61,6 +61,8 @@ export type ManeraParaExplicar = {
     getting_there: number | string;
     getting_back: number | string;
     transfers: number | string;
+    /** Los ids de los traslados que no suman (los de `by_bases.transfers`): los demás sí están en el total. */
+    transfers_not_added: string[];
   };
 };
 
@@ -244,6 +246,7 @@ function deVariasBases(
       getting_there: r.parts!.getting_there,
       getting_back: r.parts!.getting_back,
       transfers: r.parts!.transfers,
+      transfers_not_added: r.parts!.transfers_not_added ?? [],
     },
   };
 }

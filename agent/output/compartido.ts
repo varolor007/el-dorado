@@ -243,6 +243,9 @@ function porBasesDeLaManera(x: unknown): ManeraPorBases {
       llegar: numero(partes.llegar),
       volver: numero(partes.volver),
       traslados: numero(partes.traslados),
+      ...(Array.isArray(partes.trasladosSinSumar)
+        ? { trasladosSinSumar: lista(partes.trasladosSinSumar).map(clave) }
+        : {}),
     },
   };
 }

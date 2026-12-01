@@ -21,7 +21,7 @@ import type {
   Viaje,
   Vistazo,
 } from "../output/viaje.ts";
-import { avisosDe } from "../data/palabras.ts";
+import { avisosDe, SIN_CONTESTAR_LOS_VUELOS } from "../data/palabras.ts";
 import { MENCIONES, OTRO_TEMA, TEMAS_DE_OPINIONES, TONOS } from "../data/niveles.ts";
 import { MANERAS, PRUEBAS } from "../output/viaje.ts";
 import { elegirFotos } from "../tools/fotos.ts";
@@ -418,7 +418,17 @@ export type DeVariasBases = {
   deLaBase: Record<string, string>;
   paradas: Record<string, string>;
   reparto: Pick<Reparto, "dias" | "fuera" | "porQue">;
+  /** Las puntas sin billete porque la fuente de vuelos no contestó: el viaje lo dice en sus avisos. */
+  sinContestar?: ("llegar" | "volver")[];
 };
+
+/** Los avisos de la casa de las puntas que se quedaron sin billete porque la fuente de vuelos no contestó. */
+export function avisosSinContestar(idioma: string, puntas: readonly ("llegar" | "volver")[]): string[] {
+  const textos = Object.hasOwn(SIN_CONTESTAR_LOS_VUELOS, idioma)
+    ? SIN_CONTESTAR_LOS_VUELOS[idioma]
+    : SIN_CONTESTAR_LOS_VUELOS.en;
+  return puntas.map((p) => textos[p]);
+}
 
 /** Un vuelo como lo enseña la web. El precio que se enseña es el de todos los que viajan, como el del alojamiento. */
 export function transporteDe(id: string, v: Vuelo, viajeros: number): Transporte {
@@ -522,7 +532,7 @@ export function montarViajeHecho(h: Hecho): Viaje {
     media,
     deCadaAlojamiento,
     palancas,
-    avisos: h.explica.unknowns,
+    avisos: [...h.explica.unknowns, ...avisosSinContestar(h.viaje.language, h.porBases?.sinContestar ?? [])],
     mirados: h.mirados,
     caminos: h.caminos,
     cierra: h.cierra,

@@ -11,7 +11,7 @@ import {
   baseDelDia,
   basesSeguidas,
   comprobarViaje,
-  costeDeLosTraslados,
+  cuentaDeLosTraslados,
   diasDeLasBases,
   esDiaDeTraslado,
   fechasDeLasBases,
@@ -141,12 +141,15 @@ test("el viaje inventado de varias bases pasa la puerta del viaje y la web lo de
     llegar: 180,
     volver: 170,
     traslados: 92,
+    trasladosSinSumar: [],
   });
   assert.equal(barata.total, 210 + 130 + 150 + 180 + 170 + 22 + 70);
   assert.equal(mejor.porBases!.partes.traslados, 130);
-  // De un traslado sin modo que se sepa, su parte no se sabe y no suma: el total es lo que se sabe.
-  assert.equal(otra.porBases!.partes.traslados, null);
-  assert.equal(otra.total, 300 + 130 + 240 + 180 + 170);
+  // Un traslado sin modo que se sepa no suma, y se dice cuál; el que se sabe (el coche, 60) sí: el total es lo que se
+  // sabe.
+  assert.equal(otra.porBases!.partes.traslados, 60);
+  assert.deepEqual(otra.porBases!.partes.trasladosSinSumar, ["b2>b3"]);
+  assert.equal(otra.total, 300 + 130 + 240 + 180 + 170 + 60);
   // El ferri del segundo traslado no se sabe: los tres en null.
   assert.deepEqual(v.porBases!.traslados[1].modos[1], { modo: "ferry", minutos: null, coste: null, origen: null });
 });
@@ -183,18 +186,22 @@ test("un viaje de una base escrito con la forma de bases pasa la misma puerta", 
   assert.deepEqual(comprobarViaje(v), []);
 });
 
-test("lo que cuestan los traslados: con un modo sin precio, o en otra moneda, no se sabe", () => {
+test("lo que cuestan los traslados: lo que se sabe suma, y uno sin precio o en otra moneda no suma y se dice", () => {
   const { porBases } = viajeDeBasesInventado();
   const t = porBases!.traslados;
   const elige = (a: string | null, b: string | null) => [
     { traslado: t[0].id, modo: a as never },
     { traslado: t[1].id, modo: b as never },
   ];
-  assert.equal(costeDeLosTraslados(t, elige("car", "car"), "EUR"), 130);
-  assert.equal(costeDeLosTraslados(t, elige("car", "ferry"), "EUR"), null);
-  assert.equal(costeDeLosTraslados(t, elige("car", null), "EUR"), null);
-  assert.equal(costeDeLosTraslados(t, elige("car", "car"), "USD"), null);
-  assert.equal(costeDeLosTraslados([], [], "EUR"), 0);
+  const cuenta = (a: string | null, b: string | null, moneda = "EUR") => {
+    const c = cuentaDeLosTraslados(t, elige(a, b), moneda);
+    return { total: c.total, sinSumar: c.sinSumar };
+  };
+  assert.deepEqual(cuenta("car", "car"), { total: 130, sinSumar: [] });
+  assert.deepEqual(cuenta("car", "ferry"), { total: 60, sinSumar: [t[1].id] });
+  assert.deepEqual(cuenta("car", null), { total: 60, sinSumar: [t[1].id] });
+  assert.deepEqual(cuenta("car", "car", "USD"), { total: null, sinSumar: [t[0].id, t[1].id] });
+  assert.deepEqual(cuentaDeLosTraslados([], [], "EUR").total, 0);
 });
 
 /** Cada trampa, con lo que tiene que decir la puerta. */

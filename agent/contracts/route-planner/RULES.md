@@ -3,7 +3,9 @@
 These rules win over the guide.
 
 - **RU1. Every change of base costs half a day**, and you count it when you fit places into the days.
-- **RU2. Two nights per base at least**, when there is more than one base.
+- **RU2. Two nights per base at least**, when there is more than one base, **and 6 bases at most**. Every base
+  costs the house a search of its own: if your route came back because it has more, take bases out (a place you
+  leave goes to `left_out`), never squeeze the nights.
 - **RU3. The duration of a transfer comes from `in/transfers.json`.** If it is not there, it is `unknown`, and you
   say so in `unknowns`. You never estimate a duration.
 - **RU4. No prices and no hotels.** Places, nights, order, entry, exit and zones.

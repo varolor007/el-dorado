@@ -11,6 +11,8 @@
 // Lo que deja en el run:
 //
 //   dormir_por_base.json   cada base, en su orden: su búsqueda entera, su puerta 4 y sus avisos
+//   dormir_por_base.a_medias.json  mientras se busca: cada base al acabarla, con lo que se le pidió; si la fuente
+//                          falla a mitad, al volver no se buscan otra vez las que ya estaban. Se borra al acabar
 //   mirar.json             (al preparar los mirados) los puestos del que mira, como siempre
 //   mirados_por_base.json  (al preparar los mirados) a quién se mira de cada base, por qué y quién se queda sin mirar
 //
@@ -22,7 +24,7 @@
 // Este archivo no llama a ninguna IA. Lo engancha en el recorrido de la investigación el 15.6
 // (`agent/launcher/varias_bases.ts`).
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
   CANDIDATOS_QUE_BASTAN,
@@ -67,6 +69,8 @@ export type FuentesDeDormir = Pick<Fuentes, "alojamiento" | "ofertas">;
 
 /** Lo que se encontró en cada base, en el run. */
 export const DORMIR_POR_BASE = "dormir_por_base.json";
+/** Lo que se lleva buscado mientras se busca, base a base: se borra al acabar todas. */
+export const DORMIR_A_MEDIAS = "dormir_por_base.a_medias.json";
 /** A quién se mira de cada base, en el run. */
 export const MIRADOS_POR_BASE_DEL_RUN = "mirados_por_base.json";
 
@@ -184,7 +188,8 @@ export async function buscarEnLaBase(
 
 /**
  * Una búsqueda por base, de una en una y en el orden de las bases. Las que se dan en `deAntes` (por su id) no se
- * buscan: van tal cual, y lo suyo no sale en las demás. Lo pedido y los tuyos de cada base, en `con`.
+ * buscan: van tal cual, y lo suyo no sale en las demás. Lo pedido y los tuyos de cada base, en `con`. Al acabar cada
+ * base, `alAcabar` recibe las hechas hasta ahí, para guardarlas.
  */
 export async function buscarPorBase(
   viaje: Entendido,
@@ -193,6 +198,7 @@ export async function buscarPorBase(
   f: FuentesDeDormir,
   con: (base: string) => ConLoTuyo = () => ({}),
   deAntes: ReadonlyMap<string, BusquedaDeUnaBase> = new Map(),
+  alAcabar: (hechas: BusquedaDeUnaBase[]) => void = () => {},
 ): Promise<BusquedaDeUnaBase[]> {
   const hechas: BusquedaDeUnaBase[] = [];
   const yaEstan = new Set<string>();
@@ -202,8 +208,40 @@ export async function buscarPorBase(
     const b = copiada ?? (await buscarEnLaBase(viaje, ruta, base, f, yaEstan, con(base.id)));
     for (const x of b.busqueda.finalistas) yaEstan.add(x.alojamiento.id);
     hechas.push(b);
+    alAcabar(hechas);
   }
   return hechas;
+}
+
+/**
+ * Lo que hace que la búsqueda de una base sea la misma: la base, sus fechas, sus zonas como se buscan (su centro y su
+ * radio, de la ruta) y lo pedido y los tuyos de esa base.
+ */
+function claveDeLaBase(ruta: Ruta, base: BaseDelViaje, con: ConLoTuyo): string {
+  const { id, entrada, salida } = base;
+  return JSON.stringify({ id, entrada, salida, zonas: zonasDeLaBase(ruta, base), con });
+}
+
+/**
+ * Lo guardado a medias que sigue valiendo, por base: las primeras bases en su orden mientras cada una sea la misma
+ * (`claveDeLaBase`). En cuanto una no lo es, ni esa ni las de detrás, porque cada base quita lo que ya salía en las de
+ * antes.
+ */
+function loBuscadoAMedias(
+  run: string,
+  ruta: Ruta,
+  porBases: Pick<PorBases, "bases">,
+  con: (base: string) => ConLoTuyo,
+): Map<string, BusquedaDeUnaBase> {
+  const sigue = new Map<string, BusquedaDeUnaBase>();
+  if (!existsSync(join(run, DORMIR_A_MEDIAS))) return sigue;
+  const guardadas = leer<{ bases: { clave: string; busqueda: BusquedaDeUnaBase }[] }>(run, DORMIR_A_MEDIAS).bases;
+  for (const [i, base] of porBases.bases.entries()) {
+    const g = guardadas[i];
+    if (g === undefined || g.busqueda.base !== base.id || g.clave !== claveDeLaBase(ruta, base, con(base.id))) break;
+    sigue.set(base.id, g.busqueda);
+  }
+  return sigue;
 }
 
 /**
@@ -244,9 +282,13 @@ export function rojosDeLasPuertas(bases: BusquedaDeUnaBase[]): Rojo[] {
   return bases.flatMap((b) => b.puerta.rojos.map((r) => ({ donde: `${b.base}: ${r.donde}`, que: r.que })));
 }
 
-/** Cada base sin ningún alojamiento con precio, con su nombre y por qué. Vacío si todas tienen cama. */
+/**
+ * Cada base sin ningún alojamiento con precio, con su nombre y por qué. Vacío si todas tienen cama. Va en
+ * «alojamiento», como en un viaje de una base, para que la parada sea la de no haber encontrado con qué trabajar
+ * (y se ofrezca cambiar lo pedido), y no la de una casa rota.
+ */
 export function rojosSinCama(bases: BusquedaDeUnaBase[]): Rojo[] {
-  return basesSinCama(bases).map((b) => ({ donde: b.base, que: `${b.nombre}: ${sinAlojamiento(b.busqueda)}` }));
+  return basesSinCama(bases).map((b) => ({ donde: "alojamiento", que: `${b.nombre}: ${sinAlojamiento(b.busqueda)}` }));
 }
 
 /** Lo que dice el paso de dormir por base: los rojos de su puerta 4 y las bases sin cama. Si hay alguno, se para. */
@@ -266,12 +308,21 @@ export async function dormirPorBase(
 ): Promise<DeDormir> {
   if (!existsSync(join(run, DORMIR_POR_BASE))) {
     // Con lo pedido para una base, solo esa se busca otra vez; las demás, como estaban (15.7).
-    const deAntes = busquedasQueSiguen(run, porBases);
     const con = (base: string): ConLoTuyo => ({
       pedido: loPedidoDeLaBase(run, base),
       tuyos: tuyosDeLaBase(run, base, porBases, ruta),
     });
-    guardar(run, DORMIR_POR_BASE, { bases: await buscarPorBase(viaje, ruta, porBases, f, con, deAntes) });
+    // Si la fuente falló a mitad la vez de antes, las bases que ya se acabaron no se buscan otra vez.
+    const deAntes = new Map([...busquedasQueSiguen(run, porBases), ...loBuscadoAMedias(run, ruta, porBases, con)]);
+    const alAcabar = (hechas: BusquedaDeUnaBase[]): void =>
+      guardarJson(join(run, DORMIR_A_MEDIAS), {
+        bases: hechas.map((busqueda) => {
+          const base = porBases.bases.find((b) => b.id === busqueda.base)!;
+          return { clave: claveDeLaBase(ruta, base, con(base.id)), busqueda };
+        }),
+      });
+    guardar(run, DORMIR_POR_BASE, { bases: await buscarPorBase(viaje, ruta, porBases, f, con, deAntes, alAcabar) });
+    rmSync(join(run, DORMIR_A_MEDIAS), { force: true });
   }
   const bases = basesDelRun(run);
   return { puerta: rojosDeLasPuertas(bases), sinCama: rojosSinCama(bases) };

@@ -38,5 +38,6 @@ what you asked for`, and never as the lodging's rating, its reviews or what its 
   never from anywhere else, and never sums them. What is not known is said as not known.
 - **EX11. A trip of several bases is told base by base.** Each way sleeps in one lodging per base: you never put the
   lodging of one base in another. Its total is lodging in every base, getting there, getting back and the
-  transfers: a part that is `unknown` (often the transfers by car, which have no price) is not in the total, and you
-  say so in `unknowns`. You do not add up the parts yourself: the total is already there.
+  transfers: a part that is `unknown` (often the transfers by car, which have no price) is not in the total, and
+  neither is a transfer listed in `transfers_not_added`, even when the others add up: you say so in `unknowns`. You
+  do not add up the parts yourself: the total is already there.
