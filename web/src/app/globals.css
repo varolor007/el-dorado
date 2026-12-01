@@ -3363,3 +3363,82 @@ select.toque {
     height: 44px;
   }
 }
+
+/* ---------- Lo tuyo (16.5) y los vuelos (3.7): uno que has encontrado, la media, comprobarlo y tu captura */
+
+.tuyo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tuyo--media,
+.tuyo--captura {
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radio-chico);
+  background: var(--velo);
+}
+.tuyo__lista {
+  margin: 0;
+  padding-left: 18px;
+}
+.tuyo__busca {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.tuyo__busca .campo {
+  flex: 1;
+  min-width: 0;
+}
+.tuyo__candidatos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tuyo__candidato {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+}
+.tuyo__pesos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tuyo__archivo {
+  position: relative;
+  cursor: pointer;
+}
+.tuyo__archivo[data-apagado="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.tuyo__archivo:focus-within {
+  outline: 2px solid var(--oro);
+  outline-offset: 2px;
+}
+/* El campo del navegador no se ve (dice lo suyo en su idioma): se pulsa el botón, que lo abre. */
+.tuyo__oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.chat__captura {
+  align-self: flex-start;
+}
+/* En el chat, la captura va corta: lo justo para elegirla, sin quitarle sitio a lo hablado. */
+.tuyo--captura[data-corta="true"] {
+  padding: 8px 10px;
+  gap: 6px;
+}

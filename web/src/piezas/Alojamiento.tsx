@@ -22,6 +22,7 @@ import { dinero } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
 import { foto } from "../lib/usar.ts";
 import { Carrusel } from "./Carrusel.tsx";
+import { UnoTuyo } from "./LoTuyo.tsx";
 import { ElImpacto } from "./Momentos.tsx";
 
 type Comun = { t: Textos; idioma: string };
@@ -70,6 +71,7 @@ export function TuAlojamiento(x: Props) {
       <DormirAqui {...x} />
       <TusGustos {...x} />
       <BuscarOtraVez {...x} />
+      <UnoTuyo t={x.t} idioma={x.idioma} id={x.id} />
       <Preguntar {...x} />
     </>
   );
