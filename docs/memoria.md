@@ -3,121 +3,108 @@
 Al día el 1-dic-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
 [decisiones.md](decisiones.md).
 
-**Estamos aquí (1-dic): el conductor (bloque 16) y los motores sueltos (bloque 17) están construidos, revisados por
-tres adversarios y arreglados, con la batería en verde.** Son las tandas 8 y 9, y con ellas la 7 (que no se pare,
-16.1); la hoja ya está al día con el bloque 17. Nada de los bloques 16 y 17 se ha visto todavía con IA de verdad ni
-está en el servidor del PM. En obra, la tanda 10, los viajes de varias bases (bloque 15), y de la 12, compartir un
-viaje (11.5); detrás, la 11 (en seco y su ensayo) y el resto de la 12. El estado, punto a punto, en [plan.md](plan.md), en su «Estamos
-aquí».
+**Estamos aquí (1-dic).** Construidos, revisados por sus adversarios y arreglados, con la batería en verde: el
+conductor (bloque 16, tandas 7 y 8), los motores sueltos (bloque 17, tanda 9), los viajes de varias bases (bloque 15,
+tanda 10) y compartir un viaje (11.5, de la tanda 12). La hoja y el plan, al día con todo ello. Nada de esto se ha
+visto todavía con IA de verdad ni está en el servidor del PM. Lo que sigue es la tanda 11 (en seco y el ensayo del PM
+con IA de verdad), que gasta y espera su sí; y después, lo que queda de la 12: enseñarlo. El estado, punto a punto,
+en [plan.md](plan.md), en su «Estamos aquí».
 
-**La tanda 9, los motores sueltos, construida (1-dic); la miran sus tres adversarios.** Hechos y juntos los cuatro
-puntos del bloque 17, con la batería en 1.215. Lo común (17.1), en `agent/launcher/motor.ts` (con su receta en la
-cabecera) y `motores.ts`, y en la web `web/src/piezas/MotorSuelto.tsx`, `web/src/lib/motores.ts` y `usarMotores.ts`;
-sus pruebas, en `tests/code/motores.test.ts`. Los requisitos (17.2), en `agent/launcher/requisitos.ts` y
-`web/src/piezas/LosRequisitos.tsx`. El alojamiento (17.3), en `agent/launcher/alojamiento_suelto.ts`,
-`agent/output/alojamiento_suelto.ts` y `web/src/piezas/DondeDormir.tsx`; sus pruebas, en
-`tests/code/motor_alojamiento.test.ts`. Las actividades (17.4), en `agent/launcher/actividades.ts`,
-`web/src/piezas/LasActividades.tsx` y `web/src/lib/actividades.ts`; sus pruebas, en `tests/code/actividades.test.ts`.
-Al juntar el alojamiento con las actividades, lo común ganó una sola manera de usar las fuentes
-(`conLasFuentes: { traer, veces }`), los puestos a la vez (`aLaVez`), lo que costaría con las consultas sueltas
-(`gastoPorLlamada`, en `gasto.ts`) y las tres funciones de pedir lo mismo (`mismoSitio`, `mismasFechas`,
-`mismoGrupo`); y el precio del alojamiento suelto se pide a cien como mucho (`ALOJAMIENTO_SUELTO.precios`). Sabido:
-«suele costar» enseña lo más que puede costar; las tandas de entradas a la vez no se ven con el caso inventado; el
-alojamiento mira de uno en uno. Del PM: si los gustos del alojamiento cuentan para pasar a un viaje. Lo siguiente: sus
-tres adversarios (sobre `git diff 627ac92..HEAD`) ya han mirado, sin bloqueantes (17.5), y sus arreglos están juntos
-(batería, 1.333): el informe, en [revisiones/bloque-17.md](revisiones/bloque-17.md). Lo que cambió y hay que saber: una
-consulta corta a los que trabajan al llegar al techo, como un viaje (`llevarConsulta`, en `motor.ts`); el tope de la
-caja de un sitio, `TROZOS_DE_UNA_CAJA`, en `agent/data/sitios.ts`; cada motor da `llamadas` y `llamadasComoMucho`, y
-de cara van `seat` y `seat_at_most`; una parada lleva `stop_reason`, de la lista cerrada `CLAVES_DE_PARADA`; la espera
-lleva `step` y, en qué ver, `cards` (el hueco `mientras` del motor); el conductor da `place_name` y el sitio lo pone
-la web con el buscador de lugares (`conElSitioElegido`, en la puerta); sus pruebas, en
-`tests/code/motores_arreglos.test.ts`, `motores_del_conductor.test.ts` y `motores_web.test.ts`.
+**Lo que se hizo el 1-dic.** Tres obras, cada una revisada y arreglada:
 
-**La tanda 10, los viajes de varias bases (bloque 15), empezada (1-dic).** Hecho y junto su suelo (15.1), con la
-batería en 1.249: la forma, en `agent/output/bases.ts` (con la receta de los puntos 15.2 a 15.8 en su cabecera;
-`viaje.ts` la vuelve a exportar), `agent/scripts/bases.ts` (`basesDeLaRuta`) y `agent/data/bases.ts` (los modos de un
-traslado y los topes de miradas firmados); en la web, `web/src/lib/bases.ts`; el caso inventado de tres bases, en
-`tests/cases/inventado/bases.ts` (`node tests/cases/inventado/bases.ts` graba su viaje para la web en seco); sus
-pruebas, en `tests/code/bases.test.ts`. Un viaje sin `porBases` se lee como de una base (`porBasesDe`,
-`maneraPorBasesDe`) y no cambia. La parada de varias bases de `investigar.ts` sigue hasta el 15.6. Pueden ir a la vez
-el 15.2, el 15.3, el 15.4, el 15.5 y el 15.8; el 15.6 va detrás del 15.4, y el 15.7 detrás del 15.6. En obra, cada uno en su rama
-(`claude/eldorado-15-2-traslados`, `15-3-llegar-y-volver`, `15-4-dormir-por-base`, `15-5-dias-por-base` y
-`15-8-web-de-bases`): el 15.3, el 15.4 y el 15.5 no enganchan su paso en `investigar.ts`; lo hace el 15.6, que quita
-la parada. Junta la pieza del 15.3 (batería, 1.256): `agent/scripts/llegar_y_volver.ts` y
-`agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun(run, viaje, f.transporte, { desde })` deja
-`llegar_y_volver.json` con `porBases`, `busqueda`, `billetes`, `palancas` y `avisos`); para el 15.6: va justo después
-de la ruta, `open_jaw` y `route_order` de `agent/data/palancas.ts` tienen que dejar de decir que esperan, y la captura
-tiene que casar con una de las dos puntas. Junta la pieza del 15.4 (batería, 1.269): `agent/launcher/dormir_por_base.ts` (con
-su receta para el 15.6 en la cabecera: `dormirPorBase`, `busquedaDelViaje`, `prepararLosMirados`) y
-`agent/scripts/dormir_por_base.ts` (`losMirados`, `cribarPorBase`); `prepararMirar` acepta `estancias`. Junta la pieza del 15.5 (batería, 1.281): `agent/launcher/dias_por_base.ts`
-(`traerSitiosPorBase`, `piezasDeLosSitiosPorBase`, `materialDeLosSitiosPorBase`, `repartirLosDiasPorBase`),
-`agent/scripts/sitios_por_base.ts` y `ritmo_por_base.ts`; la puerta 9 y el contrato del del día a día (DI10) saben de
-bases. Para el 15.6: `pedirLaTablaDeCaminos` tiene que añadir el punto de cada base, el aviso de demasiado lejos no
-vale con varias bases, y tras cada paso de estos hay que llamar a `contar(run)`. Junto el 15.2 (batería, 1.292), ya
-enganchado en el paso de la ruta: `agent/scripts/traslados.ts` (`medirTraslados`, `elMasRapido`, `conLosFerris`) y
-`agent/launcher/traslados.ts` (`trasladosDeLaRuta`, que guarda `traslados.json`); la puerta 3 y el contrato del de
-la ruta (RU9) saben de medio día (`MEDIO_DIA_DE_TRASLADO`). Para el 15.6: el coste del coche y del transporte es
-null, así que el total de una manera que los elija no los suma y lo dice aparte. Junto el 15.8 (batería, 1.321): la web de
-varias bases, en `web/src/lib/bases.ts` (`repartirPorBases`, `cuentasPorBase`, `trasladoDelDia`), la página del
-plan, `Mapa.tsx` (la capa de los traslados) y `Pantallas.tsx`; sus pruebas, en `tests/code/bases_web.test.ts`. El 15.6 ya los engancha.
+- **El bloque 17, los motores sueltos.** Su informe, en [revisiones/bloque-17.md](revisiones/bloque-17.md).
+- **El bloque 15, los viajes de varias bases.** Un viaje de varias bases ya no se para después de la ruta: llega hasta
+  el viaje montado, se cierra y tiene su guía. Cuatro adversarios (los tres del bloque y uno de seguridad sobre
+  compartir) y un bloqueante, arreglado: el viaje compartido de varias bases no repartía los días como el dueño. Su
+  informe, en [revisiones/bloque-15.md](revisiones/bloque-15.md).
+- **Compartir un viaje (11.5)**, revisado por un adversario de seguridad y arreglado, sin nada grave; con varias bases,
+  en la misma revisión del bloque 15.
 
-**El 15.6, junto (1-dic): un viaje de varias bases ya no se para** (batería, 1.339). El recorrido de varias bases vive
-en `agent/launcher/varias_bases.ts` (`hastaLaBusqueda`, `losDiasPorBase`, `porBasesDelRun`, `montarLaTablaPorBases`,
-`conTuVuelo`), y `investigar.ts` solo lo llama con más de una base; la tabla, en `agent/scripts/tabla_por_bases.ts`;
-las puertas 6 y la del que explica, y sus contratos (CR11, EX11), saben de bases; `palancasDelViaje` en
-`agent/data/palancas.ts`; la captura casa con una punta (`casaConUnaPunta`). Sus pruebas, en
-`tests/code/varias_bases.test.ts`, con `tests/cases/inventado/varias_bases.ts`. Para el 15.7, que es lo que queda del
-bloque: el presupuesto con varias bases deja «no se sabe» en llegar a donde duermes y en moverte allí, y los traslados
-no suman; cerrar está bloqueado (`not_now`) y la guía con él; faltan los alojamientos tuyos, lo pedido desde la ficha,
-reusar las miradas y ampliar los sitios, por base; cambiar el alojamiento o el billete de una base lo rehace todo; y la
-web reparte todavía los días ella sola: lo que cabe en el día del traslado está en `dias.json` del run
-(`porBase.topes`), no en la forma del viaje. Después, sus tres adversarios (sobre `git diff cbc3b42..HEAD`, sin lo del
-bloque 17).
+**Dónde vive cada pieza nueva: los motores sueltos (bloque 17).**
 
-**El 15.7, su primera mitad, junta (1-dic)** (batería, 1.368): moverte allí por base (`agent/scripts/capa_moverse.ts`,
-con `entreBases`, y la norma RM6 del de moverse), el presupuesto con su parte `transfers` y lo de cada base
-(`agent/scripts/presupuesto.ts`, `camaDelDia`), cerrar un viaje de varias bases (`agent/scripts/cierre.ts`,
-`agent/launcher/cerrar.ts`, ya sin `not_now`) y la guía base a base (`agent/scripts/guia.ts`, `cuaderno.ts`, la puerta
-10); el ferri que llega tarde, `conElFerriDeAhora` en `varias_bases.ts`. Sus pruebas, en
-`tests/code/capas_por_base.test.ts`, con `tests/cases/inventado/capas_por_base.ts`. La segunda mitad, abajo.
+- Lo común (17.1): `agent/launcher/motor.ts` (con su receta en la cabecera) y `motores.ts`; en la web,
+  `web/src/piezas/MotorSuelto.tsx`, `web/src/lib/motores.ts` y `usarMotores.ts`. Una sola manera de usar las fuentes
+  (`conLasFuentes: { traer, veces }`), los puestos a la vez (`aLaVez`), lo que costaría con las consultas sueltas
+  (`gastoPorLlamada`, en `gasto.ts`) y las tres funciones de pedir lo mismo (`mismoSitio`, `mismasFechas`,
+  `mismoGrupo`). Pruebas: `tests/code/motores.test.ts`.
+- Los requisitos (17.2): `agent/launcher/requisitos.ts` y `web/src/piezas/LosRequisitos.tsx`.
+- El alojamiento (17.3): `agent/launcher/alojamiento_suelto.ts`, `agent/output/alojamiento_suelto.ts` y
+  `web/src/piezas/DondeDormir.tsx`; el precio se pide a cien como mucho (`ALOJAMIENTO_SUELTO.precios`). Pruebas:
+  `tests/code/motor_alojamiento.test.ts`.
+- Las actividades (17.4): `agent/launcher/actividades.ts`, `web/src/piezas/LasActividades.tsx` y
+  `web/src/lib/actividades.ts`. Pruebas: `tests/code/actividades.test.ts`.
+- Lo que cambió con su revisión (17.5): una consulta corta a los que trabajan al llegar al techo, como un viaje
+  (`llevarConsulta`, en `motor.ts`); el tope de la caja de un sitio, `TROZOS_DE_UNA_CAJA`, en `agent/data/sitios.ts`;
+  cada motor da `llamadas` y `llamadasComoMucho`, y de cara van `seat` y `seat_at_most`; una parada lleva
+  `stop_reason`, de la lista cerrada `CLAVES_DE_PARADA`; la espera lleva `step` y, en qué ver, `cards` (el hueco
+  `mientras` del motor); el conductor da `place_name` y el sitio lo pone la web con el buscador de lugares
+  (`conElSitioElegido`, en la puerta). Pruebas: `tests/code/motores_arreglos.test.ts`,
+  `motores_del_conductor.test.ts` y `motores_web.test.ts`.
 
-**El 15.7, su segunda mitad, junta (1-dic): el bloque 15 está construido** (batería, 1.378). Cambiar una base sin
-rehacer las demás: lo pedido desde la ficha lleva `base` y se guarda por base (`porBase`), y al rehacer se copian las
-demás bases, los billetes y las miradas (`reutilizarMiradas` con `solo`; `LO_QUE_DEJA` lleva ya los archivos de varias
-bases); uno tuyo, en su base (`tuyo.ts`, `tuyo.base`); ampliar los sitios por base (`ampliarLosSitiosPorBase`); la
-forma gana `PorBases.deLaCasa` (de qué base es cada parada y cada alojamiento, y lo que tarda cada traslado), con la
-que la web reparte como la casa (`repartirElViaje`, en `agent/scripts/ritmo_por_base.ts`, que usa también
-`diasElegidos`); una parada movida que no cabe sale en `noSeMueven`. Sus pruebas, en
-`tests/code/cambiar_una_base.test.ts`. Lo siguiente: los tres adversarios del bloque 15 (sobre
-`git diff cbc3b42..HEAD`, sin lo de los motores sueltos), con el de la seguridad de compartir un viaje ya en marcha;
-sus arreglos; `revisiones/bloque-15.md`; y la hoja al día con el bloque 15 y el 11.5. Queda sabido: en la web no se
-elige la base de uno tuyo, el chat tampoco la pasa, y el rótulo del tope dice «toda la estancia».
+**Dónde vive cada pieza nueva: los viajes de varias bases (bloque 15).**
 
-**La revisión del bloque 15, hecha y arreglada (15.10, 1-dic)** (batería, 1.427). Cuatro adversarios: los tres del
-bloque 15 y uno de seguridad sobre compartir un viaje. Un bloqueante, arreglado: el viaje compartido de varias bases
-no repartía los días como el dueño. El informe, en [revisiones/bloque-15.md](revisiones/bloque-15.md). Lo que cambió y
-hay que saber: los sitios por base guardan con qué bases se trajeron y se vuelven a pedir si la ruta cambió; cada tuyo
-va a la base que le toca por dónde está (`losTuyosPorBase`); tu vuelo de ida se hereda si casa con una punta; una sola
-regla para los traslados, `cuentaDeLosTraslados` en `agent/output/bases.ts` (lo que se sabe suma, y las partes llevan
-`trasladosSinSumar`); la media de un vuelo entre bases va en `ModoMedido.media` y no suma; `BASES_COMO_MUCHO` (6) en
-`agent/data/bases.ts`, con su rojo en la puerta 3; el ferri que llega tarde pasa a ser el modo de la manera
-(`modosConLaTabla`); el conductor ve `bases.json` y sus acciones de una base llevan `base` (`deUnaBase`, y
-`base_needed` si falta); la foto compartida lleva `deLaCasa`; el traslado se pinta con `web/src/piezas/Traslado.tsx`,
-y lo elegido, con `conLoTuyo` en `web/src/lib/lo_tuyo.ts`. Sus pruebas: `rehacer_por_base`, `traslados_que_suman`,
-`conductor_de_bases` y las de compartir. Lo siguiente: la hoja al día con el bloque 15 y el 11.5 (rama
-`claude/eldorado-15-biblias`), y la tanda 11, que gasta y espera el sí del PM.
+- La forma (15.1): `agent/output/bases.ts` (con la receta de los puntos 15.2 a 15.8 en su cabecera; `viaje.ts` la
+  vuelve a exportar). Un viaje sin `porBases` se lee como de una base (`porBasesDe`, `maneraPorBasesDe`) y no cambia.
+  `PorBases.deLaCasa` dice de qué base es cada parada y cada alojamiento, y lo que tarda cada traslado. Una sola regla
+  para los traslados, `cuentaDeLosTraslados` (lo que se sabe suma, y las partes llevan `trasladosSinSumar`); la media
+  de un vuelo entre bases va en `ModoMedido.media` y no suma. Los números, en `agent/data/bases.ts` (los modos de un
+  traslado, los topes de miradas, `MEDIO_DIA_DE_TRASLADO`, `BASES_COMO_MUCHO`, con su rojo en la puerta 3);
+  `agent/scripts/bases.ts` (`basesDeLaRuta`). En la web, `web/src/lib/bases.ts`. El caso inventado de tres bases, en
+  `tests/cases/inventado/bases.ts` (`node tests/cases/inventado/bases.ts` graba su viaje para la web en seco).
+  Pruebas: `tests/code/bases.test.ts`.
+- Los traslados (15.2), enganchados en el paso de la ruta: `agent/scripts/traslados.ts` (`medirTraslados`,
+  `elMasRapido`, `conLosFerris`) y `agent/launcher/traslados.ts` (`trasladosDeLaRuta`, que guarda `traslados.json`);
+  la puerta 3 y el contrato del de la ruta (RU9) saben de medio día. El coste del coche y del transporte es null.
+- Llegar y volver (15.3): `agent/scripts/llegar_y_volver.ts` y `agent/launcher/llegar_y_volver.ts`
+  (`llegarYVolverDelRun(run, viaje, f.transporte, { desde })` deja `llegar_y_volver.json` con `porBases`, `busqueda`,
+  `billetes`, `palancas` y `avisos`); `open_jaw` y `route_order` en `agent/data/palancas.ts`, con
+  `palancasDelViaje`; la captura casa con una punta (`casaConUnaPunta`).
+- Dormir por base (15.4): `agent/launcher/dormir_por_base.ts` (`dormirPorBase`, `busquedaDelViaje`,
+  `prepararLosMirados`) y `agent/scripts/dormir_por_base.ts` (`losMirados`, `cribarPorBase`); `prepararMirar` acepta
+  `estancias`.
+- Los días por base (15.5): `agent/launcher/dias_por_base.ts` (`traerSitiosPorBase`, `piezasDeLosSitiosPorBase`,
+  `materialDeLosSitiosPorBase`, `repartirLosDiasPorBase`, `ampliarLosSitiosPorBase`), `agent/scripts/sitios_por_base.ts`
+  y `ritmo_por_base.ts` (`repartirElViaje`, que usa `diasElegidos`, y `noSeMueven` para la parada movida que no cabe);
+  la puerta 9 y el contrato del del día a día (DI10) saben de bases. Los sitios por base guardan con qué bases se
+  trajeron y se vuelven a pedir si la ruta cambió.
+- Las tres maneras (15.6): el recorrido vive en `agent/launcher/varias_bases.ts` (`hastaLaBusqueda`,
+  `losDiasPorBase`, `porBasesDelRun`, `montarLaTablaPorBases`, `conTuVuelo`, y el ferri que llega tarde,
+  `conElFerriDeAhora`, que pasa a ser el modo de la manera, `modosConLaTabla`), y `investigar.ts` solo lo llama con
+  más de una base; la tabla, en `agent/scripts/tabla_por_bases.ts`; las puertas 6 y la del que explica, y sus
+  contratos (CR11, EX11), saben de bases. Pruebas: `tests/code/varias_bases.test.ts`, con
+  `tests/cases/inventado/varias_bases.ts`.
+- Lo demás por base (15.7): moverte allí (`agent/scripts/capa_moverse.ts`, con `entreBases`, y la norma RM6 del de
+  moverse); el presupuesto, con su parte `transfers` (`agent/scripts/presupuesto.ts`, `camaDelDia`); cerrar
+  (`agent/scripts/cierre.ts`, `agent/launcher/cerrar.ts`); la guía base a base (`agent/scripts/guia.ts`,
+  `cuaderno.ts`, la puerta 10). Cambiar una base sin rehacer las demás: lo pedido desde la ficha lleva `base` y se
+  guarda por base (`porBase`), y al rehacer se copian las demás bases, los billetes y las miradas
+  (`reutilizarMiradas` con `solo`; `LO_QUE_DEJA` lleva los archivos de varias bases). Uno tuyo, en su base
+  (`agent/launcher/tuyo.ts`, `tuyo.base`, `losTuyosPorBase`); tu vuelo de ida se hereda si casa con una punta.
+  Pruebas: `tests/code/capas_por_base.test.ts` (con `tests/cases/inventado/capas_por_base.ts`),
+  `cambiar_una_base.test.ts`, `rehacer_por_base`, `traslados_que_suman` y `conductor_de_bases`.
+- La web (15.8): `web/src/lib/bases.ts` (`repartirPorBases`, `cuentasPorBase`, `trasladoDelDia`), la página del plan,
+  `Mapa.tsx` (la capa de los traslados), `Pantallas.tsx`, el traslado en `web/src/piezas/Traslado.tsx` y lo elegido,
+  con `conLoTuyo` en `web/src/lib/lo_tuyo.ts`. Pruebas: `tests/code/bases_web.test.ts`.
+- El conductor ve `bases.json`, y sus acciones de una base llevan `base` (`deUnaBase`; `base_needed` si falta).
 
-**Compartir un viaje (11.5), junto (1-dic)** (batería, 1.357). En la casa: `agent/launcher/compartir.ts` (crear, ver,
+**Dónde vive cada pieza nueva: compartir un viaje (11.5).** En la casa, `agent/launcher/compartir.ts` (crear, ver,
 quitar y abrir; en la mesa, solo la huella del secreto: `compartidos/<huella>.json` y `compartido.json` de cada viaje),
-`agent/output/compartido.ts` (`fotoCompartida`, la foto de solo lectura, campo a campo), `agent/data/compartir.ts` (los
-30 días y las listas de lo que sale y lo que no) y el freno `compartidos` de `agent/data/frenos.ts`; sus rutas, en un
-bloque propio de la puerta: `POST /compartido`, antes de mirar ninguna sesión, y `/viajes/<id>/compartir`. En la web:
-`web/src/piezas/Compartir.tsx`, `ViajeCompartido.tsx` y `web/src/app/shared/` (el secreto va detrás de la almohadilla).
-Sus pruebas, en `tests/code/compartir.test.ts` y `compartir_web.test.ts`. Revisado por un adversario de seguridad y arreglado (batería, 1.386):
-el tope de la casa cuenta solo los fallos, y un secreto que abre se sirve siempre; sin cliente cuenta como `anonimo`;
-cada hoja de la foto pasa por `texto` o `numero`; la página guarda el secreto en la memoria de la pestaña y lo quita
-de la dirección; `/shared` lleva sus cabeceras en `web/next.config.mjs`; y el freno por cliente deja 600 aperturas
-buenas en 15 minutos, con 10 fallos.
+`agent/output/compartido.ts` (`fotoCompartida`, la foto de solo lectura, campo a campo, con `deLaCasa`; cada hoja pasa
+por `texto` o `numero`), `agent/data/compartir.ts` (los 30 días y las listas de lo que sale y lo que no) y el freno
+`compartidos` de `agent/data/frenos.ts` (600 aperturas buenas en 15 minutos por cliente, con 10 fallos; sin cliente
+cuenta como `anonimo`; el tope de la casa cuenta solo los fallos). Sus rutas, en un bloque propio de la puerta:
+`POST /compartido`, antes de mirar ninguna sesión, y `/viajes/<id>/compartir`. Sus acciones: `share_state`,
+`share_trip` (solo desde la web) y `unshare_trip`. En la web: `web/src/piezas/Compartir.tsx`, `ViajeCompartido.tsx` y
+`web/src/app/shared/` (el secreto va detrás de la almohadilla, se guarda en la memoria de la pestaña y se quita de la
+dirección); `/shared` lleva sus cabeceras en `web/next.config.mjs`. Pruebas: `tests/code/compartir.test.ts` y
+`compartir_web.test.ts`.
+
+**Lo sabido, sin arreglar.** En «Lo sabido, sin arreglar» de [revisiones/bloque-15.md](revisiones/bloque-15.md) y de
+[revisiones/bloque-17.md](revisiones/bloque-17.md); lo que es del PM, en sus «Lo que es del PM», y en violeta en la
+hoja. Del bloque 17, además: «suele costar» enseña lo más que puede costar; las tandas de entradas a la vez no se ven
+con el caso inventado; el alojamiento mira de uno en uno.
+
+**Lo que sigue.** La tanda 11, que gasta y espera el sí del PM; poner lo hecho en su servidor; y enseñarlo.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con
