@@ -155,8 +155,13 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   (`web/src/lib/alojamiento_suelto.ts`) y su pieza, con la lista y la ficha de cada uno como en un viaje
   (`web/src/piezas/DondeDormir.tsx`); en el mapa, cada uno con su precio. Se abre en `/plan?engine=lodging`. Sus
   pruebas, en `tests/code/motor_alojamiento.test.ts`.
-- **El de las actividades (17.4)**: declarado en `MOTORES` y en `ACCIONES`, sin construir. Entra con su archivo en
-  `agent/launcher/`, su línea en `motores.ts` y su pieza en la web, sin tocar lo común.
+- **El motor de las actividades (17.4)**: en la casa, `agent/launcher/actividades.ts` (`MOTOR_DE_LAS_ACTIVIDADES`, y
+  `llevarLasActividades`, que trae sus datos abiertos entre paso y paso); usa los pasos de la investigación sacados a
+  funciones en `investigar.ts` (los sitios, el del día a día, el de las entradas y los días) y, al pasar a un viaje,
+  `entradasDeUnaConsulta` (`capa_entradas.ts`). En la web, lo que pide, su vuelta a un viaje entero y su resultado con
+  la forma de un viaje (`web/src/lib/actividades.ts`) y su pieza, con tus días como en un viaje
+  (`web/src/piezas/LasActividades.tsx`, con `Dias` de `Pantallas.tsx`). Se abre en `/plan?engine=activities`. Sus
+  pruebas, en `tests/code/actividades.test.ts`.
 
 ## Lo que aún no existe
 

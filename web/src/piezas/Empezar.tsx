@@ -33,6 +33,42 @@ type Opcion<T> = { valor: T; texto: string };
 export const toquesDeBuscar = (i: number): string[] => Object.values(TEXTOS).map((x) => x.preguntas.buscasOpciones[i]);
 export const TODOS_LOS_TOQUES_DE_BUSCAR: string[] = Object.values(TEXTOS).flatMap((x) => x.preguntas.buscasOpciones);
 
+/** Lo que buscas, de unos toques: lo tocado en un idioma sigue tocado en otro. También en las actividades (17.4). */
+export function LoQueBuscas({
+  t,
+  buscas,
+  alCambiar,
+}: {
+  t: Textos;
+  buscas: string[];
+  alCambiar: (buscas: string[]) => void;
+}) {
+  const p = t.preguntas;
+  return (
+    <div className="toques" role="group" aria-label={p.buscas}>
+      <span className="rotulo">{p.buscas}</span>
+      <div className="cabecera__linea">
+        {p.buscasOpciones.map((o, i) => {
+          const suyos = toquesDeBuscar(i);
+          const tocado = buscas.some((b) => suyos.includes(b));
+          const sinEl = buscas.filter((b) => !suyos.includes(b));
+          return (
+            <button
+              key={o}
+              type="button"
+              className="toque"
+              aria-pressed={tocado}
+              onClick={() => alCambiar(tocado ? sinEl : [...sinEl, o])}
+            >
+              {o}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Una pregunta con sus respuestas, de las que se marca una. Sin marcar, el viajero aún no lo ha dicho. */
 export function Una<T extends string | boolean>(x: {
   titulo: string;
@@ -355,27 +391,7 @@ export function Empezar({ t, idioma, inicial, viaje, cuenta, alEmpezar, alVistaz
               ))}
             </select>
           </label>
-          <div className="toques" role="group" aria-label={p.buscas}>
-            <span className="rotulo">{p.buscas}</span>
-            <div className="cabecera__linea">
-              {p.buscasOpciones.map((o, i) => {
-                const suyos = toquesDeBuscar(i);
-                const tocado = r.buscas.some((b) => suyos.includes(b));
-                const sinEl = r.buscas.filter((b) => !suyos.includes(b));
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    className="toque"
-                    aria-pressed={tocado}
-                    onClick={() => pon({ buscas: tocado ? sinEl : [...sinEl, o] })}
-                  >
-                    {o}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <LoQueBuscas t={t} buscas={r.buscas} alCambiar={(buscas) => pon({ buscas })} />
           {r.destino.clase !== "city" && (
             <>
               <Una
@@ -486,7 +502,14 @@ export function QuienesViajan({
   r,
   pon,
   sinHabitaciones = false,
-}: Comun & { r: Respuestas; pon: (cambio: Partial<Respuestas>) => void; sinHabitaciones?: boolean }) {
+  sinPasaportes = false,
+}: Comun & {
+  r: Respuestas;
+  pon: (cambio: Partial<Respuestas>) => void;
+  sinHabitaciones?: boolean;
+  /** Para lo que cuesta entrar en un sitio no hace falta con qué pasaporte viajáis (17.4). */
+  sinPasaportes?: boolean;
+}) {
   const p = t.preguntas;
   const x = t.empezar;
   const [distintos, setDistintos] = useState(new Set(r.pasaportes ?? []).size > 1);
@@ -583,29 +606,31 @@ export function QuienesViajan({
           </div>
         )}
       </div>
-      <div className="toques" role="group" aria-label={x.pasaporte}>
-        <span className="rotulo">{x.pasaporte}</span>
-        <div className="cabecera__linea">
-          {distintos
-            ? Array.from({ length: viajeros }, (_, i) => (
-                <span key={i}>{elPais(r.pasaportes?.[i] ?? "", x.pasaporteDe(i + 1), (c) => elDe(i, c))}</span>
-              ))
-            : elPais(delPrimero, x.pasaporte, todos)}
-          {viajeros > 1 && (
-            <button
-              type="button"
-              className="toque"
-              aria-pressed={distintos}
-              onClick={() => {
-                if (distintos && delPrimero !== "") todos(delPrimero);
-                setDistintos(!distintos);
-              }}
-            >
-              {x.distintos}
-            </button>
-          )}
+      {!sinPasaportes && (
+        <div className="toques" role="group" aria-label={x.pasaporte}>
+          <span className="rotulo">{x.pasaporte}</span>
+          <div className="cabecera__linea">
+            {distintos
+              ? Array.from({ length: viajeros }, (_, i) => (
+                  <span key={i}>{elPais(r.pasaportes?.[i] ?? "", x.pasaporteDe(i + 1), (c) => elDe(i, c))}</span>
+                ))
+              : elPais(delPrimero, x.pasaporte, todos)}
+            {viajeros > 1 && (
+              <button
+                type="button"
+                className="toque"
+                aria-pressed={distintos}
+                onClick={() => {
+                  if (distintos && delPrimero !== "") todos(delPrimero);
+                  setDistintos(!distintos);
+                }}
+              >
+                {x.distintos}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

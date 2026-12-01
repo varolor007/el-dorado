@@ -5,7 +5,7 @@
 // Lo que se enseña es un viaje tuyo, traído de la casa, si la dirección lo pide (?trip=<id>); si no, el grabado.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Manera, Punto, Ritmo, Suceso, Vistazo as ElVistazo } from "../../../../../agent/output/viaje.ts";
+import type { Manera, Parada, Punto, Ritmo, Suceso, Vistazo as ElVistazo } from "../../../../../agent/output/viaje.ts";
 import { RITMOS } from "../../../../../agent/output/viaje.ts";
 import { puertaEntendido } from "../../../../../agent/gates/puerta_entendido.ts";
 import { respuestasDe, respuestasDeLoEntendido, type Respuestas } from "../../../../../agent/scripts/empezar.ts";
@@ -18,6 +18,8 @@ import { LosRequisitos } from "../../../piezas/LosRequisitos.tsx";
 import { DondeDormir } from "../../../piezas/DondeDormir.tsx";
 import { respuestasDeLaBusqueda } from "../../../lib/alojamiento_suelto.ts";
 import type { DelAlojamiento } from "../../../../../agent/output/alojamiento_suelto.ts";
+import { LasActividades, type VistaDeLasActividades } from "../../../piezas/LasActividades.tsx";
+import { respuestasDeLaConsulta as respuestasDeLasActividades } from "../../../lib/actividades.ts";
 import { motorDeLaWeb } from "../../../lib/motores.ts";
 import { respuestasDeLaConsulta, SIN_SITIO } from "../../../lib/requisitos.ts";
 import { Cargando } from "../../../piezas/Cargando.tsx";
@@ -112,6 +114,10 @@ export default function Planear() {
   const [etapa, setEtapa] = useState<Etapa>("mundo");
   // Un motor suelto (17.1): ?engine=requirements abre su pantalla, y &check=<n>, una consulta tuya.
   const [motor, setMotor] = useState<ElMotor | null>(null);
+  // Las actividades sueltas (17.4): sus días en el mapa, y el día y la parada que tienes abiertos.
+  const [vistaSuelta, setVistaSuelta] = useState<VistaDeLasActividades | null>(null);
+  const [diaSuelto, setDiaSuelto] = useState<number | null>(null);
+  const [paradaSuelta, setParadaSuelta] = useState<string | null>(null);
   // Lo que se pone en la barra al volver al mundo desde una consulta sin sitio del mapa: para buscarlo.
   const [enLaBarra, setEnLaBarra] = useState<{ texto: string; entrada: string; salida: string } | null>(null);
   // Lo que salió de una búsqueda del alojamiento suelto (17.3), para pintarlo en el mapa, y la ficha que abriste.
@@ -382,23 +388,32 @@ export default function Planear() {
       ),
     });
   };
-  const pinDeParada = (id: string, n: number | null, tenue = false, chica = false): void => {
-    const p = deParada.get(id);
+  const pinDeParada = (
+    id: string,
+    n: number | null,
+    tenue = false,
+    chica = false,
+    // Las de una consulta de las actividades (17.4) van con las suyas y abren su parada.
+    suelta: { de: Map<string, Parada>; abierta: string | null; alTocar: (id: string) => void } | null = null,
+  ): void => {
+    const p = (suelta?.de ?? deParada).get(id);
     if (!p) return;
+    const abierta = suelta === null ? parada : suelta.abierta;
+    const alTocar = suelta === null ? setParada : suelta.alTocar;
     marcas.push({
       id: `parada-${p.id}`,
       punto: p.punto,
-      encima: tenue ? 1 : parada === p.id ? 8 : 5,
+      encima: tenue ? 1 : abierta === p.id ? 8 : 5,
       pieza: (
         <div
           className={`pin-parada${tenue ? " pin-parada--tenue" : chica ? " pin-parada--chica" : ""}`}
-          data-activa={parada === p.id}
+          data-activa={abierta === p.id}
           title={p.nombre}
           role="button"
           tabIndex={0}
           style={p.foto && !tenue ? { backgroundImage: `url(${foto(p.foto.url, 128)})` } : undefined}
-          onClick={() => setParada(p.id)}
-          onKeyDown={(e) => e.key === "Enter" && setParada(p.id)}
+          onClick={() => alTocar(p.id)}
+          onKeyDown={(e) => e.key === "Enter" && alTocar(p.id)}
         >
           {p.foto ? null : p.nombre.slice(0, 1)}
           {n !== null && <span className="pin-parada__n">{n}</span>}
@@ -460,6 +475,34 @@ export default function Planear() {
     const puntos = d.lodgings.map((a) => a.punto);
     if (abierta !== undefined) camara = { centro: abierta.punto, cerca: 15.4 };
     else if (puntos.length > 0) camara = { encuadre: encuadreDe(puntos), cerca: 15.5 };
+  }
+  // Los días de una consulta de las actividades (17.4), como los de un viaje: sin dónde duermes.
+  if (etapa === "motor" && motor?.clave === "activities" && vistaSuelta !== null) {
+    const de = new Map(vistaSuelta.paradas.map((p) => [p.id, p]));
+    const suelta = {
+      de,
+      abierta: paradaSuelta,
+      alTocar: (id: string) => setParadaSuelta((actual) => (actual === id ? null : id)),
+    };
+    vistaSuelta.dias.forEach((d, i) => {
+      const puntos = d.paradas.flatMap((id) => de.get(id)?.punto ?? []);
+      if (diaSuelto !== null && i === diaSuelto) ruta = puntos;
+      else otrasRutas.push(puntos);
+      d.paradas.forEach((id, n) =>
+        pinDeParada(
+          id,
+          i === diaSuelto ? n + 1 : null,
+          diaSuelto !== null && i !== diaSuelto,
+          diaSuelto === null,
+          suelta,
+        ),
+      );
+    });
+    const delDia = diaSuelto === null ? null : (vistaSuelta.dias[diaSuelto] ?? null);
+    const aLaVista = (delDia?.paradas ?? vistaSuelta.dias.flatMap((d) => d.paradas)).flatMap(
+      (id) => de.get(id)?.punto ?? [],
+    );
+    if (aLaVista.length > 0) camara = { encuadre: encuadreDe(aLaVista), cerca: 15.5 };
   }
   if (etapa === "preguntas" && vistazoNuevo !== null) {
     vivos = vistazoNuevo.puntos.map((p) => p.punto);
@@ -720,6 +763,42 @@ export default function Planear() {
               const deLaConsulta = c === null ? null : respuestasDeLaBusqueda(c, { idioma, moneda });
               const pais = c === null ? r.destino.pais : (c.place?.country ?? null);
               aViajeEntero(deLaConsulta ?? (r.destino.nombre !== "" && motor.n === null ? r : null), pais);
+            }}
+            alVolver={cerrarMotor}
+          />
+        </Hoja>
+      )}
+      {etapa === "motor" && motor !== null && motor.clave === "activities" && (
+        <Hoja etiqueta={t.motores.partes[motor.clave] ?? motor.clave}>
+          <LasActividades
+            // Una consulta pedida es la misma pantalla aunque llegue su sitio; sin pedir, otro sitio empieza de nuevo.
+            key={
+              motor.n !== null
+                ? `consulta-${motor.n}`
+                : `${motor.r.destino.nombre}|${motor.r.entrada}|${motor.r.salida}`
+            }
+            {...comun}
+            inicial={motor.r}
+            n={motor.n}
+            dia={diaSuelto}
+            parada={paradaSuelta}
+            alDia={setDiaSuelto}
+            aLaParada={setParadaSuelta}
+            alPintar={setVistaSuelta}
+            alCambiar={(r) => setMotor((m) => (m === null || m.n !== null ? m : { ...m, r }))}
+            alConsulta={(c) => {
+              const deLaConsulta = respuestasDeLasActividades(c, idioma);
+              if (deLaConsulta !== null) setMotor((m) => (m === null || m.n !== c.n ? m : { ...m, r: deLaConsulta }));
+            }}
+            alPedida={(n, r) => {
+              setDiaSuelto(null);
+              setParadaSuelta(null);
+              abrirMotor({ clave: motor.clave, n, r });
+            }}
+            alOtraVez={(r) => abrirMotor({ clave: motor.clave, n: null, r })}
+            alEntero={(c, r) => {
+              const deLaConsulta = c === null ? null : respuestasDeLasActividades(c, idioma);
+              aViajeEntero(deLaConsulta ?? (r.destino.nombre !== "" ? r : null), c?.place?.country ?? r.destino.pais);
             }}
             alVolver={cerrarMotor}
           />

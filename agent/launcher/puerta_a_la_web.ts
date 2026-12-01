@@ -54,6 +54,10 @@
 //                                       noches y un grupo, sin un viaje ({ "where", "dates", "who", "tastes",
 //                                       "place", "ceiling" }); es tu botón
 //   GET    /alojamiento/<n>            cómo está esa búsqueda, y sus alojamientos
+//   POST   /actividades                el motor de las actividades, suelto (17.4): qué ver en un sitio en unas fechas,
+//                                       sin un viaje ({ "dates", "travellers", "looking_for", "pace", "language",
+//                                       "currency", "place" o "trip", "ceiling" }); es tu botón
+//   GET    /actividades/<n>            cómo está esa consulta, y sus días
 //   GET    /consultas                  tus consultas sueltas, de todos los motores (17.1), y lo que cuesta una
 //   GET    /chat                       lo hablado con el conductor (16.3): el de un viaje tuyo (`?trip=<id>`) o, sin
 //                                       él, el de sin viaje; si está contestando, y lo que ha gastado ese chat
@@ -230,6 +234,7 @@ import {
   type MotorSuelto,
 } from "./motor.ts";
 import { ANTES_DE_LLEVAR, construidos, motorSuelto } from "./motores.ts";
+import { llevarLasActividades } from "./actividades.ts";
 
 /** Lo más que pesa lo que manda la web en una petición, los viajes que puede tener un dueño y los que le escuchan. */
 export const PESO_DE_UNA_PETICION = 64 * 1024;
@@ -2035,7 +2040,11 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
    * `/<ruta del motor>/<n>`.
    */
   const pedirUnaConsulta =
-    (clave: string) =>
+    (
+      clave: string,
+      // Cómo se lleva, si su motor trae algo de fuera entre sus pasos (el de las actividades, 17.4); si no, lo común.
+      llevar?: (carpeta: string, lanzador: Lanzador, al: AlLlevarUnaConsulta) => Promise<unknown>,
+    ) =>
     (p: Peticion): Respuesta => {
       const motor = motorDeLaAccion(clave);
       const dueno = p.dueno;
@@ -2066,8 +2075,11 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       const carpeta = carpetaDeUnaConsulta(o.mesa, dueno, motor.datos, n);
       // Lo que el motor hace antes con las fuentes, sin gastar IA (17.3: el del alojamiento busca); después, lo común.
       const antes = ANTES_DE_LLEVAR[motor.datos.clave];
+      const al = { hoy, ...o.alLlevarLosRequisitos };
       const marcha = (antes === undefined ? Promise.resolve() : antes(carpeta, o.fuentes()))
-        .then(() => llevarConsulta(motor, carpeta, lanzador, { hoy, ...o.alLlevarLosRequisitos }))
+        .then(() =>
+          llevar === undefined ? llevarConsulta(motor, carpeta, lanzador, al) : llevar(carpeta, lanzador, al),
+        )
         .then(() => undefined)
         .catch(() => undefined)
         .finally(() => {
@@ -2096,6 +2108,38 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       if (c === null) throw NO_HAY();
       return { estado: 200, cuerpo: { check: c } };
     };
+
+  /**
+   * El sitio de una consulta de las actividades (17.4) cuando la pide el conductor, que no puede dar uno del mapa: el
+   * destino de un viaje tuyo (`trip`), sacado por el código de lo entendido de ese viaje, con su idioma y su moneda si
+   * no los dice. Sin sitio del mapa ni viaje, no hay dónde mirar.
+   */
+  const conElSitioDelViaje = (p: Peticion): Peticion => {
+    const cuerpo = objeto(p.cuerpo) ? p.cuerpo : {};
+    if (cuerpo.place != null) return p;
+    if (typeof cuerpo.trip !== "string") throw new Fallo(400, "no_place");
+    let e: Entendido;
+    try {
+      e = leerJson(join(leerViaje(cuerpo.trip, p.dueno, o.mesa).carpeta, "entendido.json")) as unknown as Entendido;
+    } catch {
+      throw NO_HAY();
+    }
+    const d = e.destination;
+    const place = {
+      name: d.name,
+      country: /^[A-Za-z]{2}$/.test(d.country) ? d.country : null,
+      kind: d.kind,
+      centre: d.centre,
+      box: d.box,
+    };
+    const suyo = { language: e.language, currency: e.currency, ...cuerpo, place };
+    return { ...p, cuerpo: suyo };
+  };
+  /** Pedir una consulta al motor de las actividades: lo común, con sus fuentes de datos abiertos entre sus pasos. */
+  const pedirLasActividades = (p: Peticion): Respuesta =>
+    pedirUnaConsulta("find_activities", (carpeta, lanzador, al) =>
+      llevarLasActividades(carpeta, lanzador, o.fuentes(), al),
+    )(conElSitioDelViaje(p));
 
   /**
    * Tus consultas sueltas, de todos los motores, de la más nueva a la más vieja (17.1), sin su resultado; y lo que
@@ -2259,6 +2303,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     requirements_state: unaConsulta("requirements_state"),
     search_lodging: pedirUnaConsulta("search_lodging"),
     lodging_search_state: unaConsulta("lodging_search_state"),
+    find_activities: pedirLasActividades,
+    activities_state: unaConsulta("activities_state"),
     list_checks: lasConsultas,
     find_own_lodging: encontrarElTuyo,
     add_own_lodging: anadirElTuyo,
@@ -2375,6 +2421,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     guide: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "guide-writer") } }),
     check_requirements: (p) => impactoDeUnaConsulta("check_requirements", p),
     search_lodging: (p) => impactoDeUnaConsulta("search_lodging", p),
+    find_activities: (p) => impactoDeUnaConsulta("find_activities", p),
   };
 
   /**

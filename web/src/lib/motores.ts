@@ -11,6 +11,7 @@ import { CLASES_DE_DESTINO } from "../../../agent/scripts/formas.ts";
 import type { SitioElegido } from "../../../agent/scripts/empezar.ts";
 import type { DeLosPapeles } from "../../../agent/output/viaje.ts";
 import type { DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
+import { actividadesQueValen, type DeLasActividades } from "./actividades.ts";
 
 /** Un motor, como lo ve la web: su ruta en la casa, su pantalla y lo que deja, de su fila en `MOTORES`. */
 export type MotorDeLaWeb = { clave: ClaveDeMotor; ruta: string; pantalla: string; deja: string; hecho: boolean };
@@ -76,6 +77,8 @@ export type Consulta = {
   papers?: DeLosPapeles | null;
   /** Lo del alojamiento (17.3): cada alojamiento con su ficha, como en un viaje, y lo que se quedó fuera. */
   lodgings?: DelAlojamiento | null;
+  /** Lo del de las actividades (17.4): sus días, con la forma de los de un viaje. */
+  activities?: DeLasActividades | null;
 };
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -120,6 +123,7 @@ export function consultaQueVale(x: unknown): Consulta | null {
     ...(objeto(x.lodgings) && Array.isArray(x.lodgings.lodgings) && objeto(x.lodgings.stay)
       ? { lodgings: x.lodgings as unknown as DelAlojamiento }
       : {}),
+    ...(objeto(x.activities) ? { activities: actividadesQueValen(x.activities) } : {}),
   };
 }
 
