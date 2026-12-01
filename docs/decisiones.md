@@ -1026,6 +1026,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   que cabe en un día de ese ritmo, o lo que ocupe el traslado cuando esté medido; y lo imprescindible, dos por noche de
   cada base. Del PM: el radio, y qué es medio día.
 
+- **Los traslados (15.2), juntos** (1-dic). Lo que decidió su sesión, a la vista del PM: medio día son 240 minutos de
+  puerta a puerta por el modo más rápido que se sepa; el ferri se rellena después de la ruta, cuando entrega el de
+  moverse, y no cuenta para el medio día; el coche y el transporte van sin precio, porque la fuente de rutas no lo da y
+  no se inventa; el transporte público solo cuenta con horarios de verdad, como dijo el PM el 24-nov; el avión se mide
+  de puerta a puerta, con hora y media en los aeropuertos y dos aeropuertos por base; si todo cabe, la ruta pasa a la
+  primera, sin un asiento de más; y el de la ruta recibe minutos y fuente, sin precios, como dice su contrato. Del PM:
+  esos números, y si el coche y el transporte llevan precio.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

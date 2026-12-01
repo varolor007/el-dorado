@@ -23,3 +23,18 @@ export const PARES_POR_PUNTA = 3;
 
 /** Y cuántos para la palanca de recorrer la ruta al revés, a cada punta, solo para las fechas del viaje. */
 export const PARES_AL_REVES = 1;
+
+// Los traslados (15.2): lo que el código mide entre dos bases seguidas, y lo más que puede durar uno.
+
+/**
+ * Medio día de traslado, en minutos de puerta a puerta por el modo más rápido que se sepa: lo más que puede durar ir
+ * de una base a la siguiente. Si no cabe, el de la ruta la rehace con los tiempos medidos. De partida, del PM.
+ */
+export const MEDIO_DIA_DE_TRASLADO = 240;
+
+/**
+ * El avión de un traslado: de cuántos sitios con vuelos se mira alrededor de cada base, cuántos pares se piden como
+ * mucho, y los minutos que se cuentan en los aeropuertos (llegar antes, embarcar, salir) para que el vuelo se mida de
+ * puerta a puerta, con lo de ir y volver de cada aeropuerto por la cuenta de la casa. De partida, del PM.
+ */
+export const VUELO_DE_UN_TRASLADO = { aeropuertos: 2, pares: 2, minutosEnLosAeropuertos: 90 };

@@ -195,6 +195,14 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   en `agent/data/dias.ts`; la puerta 9 con las bases, en `agent/gates/puerta_dias.ts`; y los pasos en el run (traer
   los sitios por base, lo que se le da al del día a día y los días con su puerta), en `agent/launcher/dias_por_base.ts`,
   todavía sin enganchar en la investigación. Sus pruebas, en `tests/code/dias_por_base.test.ts`.
+- **Los traslados (15.2)**: el paso de código que mide cada traslado entre dos bases seguidas, en coche, en
+  transporte, en avión y en ferri (`agent/scripts/traslados.ts`: `medirTraslados`, `elMasRapido`, `cabeEnMedioDia` y
+  `conLosFerris`, que pone el ferri de la página del de moverse); su sitio en la investigación, que mide la ruta
+  entregada antes de su puerta, lo guarda en el run (`traslados.json`) y se lo da al de la ruta en
+  `in/transfers.json` (`agent/launcher/traslados.ts`, con `trasladosDeLaRuta` para el 15.6); el tope de medio día y
+  lo del avión, en `agent/data/bases.ts`; y la puerta 3, con los traslados medidos (`agent/gates/puerta_ruta.ts`). El
+  transporte público suelto de la fuente de rutas, `camino` de `FuenteDeRutas` (`agent/scripts/caminos.ts`). Sus
+  fuentes de mentira, en `tests/cases/inventado/traslados.ts`; sus pruebas, en `tests/code/traslados.test.ts`.
 
 ## Lo que aún no existe
 

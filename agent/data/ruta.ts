@@ -11,7 +11,11 @@ export const CERCA_POR_ZONA = 8;
 /** Con más de una base, cada una lleva al menos estas noches. */
 export const NOCHES_POR_BASE = 2;
 
-export const MEDIOS = ["train", "bus", "car", "ferry", "flight"];
+/**
+ * En qué va un traslado de la ruta. `transit` es el transporte público que midió la casa sin decir cuál (15.2): el
+ * asiento lo copia de `in/transfers.json`.
+ */
+export const MEDIOS = ["train", "bus", "car", "ferry", "flight", "transit"];
 
 /** Lo más que mide el nombre de una base o de una zona, en letras. Lo dice también el contrato. */
 export const LETRAS_DE_UN_NOMBRE = 80;

@@ -50,7 +50,11 @@ su receta para el 15.6 en la cabecera: `dormirPorBase`, `busquedaDelViaje`, `pre
 (`traerSitiosPorBase`, `piezasDeLosSitiosPorBase`, `materialDeLosSitiosPorBase`, `repartirLosDiasPorBase`),
 `agent/scripts/sitios_por_base.ts` y `ritmo_por_base.ts`; la puerta 9 y el contrato del del día a día (DI10) saben de
 bases. Para el 15.6: `pedirLaTablaDeCaminos` tiene que añadir el punto de cada base, el aviso de demasiado lejos no
-vale con varias bases, y tras cada paso de estos hay que llamar a `contar(run)`. Del PM: cuántos
+vale con varias bases, y tras cada paso de estos hay que llamar a `contar(run)`. Junto el 15.2 (batería, 1.292), ya
+enganchado en el paso de la ruta: `agent/scripts/traslados.ts` (`medirTraslados`, `elMasRapido`, `conLosFerris`) y
+`agent/launcher/traslados.ts` (`trasladosDeLaRuta`, que guarda `traslados.json`); la puerta 3 y el contrato del de
+la ruta (RU9) saben de medio día (`MEDIO_DIA_DE_TRASLADO`). Para el 15.6: el coste del coche y del transporte es
+null, así que el total de una manera que los elija no los suma y lo dice aparte. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
