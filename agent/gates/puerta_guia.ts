@@ -19,11 +19,28 @@
 import { HORAS, DE_DINERO, LARGO_EN_LA_GUIA, MODOS_EN_UN_TEXTO, TOPES_DE_LA_GUIA } from "../data/guia.ts";
 import { avisosDe } from "../data/palabras.ts";
 import type { Viaje } from "../output/viaje.ts";
-import { convieneDelCuaderno, entradaDelCuaderno, fuentesDeAlli, type Cuaderno } from "../scripts/cuaderno.ts";
+import {
+  basesDelCuaderno,
+  convieneDelCuaderno,
+  duermesDe,
+  entradaDelCuaderno,
+  fuentesDeAlli,
+  type Cuaderno,
+} from "../scripts/cuaderno.ts";
+import { baseDelDia, maneraPorBasesDe, porBasesDe } from "../output/viaje.ts";
 import { entradaDe } from "../scripts/capas.ts";
 import { SIN_SABER } from "../scripts/formas.ts";
 import { andando } from "../tools/distancias.ts";
-import { capaQueVale, comerPorDias, modosDelViaje, moverseConAlgo, type ParaLaGuia } from "../scripts/guia.ts";
+import {
+  capaQueVale,
+  comerPorDias,
+  esDeVariasBases,
+  maneraDeLaGuia,
+  modosDelViaje,
+  moverseConAlgo,
+  vuelveDeLaManera,
+  type ParaLaGuia,
+} from "../scripts/guia.ts";
 import type { Rojo, Veredicto } from "./puerta_busqueda.ts";
 import { numerosDe, numerosDeMas, pegasDelTexto } from "./textos.ts";
 import { enlaceSinClaves } from "../tools/enlaces.ts";
@@ -256,6 +273,11 @@ export function puertaGuia(entrega: unknown, m: MaterialDeLaGuia): VeredictoDeLa
     ...(dado.stay.lodging === "unknown" ? [] : [dado.stay.lodging]),
     ...(dado.stay.zone === "unknown" ? [] : [dado.stay.zone]),
     ...(dado.stay.transport === "unknown" ? [] : [dado.stay.transport.from, dado.stay.transport.to]),
+    // Con varias bases (15.7): cada base, su alojamiento y su zona, y el billete de volver.
+    ...(dado.stay.transport_back === undefined || dado.stay.transport_back === "unknown"
+      ? []
+      : [dado.stay.transport_back.from, dado.stay.transport_back.to]),
+    ...(dado.stay.bases ?? []).flatMap((b) => [b.name, b.lodging, b.zone]),
     // Lo de allí que nombra el viaje: una zona o un mercado donde comer, un plato, un barrio; y de dónde se llega.
     ...dado.days.flatMap((d) => (d.eat ?? []).map((x) => x.name)),
     ...(dado.know ?? []).map((x) => x.name),
@@ -449,13 +471,57 @@ export function puertaCuaderno(c: Cuaderno, v: Viaje, version: number = v.versio
     if (f.pagina !== null && !direccionQueVale(f.pagina)) rojo(donde, "la página de la foto no es una dirección https");
   }
   // Cada precio y cada enlace, del viaje cerrado: los de ese día, si se cerró con su flujo; si no, los del viaje.
-  const precios = [
-    ...(c.duermes === null ? [] : [{ donde: "duermes.precio", p: c.duermes.precio, pieza: "lodging" as const }]),
-    ...(c.llegas === null ? [] : [{ donde: "llegas.precio", p: c.llegas.precio, pieza: "transport" as const }]),
+  // Con varias bases (15.7), cada pieza va por su ref: hay un alojamiento por base y dos billetes.
+  const manera = maneraDeLaGuia(v);
+  const varias = esDeVariasBases(v);
+  const refDe = (pieza: "lodging" | "transport"): string | undefined =>
+    !varias || manera === null
+      ? undefined
+      : pieza === "lodging"
+        ? manera.alojamiento
+        : (manera.transporte ?? undefined);
+  const precios: {
+    donde: string;
+    p: Cuaderno["reservas"][number]["precio"];
+    pieza: "lodging" | "transport";
+    ref?: string;
+  }[] = [
+    ...(c.duermes === null
+      ? []
+      : [{ donde: "duermes.precio", p: c.duermes.precio, pieza: "lodging" as const, ref: refDe("lodging") }]),
+    ...(c.llegas === null
+      ? []
+      : [{ donde: "llegas.precio", p: c.llegas.precio, pieza: "transport" as const, ref: refDe("transport") }]),
+    ...(c.vuelves == null
+      ? []
+      : [
+          {
+            donde: "vuelves.precio",
+            p: c.vuelves.precio,
+            pieza: "transport" as const,
+            ref: vuelveDeLaManera(v, manera)?.id ?? "",
+          },
+        ]),
+    ...(c.bases ?? []).flatMap((b, i) =>
+      b.duermes === null
+        ? []
+        : [
+            {
+              donde: `bases[${i}].duermes.precio`,
+              p: b.duermes.precio,
+              pieza: "lodging" as const,
+              ref:
+                (manera === null
+                  ? undefined
+                  : maneraPorBasesDe(v, manera).alojamientos.find((x) => x.base === b.id)?.alojamiento) ?? "",
+            },
+          ],
+    ),
     ...c.reservas.map((r, i) => ({
       donde: `reservas[${i}].precio`,
       p: r.precio,
       pieza: r.que === "stay" ? ("lodging" as const) : ("transport" as const),
+      ref: r.ref,
     })),
   ];
   for (const { donde, p } of precios)
@@ -484,8 +550,8 @@ export function puertaCuaderno(c: Cuaderno, v: Viaje, version: number = v.versio
       });
     if (c.total !== null) rojo("total", "lleva un total, y el viaje no se cerró con sus precios de ese día");
   } else {
-    for (const { donde, p, pieza } of precios) {
-      const suyo = cierre.precios.find((x) => x.pieza === pieza);
+    for (const { donde, p, pieza, ref } of precios) {
+      const suyo = cierre.precios.find((x) => x.pieza === pieza && (ref === undefined || x.ref === ref));
       if (suyo === undefined) {
         rojo(donde, "esa pieza no tiene precio en el viaje cerrado");
         continue;
@@ -516,10 +582,17 @@ export function puertaCuaderno(c: Cuaderno, v: Viaje, version: number = v.versio
     const segun = cierre.total.hoy === null ? "unknown" : "closing";
     if (c.total === null || c.total.total !== total || c.total.moneda !== cierre.moneda || c.total.segun !== segun)
       rojo("total", "no lleva el total del viaje cerrado");
-    for (const pieza of ["lodging", "transport"] as const) {
-      const suyos = cierre.enlaces.filter((e) => e.pieza === pieza);
+    // Una reserva por clase de pieza; con varias bases (15.7), una por pieza, por su ref.
+    const grupos: { pieza: "lodging" | "transport"; ref: string | null }[] = varias
+      ? cierre.precios.map((x) => ({ pieza: x.pieza as "lodging" | "transport", ref: x.ref }))
+      : [
+          { pieza: "lodging", ref: null },
+          { pieza: "transport", ref: null },
+        ];
+    for (const { pieza, ref } of grupos) {
+      const suyos = cierre.enlaces.filter((e) => e.pieza === pieza && (ref === null || e.ref === ref));
       const que = pieza === "lodging" ? "stay" : "transport";
-      const i = c.reservas.findIndex((r) => r.que === que);
+      const i = c.reservas.findIndex((r) => r.que === que && (ref === null || r.ref === ref));
       const r = c.reservas[i];
       if (r === undefined) {
         if (suyos.length > 0) rojo("reservas", "falta dónde se reserva una pieza que tiene sus enlaces");
@@ -528,7 +601,7 @@ export function puertaCuaderno(c: Cuaderno, v: Viaje, version: number = v.versio
       // El precio de otro vendedor, con el día en que se buscó: el de su oferta, o el del precio que se vio.
       const diaDeOtro = (x: { ref: string; url: string }): string =>
         v.alojamientos.find((a) => a.id === x.ref)?.otrasOfertas.find((o) => o.enlace === x.url)?.visto ?? antes;
-      const antes = cierre.precios.find((x) => x.pieza === pieza)?.antes.visto ?? "";
+      const antes = cierre.precios.find((x) => x.pieza === pieza && (ref === null || x.ref === ref))?.antes.visto ?? "";
       r.enlaces.forEach((e, j) => {
         const aqui = `reservas[${i}].enlaces[${j}]`;
         const x = suyos.find((y) => y.url === e.url);
@@ -554,6 +627,22 @@ export function puertaCuaderno(c: Cuaderno, v: Viaje, version: number = v.versio
     }
   }
   rojos.push(...rojosDeLoDeAlli(c, v));
+  // Las bases (15.7): las del viaje, en su orden, cada una con sus días, su alojamiento, cómo se llega desde la
+  // anterior y lo que te conviene en sus días; cada día, con su base. Sus precios se miran arriba, con los demás.
+  if (varias) {
+    // El precio de cada alojamiento se mira arriba, con los demás: aquí, lo demás de cada base, del viaje.
+    const sinSuPrecio = { total: 0, moneda: "", visto: "", segun: "seen" as const, otraHabitacion: false };
+    const debe = basesDelCuaderno(v, manera, (a) => duermesDe(a, sinSuPrecio), moverseConAlgo(capaQueVale(v.moverse)));
+    const sinPrecio = (xs: NonNullable<Cuaderno["bases"]>): unknown =>
+      xs.map((b) => ({ ...b, duermes: b.duermes === null ? null : { ...b.duermes, precio: null } }));
+    if (c.bases === undefined || !igual(sinPrecio(c.bases), sinPrecio(debe)))
+      rojo("bases", "no son las bases del viaje cerrado: sus días, dónde se duerme, cómo se llega o lo que conviene");
+    const { bases } = porBasesDe(v);
+    c.dias.forEach((d, i) => {
+      if (d.base !== baseDelDia(bases, d.fecha)) rojo(`dias[${i}].base`, "no es la base de ese día");
+    });
+    if (c.conviene != null) rojo("conviene", "con varias bases, lo que te conviene va base a base");
+  } else if (c.bases !== undefined) rojo("bases", "el viaje duerme en un solo sitio");
   if (precios.length > 0 && (c.preciosDel === null || Number.isNaN(Date.parse(c.preciosDel))))
     rojo("preciosDel", "lleva precios y no dice de cuándo son");
   const avisos = avisosDe(v.idioma);

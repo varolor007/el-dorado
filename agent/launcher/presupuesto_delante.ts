@@ -102,7 +102,8 @@ export function presupuestoParaElAsiento(p: Presupuesto, por: "way" | "row"): Re
   return {
     what:
       "The whole budget, worked out by the house: lodging and getting there, plus tickets, getting around there and " +
-      "getting from where you land to where you sleep. Meals are apart, per person and per day. A total adds only " +
+      "getting from where you land to where you sleep; with several bases, also the transfers from one base to the " +
+      "next. Meals are apart, per person and per day. A total adds only " +
       "what is known; `unknown_items` says how many things in it are not known; `other_currency` is not added.",
     [por === "way" ? "ways" : "rows"]: p.maneras.map((m) => ({
       [por]: m.manera,

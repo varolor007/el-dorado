@@ -28,12 +28,21 @@ import { puertaCierre, type MaterialDelCierre } from "../gates/puerta_cierre.ts"
 import { puertaDelOrden } from "../gates/puerta_explica.ts";
 import { conTuTransporte } from "../scripts/otro_transporte.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
-import type { Cierre, ComprobacionDeEnlace, EnlaceDeReserva, MANERAS, Viaje } from "../output/viaje.ts";
+import {
+  porBasesDe,
+  type Cierre,
+  type ComprobacionDeEnlace,
+  type EnlaceDeReserva,
+  type MANERAS,
+  type Viaje,
+} from "../output/viaje.ts";
 import {
   enlacesDeLasEntradas,
   enlacesSinComprobar,
   llegadaDe,
+  loQueNoSeVuelveAPedir,
   mapasDe,
+  trasladosDelCierre,
   paraElOrden,
   piezasDe,
   pideSeguir,
@@ -107,6 +116,8 @@ type DeLosPrecios = {
   dados: Record<string, DeHoy>;
   llegada: ParaLaLlegada;
   alojamiento: DelAlojamiento;
+  /** Con varias bases (15.7), lo que sabe el run de cada alojamiento, por su id. */
+  alojamientos?: Record<string, DelAlojamiento>;
   /** Si lo que cambió pide el sí del viajero antes de seguir. */
   pide?: boolean;
   /** Cuándo se pidieron a las fuentes. */
@@ -134,10 +145,15 @@ export function elegir(
   const version = leerVersion(v);
   const viaje = version?.viaje as Viaje | undefined;
   if (version === null || viaje === undefined || v.ficha.version === null) throw new FalloAlCerrar("not_now");
-  // Cerrar un viaje de varias bases, con el precio de hoy de cada alojamiento en sus fechas, es del 15.7: hasta
-  // entonces no se cierra, y se dice como lo que todavía no se puede hacer.
-  if ((viaje.porBases?.bases.length ?? 1) > 1) throw new FalloAlCerrar("not_now");
   if (typeof manera !== "string" || !viaje.maneras.some((m) => m.id === manera)) throw new FalloAlCerrar("bad_way");
+  // Un viaje de varias bases se cierra con el alojamiento de cada base y sus billetes, los de su manera (15.7). Otro
+  // alojamiento u otro billete en una base todavía no: cambiarlos sin rehacer las demás es de la otra mitad del 15.7.
+  if (porBasesDe(viaje).bases.length > 1) {
+    const m = viaje.maneras.find((x) => x.id === manera)!;
+    if (tuyos.alojamiento != null && tuyos.alojamiento !== m.alojamiento) throw new FalloAlCerrar("bad_lodging");
+    if (tuyos.transporte != null && tuyos.transporte !== m.transporte) throw new FalloAlCerrar("bad_transport");
+    tuyos = { ...tuyos, alojamiento: undefined, transporte: undefined };
+  }
   const elegido: Elegido = {
     version: v.ficha.version,
     manera: manera as Elegido["manera"],
@@ -294,7 +310,10 @@ function elMismoVuelo(vuelos: Vuelo[], t: Viaje["transportes"][number]): Vuelo |
   return mismos.sort((a, b) => a.precio - b.precio)[0] ?? null;
 }
 
-/** Vuelve a pedir a su fuente el precio de cada pieza. Lo que falla no rompe nada: queda «no se sabe». */
+/**
+ * Vuelve a pedir a su fuente el precio de cada pieza. Lo que falla no rompe nada: queda «no se sabe». Con varias bases
+ * (15.7), cada alojamiento con las noches de su base, y cada billete, el de llegar y el de volver.
+ */
 async function preciosDeHoy(
   v: ViajeEnLaMesa,
   e: Elegido,
@@ -303,14 +322,28 @@ async function preciosDeHoy(
   f: FuentesDelCierre,
 ): Promise<DeLosPrecios> {
   const m = viaje.maneras.find((x) => x.id === e.manera)!;
+  const piezas = piezasDe(viaje, m);
   const dados: Record<string, DeHoy> = {};
-  if (f.alojamiento === undefined) dados[m.alojamiento] = "unknown";
-  else {
+  for (const pieza of piezas.filter((x) => x.pieza === "lodging")) {
+    const id = pieza.ref;
+    if (f.alojamiento === undefined) {
+      dados[id] = "unknown";
+      continue;
+    }
     try {
-      const estancia = estanciaDe(entendido);
-      const precios = await conTiempo(f.alojamiento.precios([m.alojamiento], estancia), ESPERA_A_LAS_FUENTES);
-      const p = precios.find((x) => x.id === m.alojamiento);
-      dados[m.alojamiento] =
+      const deLaBase = porBasesDe(viaje).bases.find((b) => b.id === pieza.base?.id);
+      const estancia =
+        pieza.base === undefined
+          ? estanciaDe(entendido)
+          : {
+              ...estanciaDe(entendido),
+              ...(deLaBase === undefined ? {} : { lat: deLaBase.punto.lat, lon: deLaBase.punto.lon }),
+              entrada: pieza.base.entrada,
+              salida: pieza.base.salida,
+            };
+      const precios = await conTiempo(f.alojamiento.precios([id], estancia), ESPERA_A_LAS_FUENTES);
+      const p = precios.find((x) => x.id === id);
+      dados[id] =
         p === undefined
           ? "gone"
           : {
@@ -321,52 +354,62 @@ async function preciosDeHoy(
               habitacion: p.habitacion,
             };
     } catch {
-      dados[m.alojamiento] = "unknown";
+      dados[id] = "unknown";
     }
   }
   let llega: Vuelo | null = null;
   const t = m.transporte === null ? undefined : viaje.transportes.find((x) => x.id === m.transporte);
-  if (t !== undefined) {
-    if (f.transporte === undefined) dados[t.id] = "unknown";
-    else {
-      try {
-        const vuelos = await conTiempo(
-          f.transporte.fechas({
-            origen: t.de,
-            destino: t.a,
-            ida: t.sale.slice(0, 10),
-            vuelta: t.vuelve === null ? null : t.vuelve.slice(0, 10),
-            moneda: t.precio.moneda,
-            mercado: (entendido.origin?.country ?? "").toLowerCase(),
-          }),
-          ESPERA_A_LAS_FUENTES,
-        );
-        llega = elMismoVuelo(vuelos, t);
-        const viajeros = viaje.adultos + viaje.ninos.length;
-        dados[t.id] =
-          llega === null
-            ? "gone"
-            : {
-                precio: {
-                  total: paraElGrupo(llega, viajeros),
-                  moneda: llega.moneda,
-                  vendedor: llega.aerolinea,
-                  visto: llega.visto,
-                  enlace: llega.enlace,
-                },
-                cancelable: null,
-                noches: null,
-                guardado: llega.guardado,
-              };
-      } catch {
-        dados[t.id] = "unknown";
-      }
+  for (const pieza of piezas.filter((x) => x.pieza === "transport")) {
+    const b = viaje.transportes.find((x) => x.id === pieza.ref)!;
+    if (f.transporte === undefined) {
+      dados[b.id] = "unknown";
+      continue;
+    }
+    try {
+      const vuelos = await conTiempo(
+        f.transporte.fechas({
+          origen: b.de,
+          destino: b.a,
+          ida: b.sale.slice(0, 10),
+          vuelta: b.vuelve === null ? null : b.vuelve.slice(0, 10),
+          moneda: b.precio.moneda,
+          mercado: (entendido.origin?.country ?? "").toLowerCase(),
+        }),
+        ESPERA_A_LAS_FUENTES,
+      );
+      const mismo = elMismoVuelo(vuelos, b);
+      if (b.id === t?.id) llega = mismo;
+      const viajeros = viaje.adultos + viaje.ninos.length;
+      dados[b.id] =
+        mismo === null
+          ? "gone"
+          : {
+              precio: {
+                total: paraElGrupo(mismo, viajeros),
+                moneda: mismo.moneda,
+                vendedor: mismo.aerolinea,
+                visto: mismo.visto,
+                enlace: mismo.enlace,
+              },
+              cancelable: null,
+              noches: null,
+              guardado: mismo.guardado,
+            };
+    } catch {
+      dados[b.id] = "unknown";
     }
   }
   const alojamiento = delRun(v, e.version, m.alojamiento);
+  const varias = piezas.some((x) => x.base !== undefined);
+  const alojamientos = varias
+    ? Object.fromEntries(
+        piezas.filter((x) => x.pieza === "lodging").map((x) => [x.ref, delRun(v, e.version, x.ref)] as const),
+      )
+    : undefined;
   return {
     dados,
     alojamiento,
+    ...(alojamientos === undefined ? {} : { alojamientos }),
     llegada: {
       hayTransporte: t !== undefined,
       sale: llega?.sale ?? t?.sale ?? null,
@@ -392,7 +435,10 @@ function montar(
   const piezas = piezasDe(viaje, m);
   // La edad de cada precio se mide cuando se cierra de verdad, no cuando se pulsó.
   const precios = piezas.map((x) => precioDeHoy(x, p.dados[x.ref] ?? "unknown", cuando));
-  const enlaces: EnlaceDeReserva[] = enlacesSinComprobar(viaje, m, precios, p.alojamiento).map((x) => ({
+  // Los traslados de varias bases que se saben no se vuelven a pedir: van en el total igual que se vieron (15.7).
+  const fijo = loQueNoSeVuelveAPedir(viaje, m);
+  const traslados = trasladosDelCierre(viaje, m, comprobados);
+  const enlaces: EnlaceDeReserva[] = enlacesSinComprobar(viaje, m, precios, p.alojamiento, p.alojamientos).map((x) => ({
     ...x,
     comprobado: comprobados[x.url] ?? "unchecked",
   }));
@@ -404,16 +450,17 @@ function montar(
     alojamiento: m.alojamiento,
     transporte: m.transporte,
     moneda: m.moneda,
-    total: { antes: m.total, hoy: totalDeHoy(precios) },
+    total: { antes: m.total, hoy: totalDeHoy(precios, fijo) },
     precios,
-    subida: { pide: pideSeguir(precios, m.total), sigue },
+    subida: { pide: pideSeguir(precios, m.total, fijo), sigue },
     enlaces,
-    mapas: mapasDe(viaje, m.alojamiento),
+    mapas: mapasDe(viaje, m.alojamiento, m),
     reservas: reservasDe(viaje, piezas, precios, comprobados),
     papeles: plazosDe(viaje),
     sinConfirmar: sinConfirmarDe(viaje, precios, enlaces, llegada),
     llegada,
     entradaDesde: p.alojamiento.entradaDesde,
+    ...(porBasesDe(viaje).bases.length > 1 ? { traslados } : {}),
     sinFrases: null,
   };
   return { cierre, piezas };
@@ -457,9 +504,17 @@ export function cierreDeCara(
     const { e, viaje } = delElegido(v, c.carpeta);
     const p = leer<DeLosPrecios>(c.carpeta, "precios.json");
     const { cierre } = montar(viaje, e, p, {}, false, momentoDe(c.carpeta, e));
+    const piezas = piezasDe(
+      viaje,
+      viaje.maneras.find((x) => x.id === e.manera)!,
+    );
     cara.prices = cierre.precios.map((x) => ({
       piece: x.pieza,
       ref: x.ref,
+      // Con varias bases, de qué base es cada alojamiento (15.7): lo que cambió se dice base a base.
+      ...(piezas.find((y) => y.ref === x.ref)?.base === undefined
+        ? {}
+        : { base: piezas.find((y) => y.ref === x.ref)!.base!.id }),
       seen: x.antes.total,
       today: x.hoy?.total ?? null,
       change: x.cambio,
@@ -608,7 +663,14 @@ export async function llevarElCierre(
     guardarJson(
       join(carpeta, "enlaces.json"),
       // Los de las piezas, y los de las entradas que hay que reservar, en su orden (14.7).
-      await comprobarLosEnlaces([...cierre.enlaces.map((x) => x.url), ...enlacesDeLasEntradas(viaje)], o.fuentes),
+      await comprobarLosEnlaces(
+        [
+          ...cierre.enlaces.map((x) => x.url),
+          ...enlacesDeLasEntradas(viaje),
+          ...(cierre.traslados ?? []).flatMap((x) => x.enlace ?? []),
+        ],
+        o.fuentes,
+      ),
     );
   }
   const comprobados = leer<Record<string, ComprobacionDeEnlace>>(carpeta, "enlaces.json");

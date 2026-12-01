@@ -274,6 +274,9 @@ export function puertaMoverse(v: unknown, p: ParaMoverse): Veredicto {
       x.from_base === x.to_base
     )
       rojo(donde, "no va de una base de la ruta a otra, por su id (RM6)");
+    // De una base a la que va después en la ruta (15.7): es el traslado que se hace, y el único que se enseña.
+    else if (p.bases.indexOf(x.to_base) !== p.bases.indexOf(x.from_base) + 1)
+      rojo(donde, "no va de una base a la siguiente de la ruta, en su orden (RM6)");
     modo(x.mode, `${donde}.mode`);
     minutos(x.minutes, `${donde}.minutes`);
     precios(x.prices, `${donde}.prices`);

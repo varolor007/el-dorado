@@ -4,10 +4,18 @@
 import { entera } from "./palabras.ts";
 
 /**
- * Las partes que se suman: dormir, llegar (el transporte del viaje), llegar de donde se aterriza a donde se duerme,
- * moverse allí y las entradas. Las comidas no son una parte: van aparte, como una horquilla por día.
+ * Las partes que se suman: dormir, llegar (el transporte del viaje), los traslados de una base a otra (solo en un viaje
+ * de varias bases, 15.7), llegar de donde se aterriza a donde se duerme, moverse allí y las entradas. Las comidas no
+ * son una parte: van aparte, como una horquilla por día.
  */
-export const PARTES_DEL_PRESUPUESTO = ["lodging", "transport", "arrival", "getting_around", "tickets"] as const;
+export const PARTES_DEL_PRESUPUESTO = [
+  "lodging",
+  "transport",
+  "transfers",
+  "arrival",
+  "getting_around",
+  "tickets",
+] as const;
 export type ParteDelPresupuesto = (typeof PARTES_DEL_PRESUPUESTO)[number];
 
 /** De dónde sale una parte: un precio con su fuente, una cuenta del código con precios con fuente, o no se sabe. */

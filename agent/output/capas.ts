@@ -118,6 +118,20 @@ export type Billete = {
   fuente: FuenteDeUnDato;
 };
 
+/**
+ * Cómo se va de una base a la siguiente, en un viaje de varias (15.7), tal como lo dice el de moverse con su página:
+ * por sus ids, la manera, lo que tarda y lo que cuesta. Lo que cuenta en el total de cada traslado es de los traslados
+ * medidos (`porBases.traslados`); esto se enseña al lado, con su fuente.
+ */
+export type DeBaseABase = {
+  deBase: string;
+  aBase: string;
+  modo: ModoDeMoverse;
+  minutos: number | null;
+  precios: PrecioDeCapa[] | null;
+  fuente: FuenteDeUnDato;
+};
+
 export type DeMoverse = {
   llegar: ManeraDeLlegar[];
   /** Si no hay ninguna manera de llegar a donde se duerme, por qué; si la hay, null. */
@@ -127,6 +141,8 @@ export type DeMoverse = {
   pagos: { clase: ClaseDePago; fuente: FuenteDeUnDato }[];
   /** Si hace falta coche, en un viaje por una región; null si no se sabe. */
   coche: { haceFalta: boolean; fuente: FuenteDeUnDato } | null;
+  /** De una base a la siguiente, en un viaje de varias bases (15.7). Uno de una base, o de antes, no lo trae. */
+  entreBases?: DeBaseABase[];
   falta: FaltaDeUnaCapa | null;
 };
 
@@ -192,6 +208,11 @@ export type ParteDelPresupuesto = {
   fuentes: FuenteDeUnDato[];
   faltan: number;
   aparte: Importe[];
+  /**
+   * En un viaje de varias bases (15.7), lo de cada base, en su orden: dormir y moverse allí se cuentan base a base. Su
+   * total, null si no se sabe nada de esa base. Un viaje de una base no lo trae.
+   */
+  porBase?: { base: string; total: number | null; faltan: number }[];
 };
 
 /** El presupuesto de una manera: sus partes, su total con lo que se sabe, cuántas cosas faltan y lo de otra moneda. */
@@ -352,6 +373,20 @@ export function pegasDeMoverse(m: DeMoverse, zonas: readonly string[] | null = n
     if (typeof m.coche?.haceFalta !== "boolean") pegas.push({ donde: "moverse.coche", que: "no dice si hace falta" });
     pegasDeLaFuente(m.coche?.fuente, "moverse.coche", pegas);
   }
+  if (m.entreBases !== undefined) {
+    if (!esLista(m.entreBases)) pegas.push({ donde: "moverse.entreBases", que: "no es una lista" });
+    else
+      m.entreBases.forEach((x, i) => {
+        const donde = `moverse.entreBases[${i}]`;
+        if (typeof x?.deBase !== "string" || typeof x?.aBase !== "string" || x.deBase === x.aBase)
+          pegas.push({ donde, que: "no va de una base a otra" });
+        if (!MODOS_DE_MOVERSE.includes(x?.modo)) pegas.push({ donde, que: "no dice la manera, de la lista" });
+        if (x?.minutos !== null && !(esNumero(x?.minutos) && x.minutos > 0))
+          pegas.push({ donde, que: "los minutos no son un número" });
+        pegasDeLosPrecios(x?.precios, `${donde}.precios`, pegas);
+        pegasDeLaFuente(x?.fuente, donde, pegas);
+      });
+  }
   const llenas = m.llegar.length + m.transportes.length + m.billetes.length + m.pagos.length + (m.coche ? 1 : 0);
   pegasDeLaFalta(m.falta, llenas, "moverse", pegas);
   return pegas;
@@ -465,6 +500,23 @@ export function pegasDelPresupuesto(p: Presupuesto, maneras: readonly string[], 
         !x.aparte.every((a) => esNumero(a?.importe) && esMoneda(a.moneda) && a.moneda !== m.moneda)
       )
         pegas.push({ donde: aqui, que: "lo de otra moneda no es un importe en otra moneda" });
+      if (x.porBase !== undefined) {
+        const bien =
+          Array.isArray(x.porBase) &&
+          x.porBase.every(
+            (b) =>
+              typeof b?.base === "string" &&
+              (b.total === null || esNumero(b.total)) &&
+              Number.isInteger(b.faltan) &&
+              b.faltan >= 0,
+          );
+        if (!bien) pegas.push({ donde: aqui, que: "lo de cada base no es una base con su total" });
+        else if (x.total !== null) {
+          const deLasBases = Math.round(x.porBase.reduce((s2, b) => s2 + (b.total ?? 0), 0) * 100) / 100;
+          if (Math.abs(deLasBases - x.total) > 0.01)
+            pegas.push({ donde: aqui, que: "lo de cada base no suma su total" });
+        }
+      }
       suma += x.total ?? 0;
       faltan += Number.isInteger(x.faltan) ? x.faltan : 0;
     });

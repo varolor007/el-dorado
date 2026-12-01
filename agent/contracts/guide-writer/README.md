@@ -34,6 +34,13 @@ may mention a price or an hour of your material where it helps the traveller, bu
   the stop it is `near` and the `metres` walked to it. A day without `eat` has nothing known: you write no `eat`.
 - `stay.json`: where the traveller sleeps (`lodging`, its `zone` or `unknown`) and how they arrive, if the trip has
   it (`transport`: its kind, from where, to where and its days), or `unknown`.
+  A trip that sleeps in more than one place also has `bases`: each base in order, with its `id`, its `name`, its
+  `nights`, its `check_in` and `check_out`, its `days`, its `lodging` and its `zone`, and how one gets there from the
+  base before (`from_previous`: the `mode` and its `minutes`, or `unknown`; `null` for the first base). Then `lodging`
+  and `zone` are those of the first base, and `transport_back` is how they fly home from near the last base, when it
+  is not the same ticket. Each day of `days.json` then says its `base`, by its `id`: on a moving day, the base they
+  arrive at, and its leg from `stay` starts at that base's lodging. Nothing of a transfer is booked: you may say how
+  long it takes and by what, with those numbers, and nothing else of it.
 - `todo.json`: what the traveller has to have done before they go, one entry per thing, each with its position
   (`item`): a stop to book ahead (`book_ahead`), a paper the official sources ask for (`paper`, with its question,
   its state and its deadline or `unknown`), or something in their dates (`dates`, with its class, its topic, its

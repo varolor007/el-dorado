@@ -19,7 +19,18 @@ import type {
   Horario,
   PrecioDeCapa,
 } from "../output/capas.ts";
-import type { Alojamiento, Manera, Parada, Punto, Transporte, Viaje } from "../output/viaje.ts";
+import type { ModoDeTraslado } from "../data/bases.ts";
+import {
+  baseDelDia,
+  maneraPorBasesDe,
+  porBasesDe,
+  type Alojamiento,
+  type Manera,
+  type Parada,
+  type Punto,
+  type Transporte,
+  type Viaje,
+} from "../output/viaje.ts";
 import { caminosDe, trayectoEntre } from "../tools/caminos.ts";
 import { andando } from "../tools/distancias.ts";
 import { abreElDia, diaDeLaSemana, entradaDe } from "./capas.ts";
@@ -123,7 +134,26 @@ export type DiaParaLaGuia = {
   legs: TramoParaLaGuia[];
   /** Dónde se come ese día, si el viaje lo sabe (14.6). */
   eat?: ComerParaLaGuia[];
+  /** Con varias bases (15.7), la base de ese día, por su id: el día del traslado, la base a la que se llega. */
+  base?: string;
 };
+
+/** Una base del viaje, en la guía (15.7): sus noches, sus fechas, sus días, dónde se duerme y cómo se llega a ella. */
+export type BaseParaLaGuia = {
+  id: string;
+  name: string;
+  nights: number;
+  check_in: string;
+  check_out: string;
+  days: string[];
+  lodging: string | typeof SIN_SABER;
+  zone: string | typeof SIN_SABER;
+  /** De la base anterior: el modo que cuenta en el viaje y lo que tarda; en la primera, null. */
+  from_previous: { mode: ModoDeTraslado | typeof SIN_SABER; minutes: number | typeof SIN_SABER } | null;
+};
+
+/** Un billete de llegar o de volver, como se le da al que escribe. */
+export type BilleteParaLaGuia = { kind: string; from: string; to: string; out: string; back: string };
 
 /** Lo que hay que llevar hecho, por sus claves: el asiento lo cuenta, y el cuaderno pone su plazo. */
 export type CosaParaLaGuia =
@@ -156,7 +186,11 @@ export type ParaLaGuia = {
   stay: {
     lodging: string | typeof SIN_SABER;
     zone: string | typeof SIN_SABER;
-    transport: { kind: string; from: string; to: string; out: string; back: string } | typeof SIN_SABER;
+    transport: BilleteParaLaGuia | typeof SIN_SABER;
+    /** Con varias bases (15.7): el billete de volver, si es otro que el de llegar. */
+    transport_back?: BilleteParaLaGuia | typeof SIN_SABER;
+    /** Con varias bases (15.7): cada base, en su orden. `lodging` y `zone` son los de la primera. */
+    bases?: BaseParaLaGuia[];
   };
   todo: CosaParaLaGuia[];
   /** Cómo moverse allí, si el viaje lo sabe (14.6). */
@@ -184,6 +218,49 @@ export function deLaManera(v: Viaje, m: Manera | null): { duerme: Alojamiento | 
     llega: m.transporte === null ? null : (v.transportes.find((t) => t.id === m.transporte) ?? null),
   };
 }
+
+/** Si el viaje duerme en más de un sitio (15.7). */
+export const esDeVariasBases = (v: Viaje): boolean => porBasesDe(v).bases.length > 1;
+
+/**
+ * Lo de cada base de una manera, en su orden (15.7): la base, su alojamiento y cómo se llega desde la anterior (el
+ * traslado, con el modo que cuenta en la manera y lo que se sabe de él). Con una base, la suya, sin traslado.
+ */
+export function basesDeLaManera(
+  v: Viaje,
+  m: Manera | null,
+): {
+  base: ReturnType<typeof porBasesDe>["bases"][number];
+  duerme: Alojamiento | null;
+  traslado: ReturnType<typeof porBasesDe>["traslados"][number] | null;
+  modo: ModoDeTraslado | null;
+}[] {
+  const { bases, traslados } = porBasesDe(v);
+  const x = m === null ? null : maneraPorBasesDe(v, m);
+  return bases.map((base) => {
+    const id = x?.alojamientos.find((y) => y.base === base.id)?.alojamiento;
+    const traslado = traslados.find((t) => t.a === base.id) ?? null;
+    const modo = traslado === null ? null : (x?.traslados.find((y) => y.traslado === traslado.id)?.modo ?? null);
+    return { base, duerme: v.alojamientos.find((a) => a.id === id) ?? null, traslado, modo };
+  });
+}
+
+/** Dónde se duerme un día con una manera: con varias bases, el alojamiento de la base del día (15.7). */
+export function duermeElDia(v: Viaje, m: Manera | null, fecha: string): Alojamiento | null {
+  if (!esDeVariasBases(v)) return deLaManera(v, m).duerme;
+  const base = baseDelDia(porBasesDe(v).bases, fecha);
+  return basesDeLaManera(v, m).find((x) => x.base.id === base)?.duerme ?? null;
+}
+
+/** El billete de volver de una manera de varias bases, si es otro que el de llegar. */
+export function vuelveDeLaManera(v: Viaje, m: Manera | null): Transporte | null {
+  if (m === null || !esDeVariasBases(v)) return null;
+  const id = maneraPorBasesDe(v, m).vuelta;
+  return id === null || id === m.transporte ? null : (v.transportes.find((t) => t.id === id) ?? null);
+}
+
+const billeteParaLaGuia = (t: Transporte | null): BilleteParaLaGuia | typeof SIN_SABER =>
+  t === null ? SIN_SABER : { kind: t.clase, from: t.de, to: t.a, out: t.sale, back: t.vuelve ?? SIN_SABER };
 
 /** Las paradas de cada día, en su orden. Una parada que el día nombra y no existe es un viaje roto. */
 export function paradasDelDia(v: Viaje, i: number): Parada[] {
@@ -217,14 +294,17 @@ export function paraLaGuia(v: Viaje, e: Entendido | null, m: Manera | null, dice
   if (v.dias.length === 0) throw new Error("un viaje sin días no tiene guía");
   if (v.dias.length > TOPES_DE_LA_GUIA.dias) throw new Error("el viaje tiene más días de los que caben en una guía");
   const { duerme, llega } = deLaManera(v, m);
+  const varias = esDeVariasBases(v);
   const semana = new Map(diasDe(v.entrada, v.salida).days.map((d) => [d.date, d.weekday]));
   const comer = comerPorDias(v);
   const days = v.dias.map((d, i): DiaParaLaGuia => {
     const paradas = paradasDelDia(v, i);
     if (paradas.length > TOPES_DE_LA_GUIA.paradasPorDia) throw new Error(`el día ${d.fecha} tiene demasiadas paradas`);
     const legs: TramoParaLaGuia[] = [];
-    if (duerme !== null && paradas.length > 0)
-      legs.push({ from: "stay", to: paradas[0].id, ...tramoEntre(v, duerme.punto, paradas[0].punto) });
+    // Cada día sale de la cama de su base (15.7); con una, de la de siempre.
+    const cama = varias ? duermeElDia(v, m, d.fecha) : duerme;
+    if (cama !== null && paradas.length > 0)
+      legs.push({ from: "stay", to: paradas[0].id, ...tramoEntre(v, cama.punto, paradas[0].punto) });
     for (let j = 1; j < paradas.length; j++)
       legs.push({
         from: paradas[j - 1].id,
@@ -251,6 +331,7 @@ export function paraLaGuia(v: Viaje, e: Entendido | null, m: Manera | null, dice
       })),
       legs,
       ...(comer.porDia.has(d.fecha) ? { eat: comer.porDia.get(d.fecha)!.map(comerParaLaGuia) } : {}),
+      ...(varias ? { base: baseDelDia(porBasesDe(v).bases, d.fecha) ?? SIN_SABER } : {}),
     };
   });
   const noches = diasDe(v.entrada, v.salida).nights;
@@ -270,10 +351,29 @@ export function paraLaGuia(v: Viaje, e: Entendido | null, m: Manera | null, dice
     stay: {
       lodging: duerme?.nombre ?? SIN_SABER,
       zone: duerme?.zona ?? SIN_SABER,
-      transport:
-        llega === null
-          ? SIN_SABER
-          : { kind: llega.clase, from: llega.de, to: llega.a, out: llega.sale, back: llega.vuelve ?? SIN_SABER },
+      transport: billeteParaLaGuia(llega),
+      ...(varias
+        ? {
+            transport_back: billeteParaLaGuia(vuelveDeLaManera(v, m)),
+            bases: basesDeLaManera(v, m).map((x): BaseParaLaGuia => ({
+              id: x.base.id,
+              name: x.base.nombre,
+              nights: x.base.noches,
+              check_in: x.base.entrada,
+              check_out: x.base.salida,
+              days: [...x.base.dias],
+              lodging: x.duerme?.nombre ?? SIN_SABER,
+              zone: x.duerme?.zona ?? SIN_SABER,
+              from_previous:
+                x.traslado === null
+                  ? null
+                  : {
+                      mode: x.modo ?? SIN_SABER,
+                      minutes: x.traslado.modos.find((y) => y.modo === x.modo)?.minutos ?? SIN_SABER,
+                    },
+            })),
+          }
+        : {}),
     },
     todo: cosasQueLlevarHechas(v, days),
     ...conLoDeAlli(v, comer.sinDia),
@@ -479,10 +579,10 @@ export function cosasQueLlevarHechas(v: Viaje, days: DiaParaLaGuia[]): CosaParaL
   return cosas.slice(0, TOPES_DE_LA_GUIA.antes).map((c, i) => ({ ...c, item: i }));
 }
 
-/** Las horas del reloj que trae el viaje: solo las de su transporte, si las lleva. */
-export function horasDelViaje(llega: Transporte | null): string[] {
+/** Las horas del reloj que trae el viaje: solo las de su transporte, si las lleva (y las del de volver, si es otro). */
+export function horasDelViaje(llega: Transporte | null, vuelve: Transporte | null = null): string[] {
   const horas: string[] = [];
-  for (const cuando of [llega?.sale, llega?.vuelve]) {
+  for (const cuando of [llega?.sale, llega?.vuelve, vuelve?.sale]) {
     const h = /T(\d{2}):(\d{2})/.exec(cuando ?? "");
     if (h !== null) horas.push(`${Number(h[1])}:${h[2]}`);
   }

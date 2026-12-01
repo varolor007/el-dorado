@@ -9,6 +9,8 @@ import { pegasDelCierre } from "../output/viaje.ts";
 import {
   edadDe,
   llegadaDe,
+  loQueNoSeVuelveAPedir,
+  trasladosDelCierre,
   mapasDe,
   pideSeguir,
   plazosDe,
@@ -47,12 +49,21 @@ export function puertaCierre(v: Viaje, m: MaterialDelCierre): Veredicto {
   if (c === undefined) return { verde: false, rojos: [{ donde: "cierre", que: "el viaje no está cerrado" }] };
   for (const p of pegasDelCierre(c, v)) rojo(p.donde, p.que);
 
-  // Las noches, con las fechas: el precio de hoy del alojamiento es de esas noches, y los días caen dentro.
+  // Las noches, con las fechas: el precio de hoy del alojamiento es de esas noches (con varias bases, las de su base,
+  // 15.7), y los días caen dentro.
   const fechas = fechasDe(v.entrada, v.salida);
   if (fechas.length < 2) rojo("noches", "el viaje no tiene ni una noche");
-  for (const p of c.precios.filter((x) => x.pieza === "lodging" && x.hoy !== null))
-    if (p.noches === null || p.noches.entrada !== v.entrada || p.noches.salida !== v.salida)
-      rojo(`precios.${p.ref}`, "el precio de hoy del alojamiento no es de las noches del viaje");
+  for (const p of c.precios.filter((x) => x.pieza === "lodging" && x.hoy !== null)) {
+    const base = m.piezas.find((x) => x.ref === p.ref)?.base;
+    const [entrada, salida] = base === undefined ? [v.entrada, v.salida] : [base.entrada, base.salida];
+    if (p.noches === null || p.noches.entrada !== entrada || p.noches.salida !== salida)
+      rojo(
+        `precios.${p.ref}`,
+        base === undefined
+          ? "el precio de hoy del alojamiento no es de las noches del viaje"
+          : `el precio de hoy del alojamiento no es de las noches de su base ${base.id}`,
+      );
+  }
   for (const d of v.dias)
     if (!fechas.includes(d.fecha)) rojo("noches", `el día ${d.fecha} no es de las fechas del viaje`);
   if (v.dias.length > fechas.length) rojo("noches", "hay más días que fechas");
@@ -72,8 +83,11 @@ export function puertaCierre(v: Viaje, m: MaterialDelCierre): Veredicto {
       rojo(`precios.${p.ref}`, "un precio pasa de su edad máxima y se da por bueno");
     if (p.edad !== edad) rojo(`precios.${p.ref}`, "la edad del precio no es la que tiene");
   }
-  if (c.total.hoy !== totalDeHoy(c.precios)) rojo("total", "el total de hoy no es la suma de los precios de hoy");
-  if (c.subida.pide !== pideSeguir(c.precios, c.total.antes))
+  const manera = v.maneras.find((x) => x.id === c.manera);
+  const fijo = manera === undefined ? 0 : loQueNoSeVuelveAPedir(v, manera);
+  if (c.total.hoy !== totalDeHoy(c.precios, fijo))
+    rojo("total", "el total de hoy no es la suma de los precios de hoy y de los traslados que se saben");
+  if (c.subida.pide !== pideSeguir(c.precios, c.total.antes, fijo))
     rojo("subida", "lo que pide al viajero no casa con lo que cambió");
   if (c.subida.pide && !c.subida.sigue) rojo("subida", "un precio cambió mucho y el viajero no ha dicho que sigue");
 
@@ -113,7 +127,13 @@ export function puertaCierre(v: Viaje, m: MaterialDelCierre): Veredicto {
     rojo("papeles", "los plazos no son los de la tabla");
   if (conjunto(c.sinConfirmar) !== conjunto(sinConfirmarDe(v, c.precios, c.enlaces, c.llegada)))
     rojo("sinConfirmar", "lo que queda sin confirmar no es lo que sale de lo demás");
-  if (!igual(c.mapas, mapasDe(v, c.alojamiento))) rojo("mapas", "los enlaces de los mapas no son los del viaje");
+  if (!igual(c.mapas, mapasDe(v, c.alojamiento, manera)))
+    rojo("mapas", "los enlaces de los mapas no son los del viaje");
+  // Los traslados (15.7): los del viaje, por el modo de su manera, con su enlace como se vio. No se reserva ninguno.
+  if (manera !== undefined && c.traslados !== undefined) {
+    if (!igual(c.traslados, trasladosDelCierre(v, manera, m.comprobados)))
+      rojo("traslados", "los traslados no son los del viaje, con su enlace como se vio");
+  }
 
   return { verde: rojos.length === 0, rojos };
 }

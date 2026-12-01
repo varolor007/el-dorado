@@ -178,10 +178,11 @@ export function presupuestoQueSeEnsena(
 
 /**
  * Lo que te conviene para moverte, con tus días, tu grupo y donde duermes: la cuenta del presupuesto, entera. Su total
- * es el de «moverte allí» en las cuentas.
+ * es el de «moverte allí» en las cuentas. Con varias bases, base a base.
  */
-export function loQueTeConviene(viaje: Viaje, manera: Manera | undefined, dias: Dia[]) {
-  return cuentaDeMoverseDelViaje({ ...viaje, dias }, manera);
+export function loQueTeConviene(viaje: Viaje, manera: Manera | undefined, dias: Dia[], base?: string) {
+  // Con varias bases, la de una base (15.7): sus días, desde su cama.
+  return cuentaDeMoverseDelViaje({ ...viaje, dias }, manera, viaje.moverse, base);
 }
 
 /** Una horquilla de dinero: de cuánto a cuánto. */

@@ -3,9 +3,10 @@
 These rules win over the guide.
 
 - **GW1. Only the places of the trip.** The only proper names you may write are the names of the stops of
-  `in/days.json`, the destination and its country, the lodging and its zone of `in/stay.json`, the places of the
-  transport, the months and the weekdays, and the `name` of a place to eat, a dish or a neighbourhood of `eat` and of
-  `in/know.json`, and the `from_name` of `in/around.json`. A place that `about` mentions and that is not a stop of the
+  `in/days.json`, the destination and its country, the lodging and its zone of `in/stay.json` (and the name, the
+  lodging and the zone of each of its `bases`), the places of the transport, the months and the weekdays, and the
+  `name` of a place to eat, a dish or a neighbourhood of `eat` and of `in/know.json`, and the `from_name` of
+  `in/around.json`. A place that `about` mentions and that is not a stop of the
   trip is not yours to name: say what `about` says without it. No restaurant, café, street, shop or square that is not
   a stop or one of those names.
 - **GW2. Every number is copied from the numbers of the house.** The numbers of the house are the fields of your
@@ -14,9 +15,9 @@ These rules win over the guide.
   say what the sentence says without its number. Write numbers as numbers, not as words, so the house can check them.
 - **GW3. Only the prices and the clock times of your material.** A price only if it is an `amount` (or a `costs`
   `from` or `to`) of your material, with its currency; a clock time only if it is a time of the transport in
-  `in/stay.json`, an `opens`, `closes` or `until`. Nothing rounded, nothing added up, no price for the whole group. A
-  part of the day (`in the morning`, `at sunset`) is fine, from `best_time`. Without prices in your material, you
-  write no amount and no currency.
+  `in/stay.json` (also of `transport_back`), an `opens`, `closes` or `until`. Nothing rounded, nothing added up, no
+  price for the whole group. A part of the day (`in the morning`, `at sunset`) is fine, from `best_time`. Without
+  prices in your material, you write no amount and no currency.
 - **GW4. Nothing from memory.** What is not in your material is not written: no opening hours, no history, no
   queues, no tips, no "locals say". If you know the destination, you still write only what your material says.
 - **GW5. You do not promise.** Nothing is guaranteed, unmissable for sure, perfect or the best; nobody will love

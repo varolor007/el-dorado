@@ -537,6 +537,7 @@ const en = {
     parte: {
       lodging: "Sleeping",
       transport: "Getting there",
+      transfers: "From one base to the next",
       arrival: "From where you land to where you sleep",
       getting_around: "Getting around there",
       tickets: "Tickets",
@@ -2196,6 +2197,15 @@ const en = {
     noSeSabe: (partes: string[]) =>
       `Not known yet, and not added: ${new Intl.ListFormat("en", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo: string | null) => (modo === null ? "with no known way yet" : modo),
+    // Lo demás por base (15.7): moverte allí en cada una, de una a otra, el presupuesto, cerrar y sus mapas.
+    teConvieneEn: (nombre: string) => `What suits you best in ${nombre}`,
+    deUnaAOtra: "From one place to the next",
+    segunMoverse: "What the pages of the transport say, apart from the measured ways",
+    alojamientoEn: (alojamiento: string, base: string) => `${alojamiento}, in ${base}`,
+    noSeReserva: "Not booked: El Dorado does not book any move between places. Its link is there for you to look.",
+    mirarlo: "Where to look at it",
+    sinEnlace: "No link to look at it",
+    dondeDuermesEn: (nombre: string) => `Where you sleep in ${nombre}`,
   },
 };
 
@@ -2629,6 +2639,7 @@ const es: Textos = {
     parte: {
       lodging: "Dormir",
       transport: "Llegar",
+      transfers: "De una base a otra",
       arrival: "De donde llegas a donde duermes",
       getting_around: "Moverte allí",
       tickets: "Entradas",
@@ -4228,6 +4239,14 @@ const es: Textos = {
     noSeSabe: (partes) =>
       `Todavía no se sabe, y no se suma: ${new Intl.ListFormat("es", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo) => (modo === null ? "sin un modo sabido todavía" : modo),
+    teConvieneEn: (nombre) => `Lo que te conviene en ${nombre}`,
+    deUnaAOtra: "De un sitio al siguiente",
+    segunMoverse: "Lo que dicen las páginas del transporte, aparte de lo medido",
+    alojamientoEn: (alojamiento, base) => `${alojamiento}, en ${base}`,
+    noSeReserva: "Sin reservar: El Dorado no reserva ningún cambio de sitio. Su enlace está para que lo mires.",
+    mirarlo: "Dónde mirarlo",
+    sinEnlace: "Sin enlace para mirarlo",
+    dondeDuermesEn: (nombre) => `Dónde duermes en ${nombre}`,
   },
 };
 
