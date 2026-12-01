@@ -46,7 +46,11 @@ la parada. Junta la pieza del 15.3 (batería, 1.256): `agent/scripts/llegar_y_vo
 de la ruta, `open_jaw` y `route_order` de `agent/data/palancas.ts` tienen que dejar de decir que esperan, y la captura
 tiene que casar con una de las dos puntas. Junta la pieza del 15.4 (batería, 1.269): `agent/launcher/dormir_por_base.ts` (con
 su receta para el 15.6 en la cabecera: `dormirPorBase`, `busquedaDelViaje`, `prepararLosMirados`) y
-`agent/scripts/dormir_por_base.ts` (`losMirados`, `cribarPorBase`); `prepararMirar` acepta `estancias`. Del PM: cuántos
+`agent/scripts/dormir_por_base.ts` (`losMirados`, `cribarPorBase`); `prepararMirar` acepta `estancias`. Junta la pieza del 15.5 (batería, 1.281): `agent/launcher/dias_por_base.ts`
+(`traerSitiosPorBase`, `piezasDeLosSitiosPorBase`, `materialDeLosSitiosPorBase`, `repartirLosDiasPorBase`),
+`agent/scripts/sitios_por_base.ts` y `ritmo_por_base.ts`; la puerta 9 y el contrato del del día a día (DI10) saben de
+bases. Para el 15.6: `pedirLaTablaDeCaminos` tiene que añadir el punto de cada base, el aviso de demasiado lejos no
+vale con varias bases, y tras cada paso de estos hay que llamar a `contar(run)`. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en

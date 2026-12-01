@@ -1019,6 +1019,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   con cinco; un alojamiento no sale en dos bases; y una base sin cama, o con su puerta 4 en rojo, para el viaje. Del
   PM: ese reparto, y si un viaje de una base pasa también a dos mirados.
 
+- **Qué ver y tus días, por base (15.5), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión,
+  a la vista del PM: una sola llamada al del día a día, con las bases, y no una por base, que gastaría su contrato
+  cada vez; los sitios de cada base se piden con la fuente de siempre, de una base en una, alrededor de 30 km y 60 como
+  mucho; lo que queda lejos de todas las bases no se da a elegir; el día del traslado pierde medio día, la mitad de lo
+  que cabe en un día de ese ritmo, o lo que ocupe el traslado cuando esté medido; y lo imprescindible, dos por noche de
+  cada base. Del PM: el radio, y qué es medio día.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

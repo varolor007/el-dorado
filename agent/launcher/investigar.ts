@@ -578,7 +578,7 @@ async function pedirLaTablaDeCaminos(
 }
 
 /** La tabla de caminos del run, si se pidió y trae algo; un run de antes no la tiene. */
-function caminosDelRun(run: string): TablaDeCaminos | null {
+export function caminosDelRun(run: string): TablaDeCaminos | null {
   if (!hay(run, "caminos.json")) return null;
   const { tabla } = leer<DeLosCaminos>(run, "caminos.json");
   return tabla.caminos.length > 0 ? tabla : null;

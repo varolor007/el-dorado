@@ -34,9 +34,13 @@ test("el contrato nombra los minutos, las horas y lo de reservar que el código 
     assert.ok(entrega.includes("`" + valor + "`"), String(valor));
 });
 
-test("las normas del que elige los sitios van de la DI1 a la DI9, y el contrato dice lo que no ve", () => {
+test("las normas del que elige los sitios van de la DI1 a la DI10, y el contrato dice lo que no ve", () => {
   const codigos = [...leer("RULES.md").matchAll(/^- \*\*(DI\d+)\./gm)].map((m) => m[1]);
-  assert.deepEqual(codigos, ["DI1", "DI2", "DI3", "DI4", "DI5", "DI6", "DI7", "DI8", "DI9"]);
+  assert.deepEqual(codigos, ["DI1", "DI2", "DI3", "DI4", "DI5", "DI6", "DI7", "DI8", "DI9", "DI10"]);
+  // Con varias bases (15.5): cada sitio con su base, cada base con sus días y su día del traslado.
+  assert.match(leer("README.md"), /each place also has `base`/);
+  assert.match(leer("README.md"), /`transfer_day`/);
+  assert.match(leer("GUIDE.md"), /## 6\. When the trip has several bases/);
   // Lo que pide la puerta, lo dice el contrato: el largo de un porqué y de dónde salen sus números.
   assert.ok(leer("RULES.md").includes(`at most ${LARGO_DE_UN_TEXTO} characters`));
   assert.match(leer("RULES.md"), /A\s+number in a `why` is a number of the `name` or the `about`/);

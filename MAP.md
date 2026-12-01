@@ -187,6 +187,14 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   en `agent/launcher/dormir_por_base.ts` (con su receta en la cabecera); las cuentas (quién se mira, la nota de la zona
   con las paradas de cada base y juntar las búsquedas en una), en `agent/scripts/dormir_por_base.ts`. Todavía fuera
   del recorrido de la investigación: lo engancha el 15.6. Sus pruebas, en `tests/code/dormir_por_base.test.ts`.
+- **Qué ver y tus días, por base (15.5)**: los sitios alrededor de cada base, sin repetir y con la base de la que
+  queda más cerca cada uno, y cuántos se dan a elegir de cada una, en `agent/scripts/sitios_por_base.ts`
+  (`cajaAlrededor`, con su tope, `juntarPorBase`, `cuantosPorBase` y `sitiosParaElegirPorBase`); el reparto de los
+  días por base, con el día del traslado a medias, en `agent/scripts/ritmo_por_base.ts` (`repartirPorBases` y
+  `topeDelDiaDeTraslado`, sobre `repartir` de `ritmo.ts`, que acepta un tope por día); su radio de partida y su tope,
+  en `agent/data/dias.ts`; la puerta 9 con las bases, en `agent/gates/puerta_dias.ts`; y los pasos en el run (traer
+  los sitios por base, lo que se le da al del día a día y los días con su puerta), en `agent/launcher/dias_por_base.ts`,
+  todavía sin enganchar en la investigación. Sus pruebas, en `tests/code/dias_por_base.test.ts`.
 
 ## Lo que aún no existe
 
