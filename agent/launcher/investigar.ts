@@ -120,6 +120,7 @@ import {
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
 import { loPedidoDe, rehechoDe, tirarLoConservado } from "./rehacer.ts";
 import { pedidoALaRuta, tusSitiosDelRun } from "./ruta_y_sitios.ts";
+import { medirLosTrasladosDeLaRuta, trasladosParaLaRuta, trasladosQueVio } from "./traslados.ts";
 import { paradaTuya } from "../scripts/ruta_y_sitios.ts";
 import { entradasQueSeMiran } from "../scripts/impacto.ts";
 import { esUnPedidoDeEntradas } from "../scripts/dia_a_dia.ts";
@@ -377,7 +378,7 @@ function piezasDeLaRuta(run: string, viaje: Entendido): Pieza[] {
     { ruta: "days.json", contenido: json(diasDe(viaje.dates.check_in, viaje.dates.check_out)) },
     { ruta: "places.json", contenido: json(lugaresParaLaRuta(sitios)) },
     { ruta: "warnings.json", contenido: "[]" },
-    { ruta: "transfers.json", contenido: "[]" },
+    { ruta: "transfers.json", contenido: json(trasladosParaLaRuta(run)) },
     ...(pedido === null ? [] : [{ ruta: "request.json", contenido: json(pedido) }]),
   ];
 }
@@ -1236,12 +1237,16 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
         },
       ]);
     const noches = diasDe(viaje.dates.check_in, viaje.dates.check_out).nights;
+    // Con más de una base, sus traslados se miden antes de su puerta, que los mira con medio día (15.2).
+    const medida = await medirLosTrasladosDeLaRuta(run, viaje, lugares, { rutas: f.rutas, vuelos: f.transporte });
+    avisos.push(...(medida?.avisos ?? []));
+    const traslados = trasladosQueVio(run);
     const r = recoger<EntregaDeRuta>(
       run,
       "ruta",
       "route-planner",
       piezasDeLaRuta(run, viaje),
-      (e) => puertaRuta(e, { viaje, noches, lugares, traslados: [] }).rojos,
+      (e) => puertaRuta(e, { viaje, noches, lugares, traslados, ...(medida && { medidos: medida.medidos }) }).rojos,
     );
     if ("espera" in r) return espera(r.espera);
     if ("parado" in r) return para("route", "la ruta (puerta 3)", r.parado);

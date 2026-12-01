@@ -8,7 +8,7 @@ import { ESCALERA_DE_ENLACES, SITIOS_QUE_BASTAN } from "../data/dias.ts";
 import { abiertosDe } from "../tools/abiertos.ts";
 import { aviasales } from "../tools/fuentes/aviasales.ts";
 import { encendida } from "../tools/fuentes/enchufes.ts";
-import { CASILLAS_DE_UNA_MATRIZ, claveDeGeoapify, matrizDeCaminos } from "../tools/fuentes/geoapify.ts";
+import { caminoEntre, CASILLAS_DE_UNA_MATRIZ, claveDeGeoapify, matrizDeCaminos } from "../tools/fuentes/geoapify.ts";
 import { liteapi } from "../tools/fuentes/liteapi.ts";
 import { ofertasDeZona } from "../tools/fuentes/parallel.ts";
 import { SITIOS_DE_UNA_CLASE } from "../data/dia_a_dia.ts";
@@ -82,6 +82,8 @@ export function fuentesDeVerdad(hoy: Date = new Date()): Fuentes {
       nombre: "geoapify",
       casillasPorPedido: CASILLAS_DE_UNA_MATRIZ,
       matriz: (origenes, destinos, manera) => matrizDeCaminos(origenes, destinos, manera),
+      // Para los traslados entre bases (15.2): el transporte público, solo donde lo sepa con horarios de verdad.
+      camino: (de, a, manera) => caminoEntre(de, a, manera),
     };
   return fuentes;
 }

@@ -175,6 +175,14 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   web, `web/src/lib/bases.ts`. De mentira, el caso inventado de varias bases, `tests/cases/inventado/bases.ts`, que
   con `node tests/cases/inventado/bases.ts` se graba en la mesa como viaje grabado de la web. Sus pruebas, en
   `tests/code/bases.test.ts`.
+- **Los traslados (15.2)**: el paso de código que mide cada traslado entre dos bases seguidas, en coche, en
+  transporte, en avión y en ferri (`agent/scripts/traslados.ts`: `medirTraslados`, `elMasRapido`, `cabeEnMedioDia` y
+  `conLosFerris`, que pone el ferri de la página del de moverse); su sitio en la investigación, que mide la ruta
+  entregada antes de su puerta, lo guarda en el run (`traslados.json`) y se lo da al de la ruta en
+  `in/transfers.json` (`agent/launcher/traslados.ts`, con `trasladosDeLaRuta` para el 15.6); el tope de medio día y
+  lo del avión, en `agent/data/bases.ts`; y la puerta 3, con los traslados medidos (`agent/gates/puerta_ruta.ts`). El
+  transporte público suelto de la fuente de rutas, `camino` de `FuenteDeRutas` (`agent/scripts/caminos.ts`). Sus
+  fuentes de mentira, en `tests/cases/inventado/traslados.ts`; sus pruebas, en `tests/code/traslados.test.ts`.
 
 ## Lo que aún no existe
 
