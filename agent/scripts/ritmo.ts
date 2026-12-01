@@ -110,15 +110,21 @@ export function medirDia(orden: Parada[], c?: Caminos): { metros: number[]; minu
  * de una a otra, caben en un día entero. Es la misma regla que mira la puerta 9: el código no reparte un día que su
  * puerta rechazaría.
  */
-export function cabeElDia(orden: Parada[], c?: Caminos): boolean {
+export function cabeElDia(orden: Parada[], c?: Caminos, entero: number = DIA_ENTERO): boolean {
   const { tramos, minutos } = medirDia(orden, c);
-  return tramos.every((m) => m <= TRAYECTO_DE_UN_DIA) && minutos <= DIA_ENTERO;
+  return tramos.every((m) => m <= TRAYECTO_DE_UN_DIA) && minutos <= entero;
 }
 
 /** Si de donde se duerme a una parada se llega dentro de un día, con la manera que tenga sentido. */
 export function alAlcance(base: Punto, p: Parada, c?: Caminos): boolean {
   return trayectoEntre(base, p.punto, c).minutos <= TRAYECTO_DE_UN_DIA;
 }
+
+/**
+ * Lo que cabe en un día que no es entero (el del traslado, en un viaje de varias bases, 15.5): cuántas paradas, cuántos
+ * minutos de visita y cuántos en todo el día, con lo que se anda. Lo cuenta `ritmo_por_base.ts`.
+ */
+export type TopeDelDia = { paradas: number; minutos: number; entero: number };
 
 /** Lo que el viajero ha cambiado a mano: lo que quitó, lo que añadió de lo que se quedó fuera y lo que movió de día. */
 export type Cambios = { quitadas?: string[]; anadidas?: string[]; fijadas?: Record<string, number> };
@@ -133,7 +139,8 @@ export type Cambios = { quitadas?: string[]; anadidas?: string[]; fijadas?: Reco
  * de la casa. Con los días que se sabe que cierra cada parada (`cierra`, por su id, de las entradas), el código no la
  * pone un día que cierra: la pasa a otro, y si en ninguno de los que abre cabe, se queda fuera y dice que es porque
  * cierra. Lo que no se sabe no mueve nada. Lo que el viajero movió o añadió va donde él dijo: eso se avisa, no se
- * impide.
+ * impide. Con `topes`, por fecha, un día lleva menos que los demás (el del traslado): el código no le pone más de
+ * lo que cabe en él; sin ellos, todos los días son enteros, como siempre.
  */
 export function repartir(
   paradas: Parada[],
@@ -143,10 +150,12 @@ export function repartir(
   cambios: Cambios = {},
   tabla?: TablaDeCaminos | null,
   cierra: Readonly<Record<string, readonly string[]>> = {},
+  topes: Readonly<Record<string, TopeDelDia>> = {},
 ): Reparto {
   const c = caminosDe(tabla);
   const abre = (p: Parada, i: number): boolean => !(cierra[p.id] ?? []).includes(dias[i].fecha);
-  const cabe = CABE[ritmo];
+  const deSiempre: TopeDelDia = { ...CABE[ritmo], entero: DIA_ENTERO };
+  const cabeEnElDia = (i: number): TopeDelDia => topes[dias[i].fecha] ?? deSiempre;
   const quitadas = [...new Set(cambios.quitadas ?? [])].filter((id) => paradas.some((p) => p.id === id));
   const anadidas = cambios.anadidas ?? [];
   const fijadas = cambios.fijadas ?? {};
@@ -201,19 +210,21 @@ export function repartir(
       continue;
     }
     const porCercania = conParadas()
-      .map((z) => ({ i: z.i, d: dias[z.i], lejos: enLineaRecta(z.centro, p.punto) }))
+      .map((z) => ({ i: z.i, lejos: enLineaRecta(z.centro, p.punto) }))
       .sort((a, b) => a.lejos - b.lejos || a.i - b.i);
-    const hayHueco = (d: (typeof dias)[number]): boolean =>
-      d.paradas.length < cabe.paradas && d.minutos + p.minutos <= cabe.minutos;
-    const cabeEn = (d: (typeof dias)[number]): boolean =>
-      hayHueco(d) && cabeElDia(enOrden([...d.paradas, p], base, c), c);
+    const hayHueco = (i: number): boolean =>
+      dias[i].paradas.length < cabeEnElDia(i).paradas && dias[i].minutos + p.minutos <= cabeEnElDia(i).minutos;
+    const cabeEn = (i: number): boolean =>
+      hayHueco(i) && cabeElDia(enOrden([...dias[i].paradas, p], base, c), c, cabeEnElDia(i).entero);
+    // Un día que se abre de nuevo es entero, y cabe; uno con su tope (el del traslado) solo si cabe en él.
+    const sePuedeAbrir = (i: number): boolean => topes[dias[i].fecha] === undefined || cabeEn(i);
     // Lo mismo de siempre, pero solo entre los días que abre; y sin mirar si abre, para saber si es eso lo que falla.
     const buscar = (siAbre: boolean): { destino: number; abrir: number } => {
       const vale = (i: number): boolean => !siAbre || abre(p, i);
-      const abrir = porAbrir.findIndex(vale);
-      let destino = porCercania.find((x) => x.lejos <= SALTO && vale(x.i) && cabeEn(x.d))?.i ?? -1;
+      const abrir = porAbrir.findIndex((i) => vale(i) && sePuedeAbrir(i));
+      let destino = porCercania.find((x) => x.lejos <= SALTO && vale(x.i) && cabeEn(x.i))?.i ?? -1;
       if (destino < 0) destino = abrir < 0 ? -1 : porAbrir[abrir];
-      if (destino < 0 && p.imprescindible) destino = porCercania.find((x) => vale(x.i) && cabeEn(x.d))?.i ?? -1;
+      if (destino < 0 && p.imprescindible) destino = porCercania.find((x) => vale(x.i) && cabeEn(x.i))?.i ?? -1;
       return { destino, abrir: destino >= 0 && destino === porAbrir[abrir] ? abrir : -1 };
     };
     const { destino, abrir } = buscar(true);
@@ -221,7 +232,7 @@ export function repartir(
       // Si cabría un día que cierra, es que cierra; si en algún día había hueco, lo que falla es la distancia; si no,
       // es que los días están llenos.
       const cierraLosQueCaben = (cierra[p.id] ?? []).length > 0 && buscar(false).destino >= 0;
-      seQueda(p, cierraLosQueCaben ? "closed" : porCercania.some((x) => hayHueco(x.d)) ? "far" : "full");
+      seQueda(p, cierraLosQueCaben ? "closed" : porCercania.some((x) => hayHueco(x.i)) ? "far" : "full");
       continue;
     }
     if (abrir >= 0) porAbrir.splice(abrir, 1);

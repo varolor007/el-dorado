@@ -37,6 +37,8 @@ there are, leave places out and say which ones in `left_out`. Do not squeeze.
 The nights of the bases must add up to the nights of the trip: the house checks the sum. Order the bases so that
 nobody goes back the way they came. Say where the trip starts and where it ends. Between one base and the next there
 is a transfer: its duration comes from `in/transfers.json`, by its reference; if it is not there, it is `unknown`.
+When `in/transfers.json` has the same two bases, pick the fastest entry and copy it: no transfer longer than half a
+day (RU9).
 
 ## 5. Mark where to look for lodging
 

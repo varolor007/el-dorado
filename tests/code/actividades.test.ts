@@ -356,8 +356,17 @@ test("pedida por el conductor, espera el botón, y el sitio sale de tu viaje", a
     const yo = quien(ana);
     const id = (await pide("POST", "/viajes", ana, { understood: ENTENDIDO })).cuerpo.trip.id as string;
     const { language: _l, currency: _c, ...sinIdioma } = COMO_EL_VIAJE;
+    // Lo que buscas, pedido por el conductor: de la lista cerrada, como en un viaje (arreglo del bloque 17).
     const h = (await puerta.acciones.hacer("find_activities", yo, {
-      pedido: { ...sinIdioma, language: "es", currency: "EUR", trip: id, place: LUGAR, ceiling: 100 },
+      pedido: {
+        ...sinIdioma,
+        looking_for: ["Comer bien"],
+        language: "es",
+        currency: "EUR",
+        trip: id,
+        place: LUGAR,
+        ceiling: 100,
+      },
     })) as Extract<Hecho, { por: "your_button" }>;
     assert.equal(h.por, "your_button");
     assert.equal(lanzador.ordenes.length, 0, "nada se lanza sin tu botón");

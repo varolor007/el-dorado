@@ -396,7 +396,7 @@ export type Hecho = {
 };
 
 /** Un vuelo como lo enseña la web. El precio que se enseña es el de todos los que viajan, como el del alojamiento. */
-function transporteDe(id: string, v: Vuelo, viajeros: number): Transporte {
+export function transporteDe(id: string, v: Vuelo, viajeros: number): Transporte {
   return {
     id,
     clase: "flight",

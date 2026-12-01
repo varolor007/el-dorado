@@ -22,7 +22,13 @@ Al juntar el alojamiento con las actividades, lo común ganó una sola manera de
 `mismoGrupo`); y el precio del alojamiento suelto se pide a cien como mucho (`ALOJAMIENTO_SUELTO.precios`). Sabido:
 «suele costar» enseña lo más que puede costar; las tandas de entradas a la vez no se ven con el caso inventado; el
 alojamiento mira de uno en uno. Del PM: si los gustos del alojamiento cuentan para pasar a un viaje. Lo siguiente: sus
-tres adversarios (sobre `git diff 627ac92..HEAD`) ya han mirado; sus arreglos y su informe en `revisiones/bloque-17.md`.
+tres adversarios (sobre `git diff 627ac92..HEAD`) ya han mirado, sin bloqueantes (17.5). Sus arreglos, en obra en tres
+ramas: `claude/eldorado-17-arreglos-casa` (lo común, el techo con tandas a la vez, la caja sin tope, lo que costaría),
+`claude/eldorado-17-arreglos-web` (el carrusel en la espera de qué ver, los gustos al viaje, las claves sin frase) y
+`claude/eldorado-17-arreglos-conductor` (el sitio por su nombre con el buscador de lugares, las citas, la huella de un
+botón). Después: una pasada corta de la web con los campos nuevos de la casa (los dos números de lo que costaría, los
+que se quedan fuera con precio y el porqué de una parada), la hoja al día con el bloque 17, y el informe en
+`revisiones/bloque-17.md`.
 
 **La tanda 10, los viajes de varias bases (bloque 15), empezada (1-dic).** Hecho y junto su suelo (15.1), con la
 batería en 1.249: la forma, en `agent/output/bases.ts` (con la receta de los puntos 15.2 a 15.8 en su cabecera;
@@ -31,7 +37,24 @@ traslado y los topes de miradas firmados); en la web, `web/src/lib/bases.ts`; el
 `tests/cases/inventado/bases.ts` (`node tests/cases/inventado/bases.ts` graba su viaje para la web en seco); sus
 pruebas, en `tests/code/bases.test.ts`. Un viaje sin `porBases` se lee como de una base (`porBasesDe`,
 `maneraPorBasesDe`) y no cambia. La parada de varias bases de `investigar.ts` sigue hasta el 15.6. Pueden ir a la vez
-el 15.2, el 15.3, el 15.4, el 15.5 y el 15.8; el 15.6 va detrás del 15.4, y el 15.7 detrás del 15.6. Del PM: cuántos
+el 15.2, el 15.3, el 15.4, el 15.5 y el 15.8; el 15.6 va detrás del 15.4, y el 15.7 detrás del 15.6. En obra, cada uno en su rama
+(`claude/eldorado-15-2-traslados`, `15-3-llegar-y-volver`, `15-4-dormir-por-base`, `15-5-dias-por-base` y
+`15-8-web-de-bases`): el 15.3, el 15.4 y el 15.5 no enganchan su paso en `investigar.ts`; lo hace el 15.6, que quita
+la parada. Junta la pieza del 15.3 (batería, 1.256): `agent/scripts/llegar_y_volver.ts` y
+`agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun(run, viaje, f.transporte, { desde })` deja
+`llegar_y_volver.json` con `porBases`, `busqueda`, `billetes`, `palancas` y `avisos`); para el 15.6: va justo después
+de la ruta, `open_jaw` y `route_order` de `agent/data/palancas.ts` tienen que dejar de decir que esperan, y la captura
+tiene que casar con una de las dos puntas. Junta la pieza del 15.4 (batería, 1.269): `agent/launcher/dormir_por_base.ts` (con
+su receta para el 15.6 en la cabecera: `dormirPorBase`, `busquedaDelViaje`, `prepararLosMirados`) y
+`agent/scripts/dormir_por_base.ts` (`losMirados`, `cribarPorBase`); `prepararMirar` acepta `estancias`. Junta la pieza del 15.5 (batería, 1.281): `agent/launcher/dias_por_base.ts`
+(`traerSitiosPorBase`, `piezasDeLosSitiosPorBase`, `materialDeLosSitiosPorBase`, `repartirLosDiasPorBase`),
+`agent/scripts/sitios_por_base.ts` y `ritmo_por_base.ts`; la puerta 9 y el contrato del del día a día (DI10) saben de
+bases. Para el 15.6: `pedirLaTablaDeCaminos` tiene que añadir el punto de cada base, el aviso de demasiado lejos no
+vale con varias bases, y tras cada paso de estos hay que llamar a `contar(run)`. Junto el 15.2 (batería, 1.292), ya
+enganchado en el paso de la ruta: `agent/scripts/traslados.ts` (`medirTraslados`, `elMasRapido`, `conLosFerris`) y
+`agent/launcher/traslados.ts` (`trasladosDeLaRuta`, que guarda `traslados.json`); la puerta 3 y el contrato del de
+la ruta (RU9) saben de medio día (`MEDIO_DIA_DE_TRASLADO`). Para el 15.6: el coste del coche y del transporte es
+null, así que el total de una manera que los elija no los suma y lo dice aparte. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en

@@ -47,7 +47,15 @@ it is: for instance somewhere to swim, a place with live music or an easy walk f
 a place that is not in the list and you do not add it to `go`. Today the house keeps what you say is missing but
 does not yet look for it in other sources: it is not added to the trip.
 
-## 6. When there is a message
+## 6. When the trip has several bases
+
+If the bases of `in/route.json` have `days`, the trip sleeps in several places, and every place of `in/sights.json`
+has its `base`. You still choose over the whole list and give one `go` list, in order of importance for the whole
+trip. Keep in mind what each base can hold: a base with two nights and a transfer day holds less than one with five.
+Do not move a place to another base and do not mark as `must` more than a base's nights allow. The house spreads
+the `go` places of each base over that base's days only.
+
+## 7. When there is a message
 
 If `in/message.json` exists, the traveller already has these days and asks for a change in their words: «fewer
 museums», «a beach day», «something calmer on the second day». You do the same job as above, over the whole list,
@@ -65,7 +73,7 @@ with what they said as one more thing they want:
   you took out, what you brought in and what moved up, each with the reason from what they said. If what they asked
   for is not in the list, say so plainly, and put it in `missing` too.
 
-## 7. Self-critique
+## 8. Self-critique
 
 Before delivering: a `go` chosen for its fame and not for this traveller; a `why` that would fit any place; a place
 with two verdicts or with none; something you know from memory that is not in `in/`.

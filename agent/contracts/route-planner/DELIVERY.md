@@ -54,9 +54,10 @@ the pass this traveller wants to walk start here", "zones": [ ... ] }`
 
 `{ "from": "b2", "to": "b3", "minutes": 140, "by": "car", "source": "t5" }`
 
-`from` and `to` are base ids, one after the other in the order of the trip. `by` is `train`, `bus`, `car`, `ferry`
-or `flight`. `minutes` and `source` are copied from the entry of `in/transfers.json` you rely on: `source` is its
-reference. If `in/transfers.json` does not have it, both are `"unknown"`.
+`from` and `to` are base ids, one after the other in the order of the trip. `by` is `train`, `bus`, `car`, `ferry`,
+`flight` or `transit` (public transport, when the house measured it without saying which). `minutes`, `by` and
+`source` are copied from the entry of `in/transfers.json` you rely on, the one between those same two bases: `source`
+is its reference. If `in/transfers.json` does not have it, `minutes` and `source` are `"unknown"`.
 
 ## `entry` and `exit`
 

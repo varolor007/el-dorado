@@ -27,6 +27,12 @@ export type FuenteDeRutas = {
   /** Lo más que cabe en un pedido, en casillas. */
   casillasPorPedido: number;
   matriz: (origenes: Punto[], destinos: Punto[], manera: ManeraPedida) => Promise<(Tramo | null)[][]>;
+  /**
+   * Un camino suelto entre dos bases, en coche o en transporte público, para medir un traslado (15.2). Dice si es
+   * aproximado: el transporte público solo cuenta donde sale de horarios de verdad (el PM, 24-nov). Null si no hay
+   * camino. Si la fuente no lo sabe dar, no lo tiene, y el transporte público de un traslado no se sabe.
+   */
+  camino?: (de: Punto, a: Punto, manera: "car" | "transit") => Promise<(Tramo & { aproximado: boolean }) | null>;
 };
 
 /** Un par de puntos, en un sentido, con lo que los separa en línea recta. */

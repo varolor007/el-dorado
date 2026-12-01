@@ -18,8 +18,11 @@ after you, and it searches where you say.
   its kind, its position, how much is written about it (`popularity`: in how many languages it has an encyclopedia
   article) and a short description. The list is ordered by popularity and it is cut: it does not hold everything.
 - `warnings.json`: what is known about those dates (weather, holidays, events, closures). It may be an empty list.
-- `transfers.json`: travel times between places, each with its reference (`t1`, `t2`, and so on), when the house has
-  them. It may be an empty list.
+- `transfers.json`: the transfers the house measured between the bases of a route you delivered before, when it has
+  them. Each entry is one way of going that is known: its reference (`t1`, `t2`, and so on), the two bases it joins
+  (`from` and `to`, each with its `name` and the `anchors` of its zones), the `date` of the change, how (`by`), the
+  `minutes` door to door and where it comes from (`source`). The house measures after you deliver, so the first time
+  it is an empty list. It may be an empty list.
 - `request.json`, only when the traveller has said something about the route: what they said, each sentence as they
   wrote it (`traveller_said`, oldest first; `now` marks the one they just wrote), and the route they had
   (`route_before`: its shape, its bases with their nights and the names of their zones, and what was left out). Their
@@ -29,10 +32,17 @@ after you, and it searches where you say.
 
 If the trip needs more than one base, deliver the route it needs. Do not squeeze it into one base to make it fit:
 that would be another trip. Unless the traveller said they want one place (`several_places` is `false`): then it is
-one base, as the guide says. When `transfers.json` is empty you cannot know how long each transfer takes: put
-`unknown`, as RU3 says, and say so in `unknowns`. Today the house cannot yet measure transfers nor search lodging in
-more than one base: with a route of several bases it stops there and tells the traveller that it cannot plan that
-trip yet. That is the right outcome, and it is not a fault of yours.
+one base, as the guide says. When `transfers.json` does not have a transfer you cannot know how long it takes: put
+`unknown`, as RU3 says, and say so in `unknowns`.
+
+The house measures every transfer of the route you deliver, before checking it: by car and by public transport, by
+plane and, later, by ferry. A transfer takes half a day at most, door to door, by the fastest way known (RU9). If one
+does not fit, your route comes back to you with the measured times in `transfers.json`: change the bases or their
+order so that every transfer fits. A transfer nobody could measure is not your fault: the house says so.
+
+Today the house cannot yet search lodging in more than one base: with a route of several bases it stops after your
+route and tells the traveller that it cannot plan that trip yet. That is the right outcome, and it is not a fault of
+yours.
 
 ## What you do not see, and why
 

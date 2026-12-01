@@ -29,8 +29,9 @@
 //   límites, que aquí no hay. Se le vuelve a lanzar, que es una llamada. Lo que pasa son las entradas que se miraron
 //   de verdad, por sitio: lo que cuesta y cuándo abre un sitio en unas fechas, para un grupo, no depende de la ruta, y
 //   así lo reutiliza ya un run que rehace otro (14.7). Solo si el viaje pide lo mismo: el mismo sitio, las mismas
-//   fechas y el mismo grupo, comparados como en los otros motores (`motor.ts`), lo mismo que buscas y el mismo idioma,
-//   y la consulta tiene menos de los días de su tope. Los días se reparten otra vez, desde donde duermes.
+//   fechas y el mismo grupo, comparados como en los otros motores (`motor.ts`), lo mismo que buscas, el mismo idioma y
+//   la misma moneda, y la consulta tiene menos de los días de su tope. Los días se reparten otra vez, desde donde
+//   duermes.
 //
 // Las fuentes (los sitios, sus datos abiertos y sus fotos) se traen fuera del paso (`traerLoQueFalta`), porque un paso
 // de la forma común no espera a nada: cuando le falta algo de fuera, se queda en `working` sin puesto, y lo común lo
@@ -69,6 +70,7 @@ import {
   datosDelMotor,
   FalloDelMotor,
   leer,
+  comoMuchoDe,
   loQueCostaria,
   mismasFechas,
   mismoGrupo,
@@ -296,7 +298,12 @@ function comunDelResultado(viaje: Entendido, p: PedidoDeActividades) {
 function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
   if (existsSync(join(carpeta, ACTIVIDADES))) return { estado: "ready" };
   if (pedida.lugar == null)
-    return pararConsulta(carpeta, [{ donde: "place", que: "una consulta de actividades sin sitio" }], "house");
+    return pararConsulta(
+      carpeta,
+      [{ donde: "place", que: "una consulta de actividades sin sitio" }],
+      "house",
+      "no_place",
+    );
   const p = pedida.pedido;
   const viaje = entendidoDeLasActividades(p, pedida.lugar);
   const guardar = (r: DeLasActividades): Paso => {
@@ -317,7 +324,7 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
       !existsSync(join(puesto.carpeta, "out", "delivery.json")) &&
       acaboSinEntregar(carpeta, puesto.id)
     )
-      return pararConsulta(carpeta, [{ donde: "pick", que: "el del día a día no entregó" }], "house");
+      return pararConsulta(carpeta, [{ donde: "pick", que: "el del día a día no entregó" }], "house", "seat_failed");
     const dados = sitiosQueSeDan(carpeta, viaje);
     const dicho = Object.fromEntries(dados.map((s) => [s.id, `${s.name} ${s.about}`]));
     const noches = nochesEntre(p.dates.check_in, p.dates.check_out);
@@ -329,7 +336,7 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
       (e) => puertaSitios(e, { sitios: dados.map((s) => s.id), noches, dicho }).rojos,
     );
     if ("espera" in r) return { estado: "working", espera: r.espera };
-    if ("parado" in r) return pararConsulta(carpeta, r.parado, "house");
+    if ("parado" in r) return pararConsulta(carpeta, r.parado, "house", "pick_rejected");
     eleccion = r.entrega;
     guardarJson(join(carpeta, ELECCION), { entrega: eleccion });
   }
@@ -349,7 +356,7 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
     const traidas = leer<{ fotos: Record<string, Foto>; avisos: string[] }>(carpeta, FOTOS);
     const fotos = new Map(Object.entries(traidas?.fotos ?? {}));
     const rojos = repartirLosDiasConFotos(carpeta, viaje, eleccion, fotos, traidas?.avisos ?? []);
-    if (rojos.length > 0) return pararConsulta(carpeta, rojos, "house");
+    if (rojos.length > 0) return pararConsulta(carpeta, rojos, "house", "days_rejected");
   }
   return guardar(resultadoDe(carpeta, viaje, p, eleccion));
 }
@@ -422,8 +429,8 @@ const resultadoDeCara = (carpeta: string): DeLasActividades | null => leer<DeLas
 
 /**
  * Si una consulta pide lo mismo que un viaje que empieza: el mismo sitio, las mismas fechas y el mismo grupo, como en
- * los otros motores (`motor.ts`); lo mismo que buscas y el mismo idioma. El ritmo no cuenta: los días se reparten otra
- * vez.
+ * los otros motores (`motor.ts`); lo mismo que buscas, el mismo idioma y la misma moneda, la de lo que cuesta entrar.
+ * El ritmo no cuenta: los días se reparten otra vez.
  */
 export function pideLoMismo(pedida: ConsultaPedida, viaje: Entendido): boolean {
   const p = pedida.pedido;
@@ -435,7 +442,9 @@ export function pideLoMismo(pedida: ConsultaPedida, viaje: Entendido): boolean {
     mismasFechas(p.dates, viaje) &&
     mismoGrupo(p.travellers, viaje) &&
     ordenadas(p.looking_for) === ordenadas(viaje.looking_for.map((f) => enUnaLinea(f))) &&
-    p.language === viaje.language.toLowerCase()
+    p.language === viaje.language.toLowerCase() &&
+    // Lo que cuesta entrar se miró en su moneda: en otra, no vale tal cual.
+    p.currency === (viaje.currency ?? "").toUpperCase()
   );
 }
 
@@ -477,10 +486,16 @@ export const MOTOR_DE_LAS_ACTIVIDADES: MotorSuelto<PedidoDeActividades> = {
   sigue: (carpeta, pedida) => siguePaso(carpeta, pedida),
   resultado: resultadoDeCara,
   llamadas: llamadasDe,
+  // Cada una con su otra llamada, y el del día a día y cada tanda de las entradas con sus vueltas (puertas 9 y 13).
+  llamadasComoMucho: (pedido) => comoMuchoDe(llamadasDe(pedido), { "sights-picker": VUELTAS, tickets: VUELTAS }),
   // Lo que va a mirar, antes de tu botón: cuántos sitios se dan a elegir como mucho, cuántos se miran sus entradas y
   // en cuántas llamadas, y lo que costaría entero, con lo que suele costar una llamada de cada asiento.
   impacto: (pedido, deUnaLlamada) => ({
     seat: loQueCostaria(llamadasDe(pedido), deUnaLlamada),
+    seat_at_most: loQueCostaria(
+      comoMuchoDe(llamadasDe(pedido), { "sights-picker": VUELTAS, tickets: VUELTAS }),
+      deUnaLlamada,
+    ),
     seats: { "sights-picker": deUnaLlamada("sights-picker"), tickets: deUnaLlamada("tickets") },
     sights_at_most: cuantosSitios(nochesEntre(pedido.dates.check_in, pedido.dates.check_out)),
     tickets_at_most: SITIOS_EN_TOTAL,
