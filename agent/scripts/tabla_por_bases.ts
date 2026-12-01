@@ -221,6 +221,12 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
         `transfers: from ${nombre(t.de)} to ${nombre(t.a)} nothing is known; this transfer is not added to any ` +
           "total, and the transfers that are known are added",
       );
+    else if (suma === null && m.media != null)
+      notas.push(
+        `transfers: from ${nombre(t.de)} to ${nombre(t.a)} the fastest known way is by ${m.modo}, and there is no ` +
+          "saved price for that day, only an average of nearby days, which is a calculation and not a price: this " +
+          "transfer is not added to any total, and the transfers that are known are added",
+      );
     else if (suma === null)
       notas.push(
         `transfers: from ${nombre(t.de)} to ${nombre(t.a)} the fastest known way is by ${m.modo}, and what it costs ` +

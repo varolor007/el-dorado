@@ -10,7 +10,7 @@ import { MEDIO_DIA_DE_TRASLADO, MODOS_DE_TRASLADO, VUELO_DE_UN_TRASLADO } from "
 import { puertaRuta, type MaterialDeRuta } from "../../agent/gates/puerta_ruta.ts";
 import { sigue, type Estado, type Fuentes } from "../../agent/launcher/investigar.ts";
 import { medirLosTrasladosDeLaRuta, TRASLADOS, trasladosDeLaRuta } from "../../agent/launcher/traslados.ts";
-import { pegasDeLasBases, type Traslado } from "../../agent/output/viaje.ts";
+import { cuentaDeLosTraslados, pegasDeLasBases, type Traslado } from "../../agent/output/viaje.ts";
 import { basesDeLaRuta } from "../../agent/scripts/bases.ts";
 import type { EntregaDeMoverse } from "../../agent/scripts/capa_moverse.ts";
 import { cabeEnMedioDia, conLosFerris, elMasRapido, medirTraslados } from "../../agent/scripts/traslados.ts";
@@ -82,7 +82,18 @@ test("sin precio guardado ese día, el avión es la media de los días de alrede
   const m = await medirTraslados(BASES, ENTENDIDO_DE_BASES, { vuelos: vuelosDeTraslados({ sinElDia: true }) });
   const avion = modo(m.traslados[0], "flight");
   // Dos días de alrededor, a 40 y a 60 por billete: 100 de media para los dos. El de nueve días después no cuenta.
-  assert.deepEqual(avion.coste, { importe: 100, moneda: "EUR" });
+  // La media es una cuenta, no un precio: va aparte, y su coste sigue sin saberse, así que no suma en ningún total.
+  assert.equal(avion.coste, null);
+  assert.deepEqual(avion.media, { importe: 100, moneda: "EUR" });
+  const v = viajeDeBasesInventado();
+  v.porBases!.traslados = m.traslados;
+  assert.deepEqual(
+    pegasDeLasBases(v).filter((p) => p.donde.includes(".modos")),
+    [],
+  );
+  const elegidos = m.traslados.map((t) => ({ traslado: t.id, modo: "flight" as const }));
+  const cuenta = cuentaDeLosTraslados(m.traslados, elegidos, "EUR");
+  assert.ok(cuenta.sinSumar.includes(m.traslados[0].id));
   assert.equal(avion.origen?.enlace, null);
   assert.match(avion.origen!.fuente, /media de 2 días de alrededor/);
   assert.ok(m.avisos.some((a) => /media.*cuenta y no un precio/.test(a)));
