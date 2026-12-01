@@ -2218,9 +2218,9 @@ const en = {
     sinReservar: "Not booked: only to look at, below",
     // Lo que no cuenta lo que ahorran las palancas de llegar y volver (15.3): solo cuentan los billetes.
     palancaSinContar: {
-      open_jaw: "It only counts the flights: getting between that airport and where you sleep is not in it.",
+      open_jaw: "It only counts the tickets: getting between where you land and where you sleep is not in it.",
       route_order:
-        "It only counts the flights: each place changes dates, and its lodging and the moves the other way round " +
+        "It only counts the tickets: each place changes dates, and its lodging and the moves the other way round " +
         "have not been priced.",
     } as Record<string, string>,
     sinEnlace: "No link to look at it",
@@ -4334,9 +4334,9 @@ const es: Textos = {
     mirarlo: "Dónde mirarlo",
     sinReservar: "Sin reservar: solo para mirarlo, más abajo",
     palancaSinContar: {
-      open_jaw: "Solo cuenta los vuelos: ir de ese aeropuerto a donde duermes no va en la cuenta.",
+      open_jaw: "Solo cuenta los billetes: ir de donde llegas a donde duermes no va en la cuenta.",
       route_order:
-        "Solo cuenta los vuelos: cada sitio cambia de fechas, y su alojamiento y los traslados al revés no se han " +
+        "Solo cuenta los billetes: cada sitio cambia de fechas, y su alojamiento y los traslados al revés no se han " +
         "mirado.",
     },
     sinEnlace: "Sin enlace para mirarlo",
