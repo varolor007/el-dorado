@@ -79,4 +79,4 @@ you copy neither: they show the form only, and everything you write comes from t
 `{ "from_base": "b1", "to_base": "b2", "mode": "train", "minutes": 95, "prices": "unknown", "source":
 "https://rail.example.org/timetable", "seen": "2031-02-11" }`
 
-`from_base` and `to_base` are `id`s of two different bases of `route.json`.
+`from_base` and `to_base` are `id`s of bases of `route.json`: a base and the next one in the order of its `bases`.

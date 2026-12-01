@@ -23,7 +23,14 @@ import type { Rojo } from "../gates/puerta_busqueda.ts";
 import type { Viaje } from "../output/viaje.ts";
 import { montarCuaderno, pintarCuaderno, type Cuaderno, type Incrustadas } from "../scripts/cuaderno.ts";
 import type { Entendido } from "../scripts/formas.ts";
-import { deLaManera, horasDelViaje, maneraDeLaGuia, paraLaGuia, type LoQueDicen } from "../scripts/guia.ts";
+import {
+  deLaManera,
+  horasDelViaje,
+  maneraDeLaGuia,
+  paraLaGuia,
+  vuelveDeLaManera,
+  type LoQueDicen,
+} from "../scripts/guia.ts";
 import { lugarDe } from "../scripts/ruta.ts";
 import { bajarFotos, type Encoger, type Traer } from "../tools/fotos.ts";
 import type { Sitio } from "../tools/sitios.ts";
@@ -126,7 +133,12 @@ export function materialDeLaGuia(v: ViajeEnLaMesa, p: Pedida): MaterialDeLaGuia 
     ...viaje.paradas.filter((x) => !enSusDias.has(x.id)).map((x) => x.nombre),
   ];
   const dado = paraLaGuia(viaje, entendido, manera, dicen);
-  return { viaje, dado, otrosSitios, horas: horasDelViaje(deLaManera(viaje, manera).llega) };
+  return {
+    viaje,
+    dado,
+    otrosSitios,
+    horas: horasDelViaje(deLaManera(viaje, manera).llega, vuelveDeLaManera(viaje, manera)),
+  };
 }
 
 const piezasDe = (m: MaterialDeLaGuia): Pieza[] => [

@@ -28,6 +28,9 @@ import type {
   ZonaDeLaRuta,
 } from "../output/viaje.ts";
 import type { ClaseDeBillete } from "../data/capa_moverse.ts";
+import type { ModoDeTraslado } from "../data/bases.ts";
+import { baseDelDia, porBasesDe } from "../output/viaje.ts";
+import { trasladosDelCierre } from "./cierre.ts";
 import type { LoQueConviene } from "./capa_moverse.ts";
 import { cuentaDeMoverseDelViaje } from "./presupuesto.ts";
 import type {
@@ -45,9 +48,12 @@ import { autorDe } from "../tools/sitios.ts";
 import { SIN_SABER } from "./formas.ts";
 import { abreElDia, entradaDe } from "./capas.ts";
 import {
+  basesDeLaManera,
   capaQueVale,
   comerPorDias,
   deLaManera,
+  esDeVariasBases,
+  vuelveDeLaManera,
   entradaConAlgo,
   franjasDelDia,
   horarioDelDia,
@@ -125,10 +131,10 @@ export type ConvieneDelCuaderno = {
 };
 
 /** Lo que te conviene para moverte, con la manera del cuaderno. Null si el viaje no sabe cómo moverse allí. */
-export function convieneDelCuaderno(v: Viaje, manera: Manera | null): ConvieneDelCuaderno | null {
+export function convieneDelCuaderno(v: Viaje, manera: Manera | null, base?: string): ConvieneDelCuaderno | null {
   const m = capaQueVale(v.moverse);
   if (!moverseConAlgo(m)) return null;
-  const { dias, viajes, soloEnCoche, grupo } = cuentaDeMoverseDelViaje(v, manera ?? undefined, m);
+  const { dias, viajes, soloEnCoche, grupo } = cuentaDeMoverseDelViaje(v, manera ?? undefined, m, base);
   const redondo = (n: number): number => Math.round(n * 100) / 100;
   const sueltos = grupo.porPersona.every((c) => c.sueltos !== null)
     ? redondo(grupo.porPersona.reduce((s, c) => s + (c.sueltos ?? 0), 0))
@@ -194,6 +200,8 @@ export type DiaDelCuaderno = {
   /** Dónde comer ese día (14.6): sus sitios, de los datos, y la frase del que escribe. Uno de antes no lo trae. */
   comer?: ComerDelCuaderno[];
   comerDice?: string | null;
+  /** Con varias bases (15.7), la base del día, por su id: el día del traslado, la base a la que se llega. */
+  base?: string;
 };
 
 /** De qué va una cosa que hay que llevar hecha, por sus datos: una parada que se reserva, un papel o un aviso. */
@@ -230,6 +238,39 @@ export type EnlaceDelCuaderno = {
   comprobado: "ok" | "unchecked" | null;
 };
 
+/** Dónde se duerme, en el cuaderno: el alojamiento, su zona, su punto y su precio. */
+export type DuermesDelCuaderno = {
+  nombre: string;
+  zona: string | null;
+  punto: Punto;
+  habitacion: string | null;
+  estrellas: number | null;
+  precio: PrecioDelCuaderno;
+};
+
+/**
+ * Una base del viaje en el cuaderno (15.7): sus noches, sus fechas, sus días (por su número), dónde se duerme, cómo se
+ * llega desde la anterior (el traslado, con el modo que cuenta y su enlace, que no se reserva) y lo que te conviene
+ * para moverte en sus días.
+ */
+export type BaseDelCuaderno = {
+  id: string;
+  nombre: string;
+  noches: number;
+  entrada: string;
+  salida: string;
+  dias: number[];
+  duermes: DuermesDelCuaderno | null;
+  desdeLaAnterior: {
+    modo: ModoDeTraslado | null;
+    minutos: number | null;
+    coste: { importe: number; moneda: string } | null;
+    enlace: string | null;
+    comprobado: "ok" | "unchecked" | null;
+  } | null;
+  conviene: ConvieneDelCuaderno | null;
+};
+
 export type Cuaderno = {
   formato: "guia/1";
   viaje: string;
@@ -245,14 +286,10 @@ export type Cuaderno = {
   adultos: number;
   ninos: number;
   dias: DiaDelCuaderno[];
-  duermes: {
-    nombre: string;
-    zona: string | null;
-    punto: Punto;
-    habitacion: string | null;
-    estrellas: number | null;
-    precio: PrecioDelCuaderno;
-  } | null;
+  /** Dónde se duerme; con varias bases, en la primera (y cada una, en `bases`). */
+  duermes: DuermesDelCuaderno | null;
+  /** Con varias bases (15.7): cada base, en su orden. Uno de una base no lo trae. */
+  bases?: BaseDelCuaderno[];
   llegas: {
     clase: Transporte["clase"];
     de: string;
@@ -263,6 +300,8 @@ export type Cuaderno = {
     precio: PrecioDelCuaderno;
     guardado: boolean;
   } | null;
+  /** Con varias bases (15.7): el billete de volver, si es otro que el de llegar. */
+  vuelves?: Cuaderno["llegas"];
   papeles: { viajeros: FilaDePapeles[]; casillas: CasillaDePapel[] } | null;
   /** Lo que hay que llevar hecho: de qué va cada cosa lo dicen los datos del viaje, y la frase, el que escribe. */
   antes: { item: number; de: DeQueVa | null; dice: string; plazo: string | null; tarde: boolean }[];
@@ -272,6 +311,8 @@ export type Cuaderno = {
    */
   reservas: {
     que: "stay" | "transport";
+    /** Con varias bases (15.7), de qué pieza es: hay un alojamiento por base y dos billetes. */
+    ref?: string;
     nombre: string;
     precio: PrecioDelCuaderno;
     enlaces: EnlaceDelCuaderno[];
@@ -379,6 +420,7 @@ export function montarCuaderno(
 ): Cuaderno {
   const manera = o.manera === null ? null : (v.maneras.find((m) => m.id === o.manera) ?? null);
   const { duerme, llega } = deLaManera(v, manera);
+  const varias = esDeVariasBases(v);
   const comer = comerPorDias(v);
   const entradas = capaQueVale(v.entradas) ?? undefined;
   const vistos: string[] = [];
@@ -436,6 +478,7 @@ export function montarCuaderno(
       ...(delDado.free ? { libre: true } : {}),
       comer: deComer,
       comerDice: deComer.length > 0 ? (suyo.eat ?? null) : null,
+      ...(varias ? { base: baseDelDia(porBasesDe(v).bases, d.fecha) ?? SIN_SABER } : {}),
     };
   });
   const m = capaQueVale(v.moverse);
@@ -475,14 +518,34 @@ export function montarCuaderno(
     if (enlaces.length > 0 || caidos > 0) {
       const que = pieza === "lodging" ? "stay" : "transport";
       const nombre = pieza === "lodging" ? (x as Alojamiento).nombre : `${(x as Transporte).de} ${(x as Transporte).a}`;
-      reservas.push({ que, nombre, precio, enlaces, caidos });
+      reservas.push({ que, ...(varias ? { ref: x.id } : {}), nombre, precio, enlaces, caidos });
     }
     return precio;
   };
-  const precioDuerme = duerme === null ? null : dePieza("lodging", duerme);
-  const precioLlega = llega === null ? null : dePieza("transport", llega);
+  // Cada pieza, una vez: con varias bases (15.7), el alojamiento de cada base y los dos billetes, en su orden.
+  const puestos = new Map<string, PrecioDelCuaderno>();
+  const precioDe = (pieza: ClaseDePieza, x: Alojamiento | Transporte): PrecioDelCuaderno => {
+    const clave = `${pieza}:${x.id}`;
+    if (!puestos.has(clave)) puestos.set(clave, dePieza(pieza, x));
+    return puestos.get(clave)!;
+  };
+  const precioDuerme = duerme === null ? null : precioDe("lodging", duerme);
+  const bases = varias
+    ? basesDelCuaderno(v, manera, (a) => duermesDe(a, precioDe("lodging", a)), moverse !== null)
+    : undefined;
+  const precioLlega = llega === null ? null : precioDe("transport", llega);
+  const vuelve = vuelveDeLaManera(v, manera);
+  const precioVuelve = vuelve === null ? null : precioDe("transport", vuelve);
+  const guardadoDe = (t: Transporte | null): boolean => {
+    const delCierre = t === null ? undefined : cierre?.precios.find((p) => p.pieza === "transport" && p.ref === t.id);
+    return delCierre?.hoy != null ? delCierre.edad !== "now" : (t?.guardado ?? false);
+  };
   const deLlegada = llega === null ? undefined : cierre?.precios.find((p) => p.pieza === "transport");
-  const guardado = deLlegada?.hoy != null ? deLlegada.edad !== "now" : (llega?.guardado ?? false);
+  const guardado = varias
+    ? guardadoDe(llega)
+    : deLlegada?.hoy != null
+      ? deLlegada.edad !== "now"
+      : (llega?.guardado ?? false);
   const plazos = new Map<number, { plazo: string | null; tarde: boolean }>();
   const deQue = new Map<number, DeQueVa>();
   const casillas = (v.papeles?.casillas ?? []).filter((c) => c.estado !== "in_order");
@@ -523,17 +586,8 @@ export function montarCuaderno(
     adultos: v.adultos,
     ninos: v.ninos.length,
     dias,
-    duermes:
-      duerme === null
-        ? null
-        : {
-            nombre: duerme.nombre,
-            zona: duerme.zona ?? null,
-            punto: duerme.punto,
-            habitacion: duerme.habitacion,
-            estrellas: duerme.estrellas,
-            precio: precioDuerme as PrecioDelCuaderno,
-          },
+    duermes: duerme === null ? null : duermesDe(duerme, precioDuerme as PrecioDelCuaderno),
+    ...(bases === undefined ? {} : { bases }),
     llegas:
       llega === null
         ? null
@@ -547,6 +601,23 @@ export function montarCuaderno(
             precio: precioLlega as PrecioDelCuaderno,
             guardado,
           },
+    ...(varias
+      ? {
+          vuelves:
+            vuelve === null
+              ? null
+              : {
+                  clase: vuelve.clase,
+                  de: vuelve.de,
+                  a: vuelve.a,
+                  sale: vuelve.sale,
+                  vuelve: vuelve.vuelve,
+                  escalas: vuelve.escalas,
+                  precio: precioVuelve as PrecioDelCuaderno,
+                  guardado: guardadoDe(vuelve),
+                },
+        }
+      : {}),
     papeles:
       v.papeles === undefined || v.papeles.casillas.length === 0 ? null : { viajeros: v.papeles.viajeros, casillas },
     antes: escrita.todo.map((t) => ({
@@ -566,11 +637,66 @@ export function montarCuaderno(
           },
     noSeSabe: escrita.unknowns,
     moverse,
-    conviene: moverse === null ? null : convieneDelCuaderno(v, manera),
+    // Con varias bases, lo que te conviene va base a base (15.7): un abono de un sitio no vale en otro.
+    conviene: moverse === null || varias ? null : convieneDelCuaderno(v, manera),
     saber: comer.sinDia,
     avisos: avisosDe(v.idioma),
     preciosDel: dias10[0] ?? null,
   };
+}
+
+/** Dónde se duerme, en el cuaderno, con su precio. */
+export const duermesDe = (a: Alojamiento, precio: PrecioDelCuaderno): DuermesDelCuaderno => ({
+  nombre: a.nombre,
+  zona: a.zona ?? null,
+  punto: a.punto,
+  habitacion: a.habitacion,
+  estrellas: a.estrellas,
+  precio,
+});
+
+/**
+ * Las bases del cuaderno (15.7), de una manera: cada una con sus días, su alojamiento (con el precio que dé
+ * `duermes`), cómo se llega desde la anterior, con el enlace del traslado si respondió al cerrar o no se comprobó, y lo
+ * que te conviene para moverte en sus días. La puerta 10 la vuelve a hacer.
+ */
+export function basesDelCuaderno(
+  v: Viaje,
+  manera: Manera | null,
+  duermes: (a: Alojamiento) => DuermesDelCuaderno,
+  conMoverse: boolean,
+): BaseDelCuaderno[] {
+  const cierre = cierreDe(v);
+  const comprobados = Object.fromEntries(
+    (cierre?.traslados ?? []).flatMap((t) =>
+      t.enlace === null || t.comprobado === null ? [] : [[t.enlace, t.comprobado]],
+    ),
+  );
+  const traslados = manera === null ? [] : trasladosDelCierre(v, manera, comprobados);
+  return basesDeLaManera(v, manera).map(({ base, duerme }) => {
+    const t = traslados.find((x) => x.a === base.id) ?? null;
+    return {
+      id: base.id,
+      nombre: base.nombre,
+      noches: base.noches,
+      entrada: base.entrada,
+      salida: base.salida,
+      dias: v.dias.flatMap((d, i) => (base.dias.includes(d.fecha) ? [i + 1] : [])),
+      duermes: duerme === null ? null : duermes(duerme),
+      desdeLaAnterior:
+        t === null
+          ? null
+          : {
+              modo: t.modo,
+              minutos: t.minutos,
+              coste: t.coste,
+              // Un enlace que no respondió al cerrar no se pone.
+              enlace: t.comprobado === "down" ? null : t.enlace,
+              comprobado: t.comprobado === "down" ? null : t.comprobado,
+            },
+      conviene: conMoverse ? convieneDelCuaderno(v, manera, base.id) : null,
+    };
+  });
 }
 
 /** La entrada de una parada un día, copiada del viaje; null si el viaje no sabe nada de ella. */
@@ -849,6 +975,7 @@ const ESTILO = [
   ".croquis .norte path{fill:var(--tinta-suave)}",
   ".nota{font-size:12.5px;color:var(--tinta-tenue)}",
   ".lista{display:flex;flex-direction:column;gap:10px}",
+  ".bases{display:flex;flex-direction:column;gap:14px}",
   ".lista li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:baseline}",
   ".bola{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--oro);" +
     "color:#0e1217;font:600 12px var(--numeros)}",
@@ -1021,6 +1148,8 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
   const grupos = c.dias.map((d) => d.paradas.map(() => i++));
   const marcasDe = (ps: ParadaDelCuaderno[]) => ps.map((p) => ({ n: p.n, punto: p.punto, nombre: p.nombre }));
   const duerme = c.duermes?.punto ?? null;
+  // Con varias bases (15.7), cada día sale de la cama de su base.
+  const camaDe = (d: DiaDelCuaderno): Punto | null => c.bases?.find((b) => b.id === d.base)?.duermes?.punto ?? duerme;
   const vistazo = croquis(c.idioma, marcasDe(todas), duerme, { etiquetas: todas.length <= 10, grupos });
   const losDias = c.dias.map((d) =>
     h(
@@ -1041,16 +1170,51 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
       ),
     ),
   );
+  const desdeLaAnterior = (b: BaseDelCuaderno): string => {
+    const x = b.desdeLaAnterior;
+    if (x === null) return "";
+    const dice =
+      x.modo === null
+        ? r.trasladoSinSaber
+        : [r.modoDeTraslado[x.modo], x.minutos === null ? "" : r.minutos(x.minutos)].filter((y) => y !== "").join(", ");
+    return h(
+      "p",
+      "dato",
+      t("span", null, r.desdeLaAnterior(c.bases?.find((y) => y.salida === b.entrada)?.nombre ?? "")),
+      t("span", null, dice),
+    );
+  };
   const dondeDuermes =
-    c.duermes === null
-      ? ""
-      : h(
+    c.bases !== undefined
+      ? h(
           "div",
-          null,
-          t("p", "lomo", r.duermes),
-          t("h3", null, c.duermes.nombre),
-          c.duermes.zona === null ? "" : t("p", "lugar", c.duermes.zona),
-        );
+          "bases",
+          t("p", "lomo", r.baseABase),
+          ...c.bases.map((b) =>
+            h(
+              "div",
+              null,
+              t("h3", null, b.nombre),
+              h(
+                "p",
+                "dato",
+                t("span", null, r.diasDeLaBase(b.dias[0] ?? 0, b.dias[b.dias.length - 1] ?? 0)),
+                t("span", null, r.noches(b.noches)),
+              ),
+              b.duermes === null ? "" : t("p", "lugar", b.duermes.nombre),
+              desdeLaAnterior(b),
+            ),
+          ),
+        )
+      : c.duermes === null
+        ? ""
+        : h(
+            "div",
+            null,
+            t("p", "lomo", r.duermes),
+            t("h3", null, c.duermes.nombre),
+            c.duermes.zona === null ? "" : t("p", "lugar", c.duermes.zona),
+          );
   hojas.push(
     doble(
       t("p", "lomo", r.deUnVistazo) + t("h2", null, c.destino.nombre) + vistazo + t("p", "nota", r.mapaSin),
@@ -1167,8 +1331,16 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
       moverte.push(h("p", null, t("b", null, r.coche(mv.coche.haceFalta)), " ", nota(`(${visto(mv.coche.fuente)})`)));
   }
   // Lo que te conviene para moverte: la cuenta del código, la misma de «moverte allí» (14.6).
-  const cv = mv === null ? null : (c.conviene ?? null);
-  if (cv !== null) {
+  // Con varias bases (15.7), base a base: un abono de un sitio no vale en otro.
+  const cuentas: { cv: ConvieneDelCuaderno; base: string | null }[] =
+    mv === null
+      ? []
+      : c.bases !== undefined
+        ? c.bases.flatMap((b) => (b.conviene === null ? [] : [{ cv: b.conviene, base: b.nombre }]))
+        : c.conviene == null
+          ? []
+          : [{ cv: c.conviene, base: null }];
+  for (const { cv, base } of cuentas) {
     const enDinero = (n: number, moneda: string | null): string =>
       moneda === null ? String(n) : dinero(c.idioma, { total: n, moneda });
     const filas: string[] = [];
@@ -1236,7 +1408,7 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
         );
       } else filas.push(t("p", null, r.convieneNoSe));
     }
-    moverte.push(t("h3", null, r.teConviene), ...filas);
+    moverte.push(t("h3", null, base === null ? r.teConviene : `${r.teConviene}: ${base}`), ...filas);
   }
   const saber = c.saber ?? [];
   const gruposDeSaber: string[] = [];
@@ -1303,7 +1475,7 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
       t("h2", null, d.titulo) +
       si(sinParadas, () => h("p", "dato", t("span", null, r.libre))) +
       t("p", null, d.entrada) +
-      si(!sinParadas, () => croquis(c.idioma, marcasDe(d.paradas), duerme) + t("p", "nota", r.mapaSin)) +
+      si(!sinParadas, () => croquis(c.idioma, marcasDe(d.paradas), camaDe(d)) + t("p", "nota", r.mapaSin)) +
       si(!sinParadas, () => h("ol", "lista", ...lista));
     const piezas: string[] = [];
     const tramoA = new Map(d.tramos.map((x) => [x.a, x]));
@@ -1376,7 +1548,37 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
 
   // Dónde se duerme y cómo se llega, y dónde se reserva.
   const delViaje: string[] = [];
-  if (c.duermes !== null) {
+  // Con varias bases (15.7), dónde duermes en cada una, con sus noches, y cómo llegas desde la anterior, sin reservar.
+  for (const b of c.bases ?? []) {
+    const x = b.duermes;
+    const traslado = b.desdeLaAnterior;
+    delViaje.push(
+      h(
+        "div",
+        null,
+        t("p", "lomo", `${r.duermes}: ${b.nombre}`),
+        x === null ? "" : t("h2", null, x.nombre),
+        h(
+          "p",
+          "dato",
+          x === null || x.zona === null ? "" : t("span", "lugar", x.zona),
+          x === null || x.estrellas === null ? "" : t("span", null, r.estrellas(x.estrellas)),
+          x === null || x.habitacion === null ? "" : t("span", null, `${r.habitacion}: ${x.habitacion}`),
+          t("span", null, r.noches(b.noches)),
+        ),
+        x === null ? "" : precio(x.precio),
+        desdeLaAnterior(b),
+        si(traslado !== null && traslado.coste !== null, () =>
+          t("p", "num", dinero(c.idioma, { total: traslado!.coste!.importe, moneda: traslado!.coste!.moneda })),
+        ),
+        si(traslado !== null && traslado.enlace !== null, () =>
+          h("p", null, enlace(traslado!.enlace, r.trasladoEnlace)),
+        ),
+        si(traslado !== null, () => t("p", "nota", r.trasladoSinReservar)),
+      ),
+    );
+  }
+  if (c.duermes !== null && c.bases === undefined) {
     const x = c.duermes;
     delViaje.push(
       h(
@@ -1409,6 +1611,25 @@ export function pintarCuaderno(c: Cuaderno, o: { incrustadas?: Incrustadas; atra
           "dato",
           t("span", null, `${r.ida}: ${largo(x.sale)}`),
           x.vuelve === null ? "" : t("span", null, `${r.vuelta}: ${largo(x.vuelve)}`),
+          x.escalas === null ? "" : t("span", null, r.escalas(x.escalas)),
+        ),
+        precio(x.precio),
+        si(x.guardado, () => t("p", "nota", r.guardado)),
+      ),
+    );
+  }
+  if (c.vuelves != null) {
+    const x = c.vuelves;
+    delViaje.push(
+      h(
+        "div",
+        null,
+        t("p", "lomo", r.vuelves),
+        h("h2", null, esc(r.transporte[x.clase] ?? x.clase), " ", t("span", "num", `${x.de} ${x.a}`)),
+        h(
+          "p",
+          "dato",
+          t("span", null, `${r.ida}: ${largo(x.sale)}`),
           x.escalas === null ? "" : t("span", null, r.escalas(x.escalas)),
         ),
         precio(x.precio),

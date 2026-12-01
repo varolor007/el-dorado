@@ -4,6 +4,7 @@
 // tienen sus rótulos, sus avisos y sus palabras prohibidas: en otro, no se pide. Al añadir un idioma, se añaden los
 // suyos y se pone en `IDIOMAS_DE_LA_GUIA`.
 
+import type { ModoDeTraslado } from "./bases.ts";
 import type { ClaseDelDestino } from "./capa_destino.ts";
 import type { ClaseDeBillete, ClaseDePago, DeDondeSeLlega, ModoDeMoverse } from "./capa_moverse.ts";
 import type { DiaDeLaSemana, ParaQuien } from "./capas.ts";
@@ -194,6 +195,15 @@ type Rotulos = {
   /** Los trayectos que solo se hacen en coche: sin billete, y lo que cuesta el coche no se sabe. */
   soloEnCoche: (n: number, ademas: boolean) => string;
   convieneNoSe: string;
+  /** Un viaje de varias bases (15.7): cada base con sus días, dónde duermes y cómo llegas desde la anterior. */
+  baseABase: string;
+  diasDeLaBase: (desde: number, hasta: number) => string;
+  desdeLaAnterior: (base: string) => string;
+  modoDeTraslado: Record<ModoDeTraslado, string>;
+  trasladoSinSaber: string;
+  trasladoSinReservar: string;
+  trasladoEnlace: string;
+  vuelves: string;
 };
 
 /** Las clases de lo que conviene saber, como se agrupan en «Antes de ir»: lo de comer, junto. */
@@ -409,6 +419,14 @@ export const ROTULOS: Record<string, Rotulos> = {
       `${ademas ? "Besides, " : ""}${cuenta(n, "leg is", "legs are")} only done by car: no ticket, ` +
       "and what the car costs is not known, so it is not in getting around",
     convieneNoSe: "What suits you best is not known: a ticket price is missing.",
+    baseABase: "Base by base",
+    diasDeLaBase: (desde, hasta) => (desde === hasta ? `Day ${desde}` : `Days ${desde} to ${hasta}`),
+    desdeLaAnterior: (base) => `From ${base}`,
+    modoDeTraslado: { car: "By car", transit: "By public transport", flight: "By plane", ferry: "By ferry" },
+    trasladoSinSaber: "How you get there is not known yet",
+    trasladoSinReservar: "Not booked: you book it yourself, at its link",
+    trasladoEnlace: "Where to look at it",
+    vuelves: "How you get home",
     deTantos: (dias, viajes) =>
       [dias === null ? "" : cuenta(dias, "day", "days"), viajes === null ? "" : cuenta(viajes, "ride", "rides")]
         .filter((x) => x !== "")
@@ -631,6 +649,14 @@ export const ROTULOS: Record<string, Rotulos> = {
       `${ademas ? "Además, " : ""}${cuenta(n, "trayecto solo se hace", "trayectos solo se hacen")} en coche: ` +
       "sin billete, y lo que cuesta el coche no se sabe, así que no va en moverte allí",
     convieneNoSe: "Lo que te conviene no se sabe: falta el precio de algún billete.",
+    baseABase: "Base a base",
+    diasDeLaBase: (desde, hasta) => (desde === hasta ? `Día ${desde}` : `Días ${desde} a ${hasta}`),
+    desdeLaAnterior: (base) => `Desde ${base}`,
+    modoDeTraslado: { car: "En coche", transit: "En transporte público", flight: "En avión", ferry: "En ferri" },
+    trasladoSinSaber: "Todavía no se sabe cómo se llega",
+    trasladoSinReservar: "Sin reservar: lo reservas tú, en su enlace",
+    trasladoEnlace: "Dónde mirarlo",
+    vuelves: "Cómo vuelves",
     deTantos: (dias, viajes) =>
       [dias === null ? "" : cuenta(dias, "día", "días"), viajes === null ? "" : cuenta(viajes, "viaje", "viajes")]
         .filter((x) => x !== "")

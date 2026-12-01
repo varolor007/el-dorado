@@ -72,7 +72,16 @@ no suman; cerrar está bloqueado (`not_now`) y la guía con él; faltan los aloj
 reusar las miradas y ampliar los sitios, por base; cambiar el alojamiento o el billete de una base lo rehace todo; y la
 web reparte todavía los días ella sola: lo que cabe en el día del traslado está en `dias.json` del run
 (`porBase.topes`), no en la forma del viaje. Después, sus tres adversarios (sobre `git diff cbc3b42..HEAD`, sin lo del
-bloque 17). Del PM: cuántos
+bloque 17).
+
+**El 15.7, su primera mitad, junta (1-dic)** (batería, 1.368): moverte allí por base (`agent/scripts/capa_moverse.ts`,
+con `entreBases`, y la norma RM6 del de moverse), el presupuesto con su parte `transfers` y lo de cada base
+(`agent/scripts/presupuesto.ts`, `camaDelDia`), cerrar un viaje de varias bases (`agent/scripts/cierre.ts`,
+`agent/launcher/cerrar.ts`, ya sin `not_now`) y la guía base a base (`agent/scripts/guia.ts`, `cuaderno.ts`, la puerta
+10); el ferri que llega tarde, `conElFerriDeAhora` en `varias_bases.ts`. Sus pruebas, en
+`tests/code/capas_por_base.test.ts`, con `tests/cases/inventado/capas_por_base.ts`. En obra, la segunda mitad
+(`claude/eldorado-15-7b-cambiar-una-base`): cambiar una base sin rehacer las demás, los tuyos por base, mover una
+parada a otra base y que la web reparta los días como la casa. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Compartir un viaje (11.5), junto (1-dic)** (batería, 1.357). En la casa: `agent/launcher/compartir.ts` (crear, ver,

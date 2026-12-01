@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Cierre, Dia, Manera, Ritmo, Viaje } from "../../../agent/output/viaje.ts";
+import { baseDelAlojamiento, esDeVariasBases, porBasesDe } from "../lib/bases.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
 import { diaCorto, dinero, refDeUnaDuda } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
@@ -36,10 +37,16 @@ type DelCierre = {
 /** Un cierre que ya no trabaja: espera tu sí, está hecho, o se paró. Uno a medias que no corre, se paró. */
 const parado = (c: DelCierre): boolean => !c.running && c.stage !== "yours" && c.stage !== "done";
 
-/** El nombre de una pieza, como se enseña: el del alojamiento, o de dónde a dónde va el transporte. */
-function nombreDe(viaje: Viaje, ref: string): string {
+/**
+ * El nombre de una pieza, como se enseña: el del alojamiento, o de dónde a dónde va el transporte. Con varias bases
+ * (15.7), cada alojamiento con su base: lo que cambió se dice base a base.
+ */
+function nombreDe(viaje: Viaje, ref: string, textos?: Textos): string {
   const a = viaje.alojamientos.find((x) => x.id === ref);
-  if (a !== undefined) return a.nombre;
+  const base =
+    a !== undefined && textos !== undefined && esDeVariasBases(viaje) ? baseDelAlojamiento(viaje, ref) : null;
+  if (a !== undefined)
+    return base === null || textos === undefined ? a.nombre : textos.bases.alojamientoEn(a.nombre, base.nombre);
   const t = viaje.transportes.find((x) => x.id === ref);
   if (t !== undefined) return `${t.de} → ${t.a}`;
   return viaje.paradas.find((p) => p.id === ref)?.nombre ?? ref;
@@ -140,7 +147,7 @@ export function MeQuedo({
           <ul className="cerrar__precios">
             {(cierre.prices ?? []).map((p) => (
               <li key={p.ref}>
-                <span>{nombreDe(viaje, p.ref)}</span>
+                <span>{nombreDe(viaje, p.ref, t)}</span>
                 <b data-cambio={p.change}>
                   {p.today !== null && dinero(p.today, p.currency, idioma)}
                   <small>{cambioDicho(t, idioma, p.change, p.difference, p.currency)}</small>
@@ -183,7 +190,7 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
           {cierre.precios.map((p) => (
             <li key={p.ref}>
               <span>
-                {t.cerrar.pieza[p.pieza]}: {nombreDe(viaje, p.ref)}
+                {t.cerrar.pieza[p.pieza]}: {nombreDe(viaje, p.ref, t)}
                 <small className="suave">{t.cerrar.visto(dinero(p.antes.total, p.antes.moneda, idioma))}</small>
               </span>
               <b data-cambio={p.cambio}>
@@ -218,7 +225,7 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
                 <span className="cerrar__n">{r.n}</span>
                 <div>
                   <b>
-                    {t.cerrar.pieza[r.que]}: {nombreDe(viaje, r.ref)}
+                    {t.cerrar.pieza[r.que]}: {nombreDe(viaje, r.ref, t)}
                   </b>
                   <span className="dato">{r.porQue.map((x) => t.cerrar.razon[x]).join(", ")}</span>
                   {r.frase !== undefined && <p>{r.frase}</p>}
@@ -277,6 +284,43 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
         </ol>
       </div>
 
+      {/* De un sitio al siguiente (15.7): cada traslado con su modo y su enlace, sin reservar ninguno. */}
+      {(cierre.traslados ?? []).length > 0 && (
+        <div className="grupo">
+          <span className="rotulo">{t.bases.deUnaAOtra}</span>
+          <p className="cerrar__nota">{t.bases.noSeReserva}</p>
+          <ul className="cerrar__lista">
+            {(cierre.traslados ?? []).map((x) => {
+              const nombre = (id: string): string => porBasesDe(viaje).bases.find((b) => b.id === id)?.nombre ?? id;
+              const dicho = t.bases.vaEn(x.modo === null ? null : (t.bases.modo[x.modo] ?? x.modo));
+              const datos = [
+                x.minutos === null ? null : t.alli.minutos(x.minutos),
+                x.coste === null ? null : dinero(x.coste.importe, x.coste.moneda, idioma),
+              ].filter((y) => y !== null);
+              return (
+                <li key={x.traslado}>
+                  <b>{t.bases.traslado(nombre(x.de), nombre(x.a))}</b>
+                  <span className="dato">
+                    {fecha(x.fecha)}, {dicho}
+                    {datos.length > 0 ? `, ${datos.join(", ")}` : ""}
+                  </span>
+                  {x.enlace === null || x.comprobado === "down" ? (
+                    <span className="suave">{x.enlace === null ? t.bases.sinEnlace : t.cerrar.comprobado.down}</span>
+                  ) : (
+                    <div className="cerrar__enlaces">
+                      <a className="cerrar__enlace" href={x.enlace} target="_blank" rel="noreferrer nofollow">
+                        <span>{t.bases.mirarlo}</span>
+                        {x.comprobado === "unchecked" && <small>{t.cerrar.comprobado.unchecked}</small>}
+                      </a>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       {cierre.papeles.length > 0 && (
         <div className="grupo">
           <span className="rotulo">{t.cerrar.papeles}</span>
@@ -302,7 +346,7 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
           .map((s) => (
             <p className="aviso" key={`${s.que}-${s.ref ?? ""}`}>
               {t.cerrar.duda[s.que]?.(
-                s.ref === null ? "" : refDeUnaDuda(s.que, s.ref, idioma, (ref) => nombreDe(viaje, ref)),
+                s.ref === null ? "" : refDeUnaDuda(s.que, s.ref, idioma, (ref) => nombreDe(viaje, ref, t)),
               )}
             </p>
           ))}
@@ -316,9 +360,19 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
       <div className="grupo">
         <span className="rotulo">{t.cerrar.mapas}</span>
         <div className="cerrar__enlaces">
-          <a className="cerrar__enlace" href={cierre.mapas.alojamiento} target="_blank" rel="noreferrer">
-            <span>{t.cerrar.dondeDuermes}</span>
-          </a>
+          {cierre.mapas.porBase === undefined ? (
+            <a className="cerrar__enlace" href={cierre.mapas.alojamiento} target="_blank" rel="noreferrer">
+              <span>{t.cerrar.dondeDuermes}</span>
+            </a>
+          ) : (
+            cierre.mapas.porBase.map((b) => (
+              <a key={b.base} className="cerrar__enlace" href={b.url} target="_blank" rel="noreferrer">
+                <span>
+                  {t.bases.dondeDuermesEn(porBasesDe(viaje).bases.find((x) => x.id === b.base)?.nombre ?? b.base)}
+                </span>
+              </a>
+            ))
+          )}
           {cierre.mapas.dias.map((d, i) =>
             d.url === null ? null : (
               <a key={d.fecha} className="cerrar__enlace" href={d.url} target="_blank" rel="noreferrer">

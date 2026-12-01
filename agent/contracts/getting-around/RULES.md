@@ -17,7 +17,7 @@ These rules win over the guide.
   `no_arrival` says why there is none: `not_found` (you looked and found none) or `no_public_way` (the pages you
   opened say there is no way without a car or a taxi you could price).
 - **RM6. Only the zones of the route**, by their `id` in `route.json`. A way to a place that is not a zone of the
-  route is not in your delivery.
+  route is not in your delivery. In `between_bases`, only from a base of the route to the next one, by their `id`.
 - **RM7. Every number in a sentence is in your data.** A sentence in `unknowns` may name a number only if the same
   number is in a field of your delivery; better, say it in words without the number.
 - **RM8. A proper name is copied, not made up.** The name of an airport, a station or a port goes in `name` as the

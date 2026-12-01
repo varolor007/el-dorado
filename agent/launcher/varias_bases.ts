@@ -13,7 +13,8 @@
 //                                                 trajo el de moverse, y los billetes) y tabla-1.json
 //
 // Lo de detrás de la tabla (el cruce, el que explica y el viaje montado) es lo de siempre, con lo de varias bases en
-// `deVariasBasesDelRun`. Este archivo no llama a ninguna IA.
+// `deVariasBasesDelRun`. El ferri que el de moverse entrega después de la primera tabla entra al montar el viaje
+// (`conElFerriDeAhora`, 15.7), sin cambiar el total de ninguna manera. Este archivo no llama a ninguna IA.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -185,9 +186,7 @@ export function porBasesDelRun(run: string, viaje: Entendido): DelViajePorBases 
   const ruta = rutaDelRun(run);
   const lyv = llegarYVolverDe(run);
   const pb = lyv?.porBases ?? basesDeLaRuta(ruta, viaje.dates.check_in);
-  const moverse = hay(run, MOVERSE)
-    ? ((leer<{ entregas?: (EntregaDeMoverse | null)[] }>(run, MOVERSE).entregas ?? [])[0] ?? null)
-    : null;
+  const moverse = entregaDeMoverse(run);
   const grupo = { adultos: viaje.travellers.adults, ninos: [...viaje.travellers.children] };
   const traslados = conLosFerris(
     trasladosDeLaRuta(run, ruta, viaje.dates.check_in),
@@ -254,10 +253,34 @@ export function montarLaTablaPorBases(
   return tabla;
 }
 
+/** Lo que entregó el de moverse, si ya entregó. */
+function entregaDeMoverse(run: string): EntregaDeMoverse | null {
+  if (!hay(run, MOVERSE)) return null;
+  return (leer<{ entregas?: (EntregaDeMoverse | null)[] }>(run, MOVERSE).entregas ?? [])[0] ?? null;
+}
+
+/**
+ * El ferri que llegó después de la primera tabla (15.7): el de moverse corre por detrás y puede entregar cuando las
+ * maneras ya están contadas. Su ferri con página entra en el traslado, para enseñarlo con su enlace, sin volver a
+ * pedir nada a nadie; solo donde el ferri seguía sin saberse. El modo que cuenta en cada manera y su total no
+ * cambian: son los que vio el que cruza, y el viaje se monta con ellos.
+ */
+export function conElFerriDeAhora(run: string, viaje: Entendido, porBases: PorBases): PorBases {
+  const moverse = entregaDeMoverse(run);
+  if (moverse === null) return porBases;
+  const grupo = { adultos: viaje.travellers.adults, ninos: [...viaje.travellers.children] };
+  const conFerri = conLosFerris(porBases.traslados, moverse, grupo, viaje.currency.toUpperCase());
+  const sinSaber = (t: PorBases["traslados"][number]): boolean =>
+    t.modos.some((m) => m.modo === "ferry" && m.minutos === null && m.coste === null);
+  return { ...porBases, traslados: porBases.traslados.map((t, i) => (sinSaber(t) ? conFerri[i] : t)) };
+}
+
 /** Lo de varias bases con lo que se monta el viaje (`Hecho.porBases`), o undefined en un viaje de una base. */
 export function deVariasBasesDelRun(run: string, viaje: Entendido): DeVariasBases | undefined {
   if (!esDeVariasBases(run)) return undefined;
-  const { porBases, transportes } = porBasesDelRun(run, viaje);
+  const delRun = porBasesDelRun(run, viaje);
+  const transportes = delRun.transportes;
+  const porBases = conElFerriDeAhora(run, viaje, delRun.porBases);
   const d = leer<{ reparto: DeVariasBases["reparto"] }>(run, "dias.json");
   return {
     porBases,

@@ -33,7 +33,12 @@ paid for: contactless, a card, cash, an app or a local travel card.
 
 If the trip goes round a region, whether a car is needed (`car_needed`), from a page that says it; if no page says it,
 `unknown`. If the route has more than one base, how to go from each base to the next, with the minutes and the fares
-the pages give (`between_bases`). With one base, `between_bases` is empty.
+the pages give (`between_bases`), each from a base to the next one in the order of `route.json`. With one base,
+`between_bases` is empty. With more than one base, the traveller lands near the first base and flies home from near
+the last one: the ways from where they arrive go to the zones of the first base (and, if you find them, from the zones
+of the last base back to where they fly home); the other bases are reached from the one before, in `between_bases`.
+The house uses each ferry you give with its page as the ferry of that transfer. Your limits are the same as with one
+base: more bases are not more searches.
 
 ## 6. Self-critique
 

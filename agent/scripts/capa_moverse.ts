@@ -44,8 +44,8 @@ export type EntregaDeMoverse = {
   payment: { kind: ClaseDePago; source: string; seen: string }[];
   car_needed: { needed: boolean; source: string; seen: string } | NoSe;
   /**
-   * Cómo se va de una base a la siguiente, en un viaje de más de una. La forma del viaje todavía no tiene dónde
-   * enseñarlo: se queda en lo que entregó, guardado en el run con la capa.
+   * Cómo se va de una base a la siguiente, en un viaje de más de una: de cada base a la que va después, en el orden de
+   * la ruta. Se enseña en «Allí» (`entreBases`, 15.7), y su ferri con página entra en el traslado (`conLosFerris`).
    */
   between_bases: {
     from_base: string;
@@ -88,6 +88,19 @@ export function paraEnsenarMoverse(e: EntregaDeMoverse): DeMoverse {
     })),
     pagos: e.payment.map((p) => ({ clase: p.kind, fuente: fuenteDe(p) })),
     coche: e.car_needed === "unknown" ? null : { haceFalta: e.car_needed.needed, fuente: fuenteDe(e.car_needed) },
+    // De una base a la siguiente (15.7): solo en un viaje de varias, para que uno de una base salga igual.
+    ...(e.between_bases.length === 0
+      ? {}
+      : {
+          entreBases: e.between_bases.map((x) => ({
+            deBase: x.from_base,
+            aBase: x.to_base,
+            modo: x.mode,
+            minutos: sabido(x.minutes),
+            precios: preciosDe(x.prices),
+            fuente: fuenteDe(x),
+          })),
+        }),
     falta: null,
   };
 }
@@ -138,11 +151,12 @@ export const conBillete = (t: { aPie: boolean; maneras: readonly string[] }): bo
 /**
  * Los trayectos que no se andan de cada día del viaje, con la misma cuenta de caminos que la casa y la web: de una
  * parada a la siguiente y, si se dice dónde se duerme, de allí a la primera y de la última a allí. Los que se pueden
- * hacer en transporte (`viajes`) y los que solo en coche (`soloEnCoche`), aparte. Un día sin ninguno no sale.
+ * hacer en transporte (`viajes`) y los que solo en coche (`soloEnCoche`), aparte. Un día sin ninguno no sale. Dónde se
+ * duerme puede ser un punto para todo el viaje o, con varias bases, la cama de cada día (15.7): la de la base del día.
  */
 export function viajesDeLosDias(
   v: { dias: Dia[]; paradas: Parada[]; caminos?: TablaDeCaminos },
-  dondeDuermes: Punto | null = null,
+  dondeDuermes: Punto | null | ((fecha: string) => Punto | null) = null,
 ): ViajesDeUnDia[] {
   const caminos = caminosDe(v.caminos);
   const punto = new Map(v.paradas.map((p) => [p.id, p.punto]));
@@ -150,7 +164,8 @@ export function viajesDeLosDias(
   for (const d of v.dias) {
     const puntos = d.paradas.flatMap((id) => punto.get(id) ?? []);
     if (puntos.length === 0) continue;
-    const camino = dondeDuermes === null ? puntos : [dondeDuermes, ...puntos, dondeDuermes];
+    const cama = typeof dondeDuermes === "function" ? dondeDuermes(d.fecha) : dondeDuermes;
+    const camino = cama === null ? puntos : [cama, ...puntos, cama];
     let viajes = 0;
     let soloEnCoche = 0;
     for (let i = 0; i + 1 < camino.length; i++) {

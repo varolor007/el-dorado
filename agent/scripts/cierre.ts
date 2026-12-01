@@ -31,7 +31,8 @@ import type {
   SinConfirmar,
   Viaje,
 } from "../output/viaje.ts";
-import { RITMOS } from "../output/viaje.ts";
+import type { ModoDeTraslado } from "../data/bases.ts";
+import { baseDelDia, maneraPorBasesDe, porBasesDe, RITMOS } from "../output/viaje.ts";
 import { tituloDelDia } from "./ritmo.ts";
 import { caminosDe, trayectoEntre } from "../tools/caminos.ts";
 import { diaEnGoogleMaps, enlaceSinClaves, sitioEnGoogleMaps } from "../tools/enlaces.ts";
@@ -46,10 +47,20 @@ export type PiezaElegida = {
   guardado: boolean;
   /** La habitación de ese precio, por su nombre, si es un alojamiento y se sabe. */
   habitacion: string | null;
+  /** En un viaje de varias bases (15.7), la base de un alojamiento y sus noches: su precio de hoy es de ellas. */
+  base?: { id: string; entrada: string; salida: string };
 };
 
-/** Las piezas de una manera, con el precio con que se vieron. */
+/** Si el viaje duerme en más de un sitio (15.7). */
+const deVariasBases = (v: Viaje): boolean => porBasesDe(v).bases.length > 1;
+
+/**
+ * Las piezas de una manera, con el precio con que se vieron. Con varias bases (15.7): el alojamiento de cada base, con
+ * sus noches, en su orden; el billete de llegar y, si es otro, el de volver. Los traslados no son piezas: no se
+ * reservan, se enseñan con su enlace (`trasladosDelCierre`).
+ */
 export function piezasDe(v: Viaje, m: Manera): PiezaElegida[] {
+  if (deVariasBases(v)) return piezasPorBases(v, m);
   const a = v.alojamientos.find((x) => x.id === m.alojamiento);
   if (a === undefined) throw new Error("el alojamiento de la manera no está en el viaje");
   const piezas: PiezaElegida[] = [
@@ -61,6 +72,80 @@ export function piezasDe(v: Viaje, m: Manera): PiezaElegida[] {
     piezas.push({ pieza: "transport", ref: t.id, antes: t.precio, guardado: t.guardado, habitacion: null });
   }
   return piezas;
+}
+
+function piezasPorBases(v: Viaje, m: Manera): PiezaElegida[] {
+  const { bases } = porBasesDe(v);
+  const x = maneraPorBasesDe(v, m);
+  const piezas: PiezaElegida[] = bases.map((b) => {
+    const id = x.alojamientos.find((y) => y.base === b.id)?.alojamiento;
+    const a = v.alojamientos.find((y) => y.id === id);
+    if (a === undefined) throw new Error(`el alojamiento de la base ${b.id} no está en el viaje`);
+    return {
+      pieza: "lodging",
+      ref: a.id,
+      antes: a.precio,
+      guardado: false,
+      habitacion: a.habitacion,
+      base: { id: b.id, entrada: b.entrada, salida: b.salida },
+    };
+  });
+  for (const id of [...new Set([m.transporte, x.vuelta])]) {
+    if (id === null) continue;
+    const t = v.transportes.find((y) => y.id === id);
+    if (t === undefined) throw new Error("un billete de la manera no está en el viaje");
+    piezas.push({ pieza: "transport", ref: t.id, antes: t.precio, guardado: t.guardado, habitacion: null });
+  }
+  return piezas;
+}
+
+/**
+ * Lo que la manera suma sin que se vuelva a pedir al cerrar: los traslados de varias bases que se saben (15.7), que no
+ * se reservan. El total de hoy es el de las piezas más esto; sin bases, cero.
+ */
+export function loQueNoSeVuelveAPedir(v: Viaje, m: Manera): number {
+  return deVariasBases(v) ? (maneraPorBasesDe(v, m).partes.traslados ?? 0) : 0;
+}
+
+/** Un traslado en el cierre (15.7): de qué base a cuál, el día, el modo que cuenta y su enlace, que no se reserva. */
+export type TrasladoDelCierre = {
+  traslado: string;
+  de: string;
+  a: string;
+  fecha: string;
+  modo: ModoDeTraslado | null;
+  minutos: number | null;
+  coste: { importe: number; moneda: string } | null;
+  /** La página de su fuente, si la tiene: donde se mira y se compra, a mano. */
+  enlace: string | null;
+  comprobado: ComprobacionDeEnlace | null;
+};
+
+/** Los traslados de una manera, con el modo que cuenta en ella y su enlace. Sin bases, ninguno. */
+export function trasladosDelCierre(
+  v: Viaje,
+  m: Manera,
+  comprobados: Readonly<Record<string, ComprobacionDeEnlace>> = {},
+): TrasladoDelCierre[] {
+  if (!deVariasBases(v)) return [];
+  const elegidos = maneraPorBasesDe(v, m).traslados;
+  return porBasesDe(v).traslados.map((t) => {
+    const modo = elegidos.find((e) => e.traslado === t.id)?.modo ?? null;
+    const x = t.modos.find((y) => y.modo === modo) ?? null;
+    const enlace = x?.origen?.enlace ?? null;
+    const vale = enlace !== null && enlaceSinClaves(enlace);
+    return {
+      traslado: t.id,
+      de: t.de,
+      a: t.a,
+      fecha: t.fecha,
+      modo,
+      minutos: x?.minutos ?? null,
+      coste: x?.coste === null || x === null ? null : { ...x.coste },
+      enlace: vale ? enlace : null,
+      comprobado: vale ? (comprobados[enlace] ?? "unchecked") : null,
+    };
+  });
 }
 
 /**
@@ -126,19 +211,22 @@ export function precioDeHoy(p: PiezaElegida, dado: DeHoy, cuando: string): Preci
   };
 }
 
-/** El total de hoy: la suma de los precios de hoy, o null si a alguna pieza le falta el suyo. */
-export function totalDeHoy(precios: PrecioDeHoy[]): number | null {
+/**
+ * El total de hoy: la suma de los precios de hoy, más lo que no se vuelve a pedir (los traslados de varias bases que
+ * se saben), o null si a alguna pieza le falta el suyo.
+ */
+export function totalDeHoy(precios: PrecioDeHoy[], fijo = 0): number | null {
   if (precios.some((p) => p.hoy === null)) return null;
-  return redondo(precios.reduce((s, p) => s + (p.hoy as Precio).total, 0));
+  return redondo(precios.reduce((s, p) => s + (p.hoy as Precio).total, 0) + fijo);
 }
 
 /**
  * Si el cambio de precio pide el sí del viajero antes de cerrar: si el total sube lo que dicen los datos o más, o si
  * una pieza se ha quedado sin precio de hoy.
  */
-export function pideSeguir(precios: PrecioDeHoy[], antes: number): boolean {
+export function pideSeguir(precios: PrecioDeHoy[], antes: number, fijo = 0): boolean {
   if (precios.some((p) => p.hoy === null)) return true;
-  const hoy = totalDeHoy(precios) as number;
+  const hoy = totalDeHoy(precios, fijo) as number;
   return antes > 0 && (hoy - antes) / antes >= SUBIDA_QUE_SE_PREGUNTA - 1e-9;
 }
 
@@ -220,6 +308,7 @@ export function enlacesSinComprobar(
   m: Manera,
   precios: PrecioDeHoy[],
   d: DelAlojamiento,
+  deCada: Readonly<Record<string, DelAlojamiento>> = {},
 ): Omit<EnlaceDeReserva, "comprobado">[] {
   const salida: Omit<EnlaceDeReserva, "comprobado">[] = [];
   const pon = (e: Omit<EnlaceDeReserva, "comprobado">): void => {
@@ -239,40 +328,61 @@ export function enlacesSinComprobar(
         precio: null,
       });
   }
-  const a = v.alojamientos.find((x) => x.id === m.alojamiento);
-  for (const o of a?.otrasOfertas ?? [])
-    if (o.enlace !== null)
-      pon({
-        pieza: "lodging",
-        ref: m.alojamiento,
-        // Otro vendedor, con el precio que tenía el día que se buscó: no es el precio de hoy, y se dice así.
-        clase: "other_seller",
-        url: o.enlace,
-        vendedor: o.vendedor,
-        precio: { total: o.total, moneda: o.moneda },
-      });
-  if (d.web !== null)
-    pon({ pieza: "lodging", ref: m.alojamiento, clase: "own_site", url: d.web, vendedor: null, precio: null });
+  // Los de cada alojamiento: uno, o el de cada base (15.7), con su web de lo que sabe el run de cada uno.
+  const alojamientos = precios.filter((p) => p.pieza === "lodging").map((p) => p.ref);
+  for (const ref of alojamientos.length === 0 ? [m.alojamiento] : alojamientos) {
+    const a = v.alojamientos.find((x) => x.id === ref);
+    for (const o of a?.otrasOfertas ?? [])
+      if (o.enlace !== null)
+        pon({
+          pieza: "lodging",
+          ref,
+          // Otro vendedor, con el precio que tenía el día que se buscó: no es el precio de hoy, y se dice así.
+          clase: "other_seller",
+          url: o.enlace,
+          vendedor: o.vendedor,
+          precio: { total: o.total, moneda: o.moneda },
+        });
+    const web = deCada[ref]?.web ?? (ref === m.alojamiento ? d.web : null);
+    if (web !== null) pon({ pieza: "lodging", ref, clase: "own_site", url: web, vendedor: null, precio: null });
+  }
   return salida;
 }
 
 /**
  * Los enlaces a Google Maps de un viaje, con donde se duerme: el del alojamiento, el de cada parada y el de cada día,
- * de donde se duerme por sus paradas, andando si todo se anda.
+ * de donde se duerme por sus paradas, andando si todo se anda. Con la manera de un viaje de varias bases (15.7), cada
+ * día sale de la cama de su base, y va el alojamiento de cada base.
  */
-export function mapasDe(v: Viaje, alojamiento: string): NonNullable<Viaje["cierre"]>["mapas"] {
+export function mapasDe(v: Viaje, alojamiento: string, manera?: Manera): NonNullable<Viaje["cierre"]>["mapas"] {
   const a = v.alojamientos.find((x) => x.id === alojamiento);
   if (a === undefined) throw new Error("el alojamiento no está en el viaje");
+  const porBases = manera !== undefined && deVariasBases(v);
+  const { bases } = porBasesDe(v);
+  const suyos = porBases ? maneraPorBasesDe(v, manera).alojamientos : [];
+  const camaDe = (base: string | null): typeof a =>
+    v.alojamientos.find((x) => x.id === suyos.find((y) => y.base === base)?.alojamiento) ?? a;
   const deParada = new Map(v.paradas.map((p) => [p.id, p]));
   const c = caminosDe(v.caminos);
   const paradas: Record<string, string> = {};
   for (const p of v.paradas) paradas[p.id] = sitioEnGoogleMaps(p.punto, p.nombre);
   const dias = v.dias.map((d) => {
-    const puntos = [a.punto, ...d.paradas.flatMap((id) => deParada.get(id)?.punto ?? [])];
+    const cama = porBases ? camaDe(baseDelDia(bases, d.fecha)) : a;
+    const puntos = [cama.punto, ...d.paradas.flatMap((id) => deParada.get(id)?.punto ?? [])];
     const aPie = puntos.every((p, i) => i === 0 || trayectoEntre(puntos[i - 1], p, c).aPie);
     return { fecha: d.fecha, url: diaEnGoogleMaps(puntos, aPie) };
   });
-  return { alojamiento: sitioEnGoogleMaps(a.punto, a.nombre), paradas, dias };
+  const mapas: NonNullable<Viaje["cierre"]>["mapas"] = {
+    alojamiento: sitioEnGoogleMaps(a.punto, a.nombre),
+    paradas,
+    dias,
+  };
+  if (porBases)
+    mapas.porBase = bases.map((b) => {
+      const x = camaDe(b.id);
+      return { base: b.id, url: sitioEnGoogleMaps(x.punto, x.nombre) };
+    });
+  return mapas;
 }
 
 // El orden.
@@ -448,10 +558,22 @@ export function paraElOrden(
   cierre: Pick<
     NonNullable<Viaje["cierre"]>,
     "reservas" | "papeles" | "sinConfirmar" | "llegada" | "entradaDesde" | "precios" | "total" | "moneda"
-  >,
+  > & { manera?: NonNullable<Viaje["cierre"]>["manera"] },
 ): ParaElOrden {
+  const { bases } = porBasesDe(v);
+  const m = v.maneras.find((x) => x.id === cierre.manera);
+  const deLaBase = (ref: string): string | null => {
+    if (bases.length < 2 || m === undefined) return null;
+    const base = maneraPorBasesDe(v, m).alojamientos.find((x) => x.alojamiento === ref)?.base;
+    return bases.find((b) => b.id === base)?.nombre ?? null;
+  };
   const nombre = (que: string, ref: string): string => {
-    if (que === "lodging") return v.alojamientos.find((a) => a.id === ref)?.nombre ?? ref;
+    if (que === "lodging") {
+      const a = v.alojamientos.find((x) => x.id === ref)?.nombre ?? ref;
+      const base = deLaBase(ref);
+      // Con varias bases, cada alojamiento con su base: el que explica sabe de cuál habla.
+      return base === null ? a : `${a} (${base})`;
+    }
     if (que === "transport") {
       const t = v.transportes.find((x) => x.id === ref);
       return t === undefined ? ref : `${t.clase} ${t.de}-${t.a}`;

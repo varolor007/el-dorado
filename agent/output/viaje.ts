@@ -16,7 +16,8 @@ import { pegasDelTexto } from "../gates/textos.ts";
 import { CASILLAS_POR_VIAJE } from "../data/moverse.ts";
 import { DIAS_ALREDEDOR } from "../data/transporte.ts";
 import { enlaceSinClaves } from "../tools/enlaces.ts";
-import { pegasDeLasBases, type ManeraPorBases, type PorBases } from "./bases.ts";
+import type { ModoDeTraslado } from "../data/bases.ts";
+import { maneraPorBasesDe, pegasDeLasBases, porBasesDe, type ManeraPorBases, type PorBases } from "./bases.ts";
 import { pegasDeLasCapas, type DeLasEntradas, type DeMoverse, type DelDestino, type Presupuesto } from "./capas.ts";
 
 // Las capas del destino (bloque 14): su forma en el viaje va en su propio archivo, y se exporta también desde aquí.
@@ -499,13 +500,34 @@ export type Cierre = {
   subida: { pide: boolean; sigue: boolean };
   enlaces: EnlaceDeReserva[];
   /** Los enlaces a Google Maps: donde se duerme, cada parada y cada día. */
-  mapas: { alojamiento: string; paradas: Record<string, string>; dias: { fecha: string; url: string | null }[] };
+  mapas: {
+    alojamiento: string;
+    paradas: Record<string, string>;
+    dias: { fecha: string; url: string | null }[];
+    /** Con varias bases (15.7), el alojamiento de cada base, en su orden. */
+    porBase?: { base: string; url: string }[];
+  };
   reservas: Reserva[];
   papeles: PlazoDePapel[];
   sinConfirmar: SinConfirmar[];
   llegada: Llegada;
   /** Desde qué hora se entra al alojamiento, si la fuente lo dice (HH:MM). */
   entradaDesde: string | null;
+  /**
+   * Con varias bases (15.7), cada traslado: el modo que cuenta en la manera, lo que tarda, lo que cuesta y su enlace,
+   * con lo que se supo de él. No se reserva ninguno. Un viaje de una base no lo trae.
+   */
+  traslados?: {
+    traslado: string;
+    de: string;
+    a: string;
+    fecha: string;
+    modo: ModoDeTraslado | null;
+    minutos: number | null;
+    coste: { importe: number; moneda: string } | null;
+    enlace: string | null;
+    comprobado: ComprobacionDeEnlace | null;
+  }[];
   /** Lo que no se sabe, en el idioma del viajero: del que explica. Solo si lleva sus frases. */
   dudas?: string[];
   sinFrases: (typeof SIN_FRASES)[number] | null;
@@ -808,9 +830,18 @@ export function pegasDelCierre(c: Cierre, v: Viaje): Pega[] {
   if (m === undefined) return [...pegas, { donde: "cierre", que: "su manera no es de este viaje" }];
   if (m.alojamiento !== c.alojamiento || m.transporte !== c.transporte)
     pega("cierre", "sus piezas no son las de su manera");
+  // Con varias bases (15.7), el alojamiento de cada base y el billete de volver también son piezas.
+  const varias = porBasesDe(v).bases.length > 1;
+  const x = varias ? maneraPorBasesDe(v, m) : null;
   if (!/^[A-Z]{3}$/.test(c.moneda)) pega("cierre", "no dice su moneda");
   if (!(c.total.antes > 0) || (c.total.hoy !== null && !(c.total.hoy > 0))) pega("cierre", "un total no es un importe");
-  const piezas = [c.alojamiento, ...(c.transporte === null ? [] : [c.transporte])];
+  const piezas =
+    x === null
+      ? [c.alojamiento, ...(c.transporte === null ? [] : [c.transporte])]
+      : [
+          ...x.alojamientos.map((y) => y.alojamiento),
+          ...[...new Set([c.transporte, x.vuelta])].filter((y): y is string => y !== null),
+        ];
   c.precios.forEach((p, i) => {
     const donde = `cierre.precios[${i}]`;
     if (!deSuLista(PIEZAS, p.pieza) || !piezas.includes(p.ref)) pega(donde, "no es una pieza de su manera");
@@ -829,9 +860,21 @@ export function pegasDelCierre(c: Cierre, v: Viaje): Pega[] {
       pega(donde, "su clase o lo que se supo de él no son de su lista");
     if (!piezas.includes(e.ref)) pega(donde, "no es de una pieza de su manera");
   });
-  const mapas = [c.mapas.alojamiento, ...Object.values(c.mapas.paradas), ...c.mapas.dias.flatMap((d) => d.url ?? [])];
+  const mapas = [
+    c.mapas.alojamiento,
+    ...Object.values(c.mapas.paradas),
+    ...c.mapas.dias.flatMap((d) => d.url ?? []),
+    ...(c.mapas.porBase ?? []).map((b) => b.url),
+  ];
   if (!mapas.every((u) => enlaceSinClaves(u) && new URL(u).hostname === "www.google.com"))
     pega("cierre.mapas", "un enlace de los mapas no es de Google Maps");
+  if (varias && (c.traslados?.length ?? -1) !== porBasesDe(v).traslados.length)
+    pega("cierre.traslados", "no lleva cada traslado del viaje");
+  if (!varias && c.traslados !== undefined && c.traslados.length > 0)
+    pega("cierre.traslados", "un viaje de una base no tiene traslados");
+  for (const [i, t] of (c.traslados ?? []).entries())
+    if (t.enlace !== null && !enlaceSinClaves(t.enlace))
+      pega(`cierre.traslados[${i}]`, "su enlace no es una dirección https sin claves");
   for (const id of Object.keys(c.mapas.paradas))
     if (!v.paradas.some((p) => p.id === id)) pega("cierre.mapas", `la parada ${id} no existe`);
   c.reservas.forEach((r, i) => {

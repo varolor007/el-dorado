@@ -1152,6 +1152,7 @@ function Cuentas(x: DeViaje) {
         manera={marcada?.id ?? ""}
         dias={x.reparto.dias.length}
         personas={viaje.adultos + viaje.ninos.length}
+        bases={esDeVariasBases(viaje) ? porBasesDe(viaje).bases : null}
         {...presupuestoQueSeEnsena(viaje, x.reparto.dias, tusCambios(x, viaje, marcada))}
       />
       {viaje.palancas.length > 0 && (
@@ -1435,7 +1436,7 @@ export function TuViaje(x: DeViaje) {
         <div className="oro">
           <b>{cifra !== undefined && moneda !== undefined ? dinero(cifra, moneda, idioma) : "?"}</b>
           <span>
-            {varias && !cierre
+            {varias
               ? t.bases.total(noches(viaje.entrada, viaje.salida))
               : t.cifras.total(noches(viaje.entrada, viaje.salida), llega?.clase ?? null)}
           </span>

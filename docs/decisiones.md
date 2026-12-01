@@ -1065,6 +1065,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   pide el conductor, y quitarlo sí, con el botón del viajero; y un freno por cliente contra quien pruebe enlaces. Del
   PM: los 30 días, si salen las frases de la IA, y si sale de dónde sale el vuelo.
 
+- **Lo demás por base (15.7), su primera mitad, junta** (1-dic): moverte allí, el presupuesto, cerrar y la guía. Lo que
+  decidió su sesión, a la vista del PM: un ferri que llega después de la tabla entra solo donde el ferri seguía sin
+  saberse, sin cambiar el modo ni el total de cada manera, que son los que vio el que cruza; moverte allí se cuenta
+  base a base, porque un abono de un sitio no vale en otro; en el presupuesto, los traslados que se saben suman y cada
+  uno sin precio se dice como uno que falta; llegar a donde duermes se cuenta una vez a la ida y una a la vuelta; y al
+  cerrar, los traslados no se vuelven a pedir ni se reservan. Del PM: si el presupuesto suma los traslados a medias.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

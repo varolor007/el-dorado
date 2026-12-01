@@ -40,6 +40,7 @@ import {
   type GrupoDelViaje,
   type ParaTuGrupo,
 } from "../lib/alli.ts";
+import { esDeVariasBases, porBasesDe, type BaseDelViaje } from "../lib/bases.ts";
 import { diaCorto, diaDeLaSemana, enGoogleMaps } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
 import { SinMirar } from "./LasEntradas.tsx";
@@ -152,10 +153,18 @@ export function Alli({ t, idioma, viaje, dias, manera }: Comun & { viaje: Viaje;
   const grupo = grupoDelViaje(viaje);
   const tusDias = dias ?? viaje.dias;
   const marcada = manera ?? viaje.maneras[0];
+  // Con varias bases (15.7), lo que te conviene va base a base, desde la cama de cada una, y se dice de una a otra.
+  const bases = esDeVariasBases(viaje) ? porBasesDe(viaje).bases : null;
   return (
     <>
-      <Moverse t={t} idioma={idioma} m={viaje.moverse} grupo={grupo} zonas={viaje.zonasDeLaRuta}>
-        <LoQueTeConviene t={t} idioma={idioma} viaje={viaje} dias={tusDias} manera={marcada} />
+      <Moverse t={t} idioma={idioma} m={viaje.moverse} grupo={grupo} zonas={viaje.zonasDeLaRuta} bases={bases}>
+        {bases === null ? (
+          <LoQueTeConviene t={t} idioma={idioma} viaje={viaje} dias={tusDias} manera={marcada} />
+        ) : (
+          bases.map((b) => (
+            <LoQueTeConviene key={b.id} t={t} idioma={idioma} viaje={viaje} dias={tusDias} manera={marcada} base={b} />
+          ))
+        )}
       </Moverse>
       <Saber t={t} idioma={idioma} s={viaje.saber} />
       <ResumenDeLasEntradas t={t} viaje={viaje} dias={tusDias} />
@@ -169,8 +178,15 @@ function Moverse({
   m,
   grupo,
   zonas: deLaRuta,
+  bases = null,
   children,
-}: Comun & { m: DeMoverse | undefined; grupo: Grupo; zonas?: Viaje["zonasDeLaRuta"]; children?: ReactNode }) {
+}: Comun & {
+  m: DeMoverse | undefined;
+  grupo: Grupo;
+  zonas?: Viaje["zonasDeLaRuta"];
+  bases?: BaseDelViaje[] | null;
+  children?: ReactNode;
+}) {
   const falta = sinLaCapa(t, m);
   if (falta !== null || m === undefined)
     return (
@@ -219,6 +235,28 @@ function Moverse({
       {numeradas && <p className="credito">{t.alli.zonasSinNombre}</p>}
 
       {children}
+
+      {/* De una base a la siguiente (15.7): lo que dicen las páginas del de moverse, con su precio y su fuente. */}
+      {bases !== null && (m.entreBases ?? []).length > 0 && (
+        <>
+          <h3 className="fechas__sub">{t.bases.deUnaAOtra}</h3>
+          <p className="credito">{t.bases.segunMoverse}</p>
+          <ul className="fechas__lista">
+            {(m.entreBases ?? []).map((x, i) => {
+              const nombre = (id: string): string => bases.find((b) => b.id === id)?.nombre ?? id;
+              return (
+                <li key={i} className="fecha alli__cosa">
+                  <span className="fecha__clase">{t.bases.traslado(nombre(x.deBase), nombre(x.aBase))}</span>
+                  <b>{modo(x.modo)}</b>
+                  {x.minutos !== null && <span className="dato">{t.alli.minutos(x.minutos)}</span>}
+                  <span className="alli__precio">{dichoDelPrecio(t, idioma, x.precios, grupo)}</span>
+                  <Fuente t={t} idioma={idioma} f={x.fuente} />
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
 
       {m.transportes.length > 0 && (
         <>
@@ -539,17 +577,26 @@ export function CosteDelTrayecto({ t, idioma, moverse, grupo }: Comun & { movers
  * cuesta y lo que ahorras frente a los sueltos, con sus páginas. Es la cuenta del presupuesto: su total es el de
  * «moverte allí» en las cuentas.
  */
-function LoQueTeConviene({ t, idioma, viaje, dias, manera }: Comun & { viaje: Viaje; dias: Dia[]; manera?: Manera }) {
+function LoQueTeConviene({
+  t,
+  idioma,
+  viaje,
+  dias,
+  manera,
+  base,
+}: Comun & { viaje: Viaje; dias: Dia[]; manera?: Manera; base?: BaseDelViaje }) {
   const m = viaje.moverse;
   if (m === undefined || m.falta !== null) return null;
-  const { viajes, soloEnCoche, dias: conDias, grupo } = loQueTeConviene(viaje, manera, dias);
+  const { viajes, soloEnCoche, dias: conDias, grupo } = loQueTeConviene(viaje, manera, dias, base?.id);
   const enDias = conDias.filter((d) => d.trayectos > 0).length;
   // Los tramos que solo se hacen en coche no llevan billete: lo que cuesta el coche no se sabe, y se dice.
   const enCoche = (ademas: boolean) =>
     soloEnCoche > 0 && <p className="dato">{t.alli.soloEnCoche(soloEnCoche, ademas)}</p>;
   const dinero = (n: number, moneda: string | null): string =>
     moneda === null ? String(n) : importe({ importe: n, moneda }, idioma);
-  const cabecera = <h3 className="fechas__sub">{t.alli.teConviene}</h3>;
+  const cabecera = (
+    <h3 className="fechas__sub">{base === undefined ? t.alli.teConviene : t.bases.teConvieneEn(base.nombre)}</h3>
+  );
   if (viajes === 0)
     return (
       <div className="alli__conviene">
@@ -639,7 +686,16 @@ export function ElPresupuesto({
   deAntes = null,
   dias,
   personas = 1,
-}: Comun & { presupuesto?: Presupuesto; manera: string; deAntes?: DeAntes; dias: number; personas?: number }) {
+  bases = null,
+}: Comun & {
+  presupuesto?: Presupuesto;
+  manera: string;
+  deAntes?: DeAntes;
+  dias: number;
+  personas?: number;
+  /** Con varias bases (15.7), las bases del viaje: dormir y moverte allí se dicen base a base. */
+  bases?: BaseDelViaje[] | null;
+}) {
   const falta = sinLaCapa(t, presupuesto);
   const suyo = presupuesto?.maneras.find((x) => x.manera === manera);
   if (falta !== null || presupuesto === undefined || suyo === undefined)
@@ -687,6 +743,17 @@ export function ElPresupuesto({
               <span className="parte__fuentes">
                 <Fuentes t={t} idioma={idioma} fuentes={p.fuentes} />
               </span>
+            )}
+            {bases !== null && p.porBase !== undefined && (
+              <ul className="parte__bases">
+                {p.porBase.map((b) => (
+                  <li key={b.base} className="dato">
+                    {t.bases.enLaBase(bases.find((x) => x.id === b.base)?.nombre ?? b.base)}:{" "}
+                    {b.total === null ? t.bases.noSabido : dinero(b.total, p.moneda)}
+                    {b.total !== null && b.faltan > 0 ? `. ${t.alli.faltanParte(b.faltan)}` : ""}
+                  </li>
+                ))}
+              </ul>
             )}
           </li>
         ))}

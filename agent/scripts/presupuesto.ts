@@ -27,7 +27,14 @@ import type {
   Presupuesto,
   PresupuestoDeUnaManera,
 } from "../output/capas.ts";
-import type { Punto, Viaje, ZonaDeLaRuta } from "../output/viaje.ts";
+import {
+  baseDelDia,
+  maneraPorBasesDe,
+  porBasesDe,
+  type Punto,
+  type Viaje,
+  type ZonaDeLaRuta,
+} from "../output/viaje.ts";
 import { cuentaDelGrupo, viajesDeLosDias } from "./capa_moverse.ts";
 import { elQueSeCoge, entradaDe, preciosParaUno } from "./capas.ts";
 
@@ -293,38 +300,61 @@ export function lasEntradas(v: Viaje, moneda: string, capas: CapasParaLaCuenta):
 export const dondeDuerme = (v: Pick<Viaje, "alojamientos">, m: Viaje["maneras"][number] | undefined): Punto | null =>
   m === undefined ? null : (v.alojamientos.find((a) => a.id === m.alojamiento)?.punto ?? null);
 
+/** Si el viaje duerme en más de un sitio (15.7). Uno de una base, o de antes, no. */
+export const deVariasBases = (v: Viaje): boolean => porBasesDe(v).bases.length > 1;
+
+/**
+ * Dónde se duerme cada día con una manera: con varias bases, la cama de la base de ese día (15.7), y el día del
+ * traslado, la de la base a la que se llega; con una, la de siempre. Null si no se sabe.
+ */
+export function camaDelDia(v: Viaje, manera: Viaje["maneras"][number] | undefined): (fecha: string) => Punto | null {
+  if (manera === undefined || !deVariasBases(v)) {
+    const cama = dondeDuerme(v, manera);
+    return () => cama;
+  }
+  const { bases } = porBasesDe(v);
+  const suyos = maneraPorBasesDe(v, manera).alojamientos;
+  return (fecha) => {
+    const id = suyos.find((x) => x.base === baseDelDia(bases, fecha))?.alojamiento;
+    return v.alojamientos.find((a) => a.id === id)?.punto ?? null;
+  };
+}
+
 /**
  * Los trayectos que no se andan en cada día, con la cuenta de caminos del de moverse (`viajesDeLosDias`), la misma
- * con que la web y la guía dicen cada tramo: de una parada a la siguiente y, con la manera, de donde se duerme a la
- * primera y de la última a donde se duerme. Una sola cuenta (14.6): lo que se paga es lo que se enseña.
+ * con que la web y la guía dicen cada tramo: de una parada a la siguiente y, con la manera, de donde se duerme ese día
+ * a la primera y de la última a donde se duerme. Una sola cuenta (14.6): lo que se paga es lo que se enseña. Con una
+ * base dicha (15.7), solo sus días.
  */
-export function trayectosQueNoSeAndan(
-  v: Pick<Viaje, "dias" | "paradas" | "caminos" | "alojamientos">,
-  manera?: Viaje["maneras"][number],
-): TrayectosDeUnDia[] {
-  const deCadaDia = new Map(viajesDeLosDias(v, dondeDuerme(v, manera)).map((d) => [d.fecha, d]));
-  return v.dias.map((d) => ({
-    fecha: d.fecha,
-    trayectos: deCadaDia.get(d.fecha)?.viajes ?? 0,
-    soloEnCoche: deCadaDia.get(d.fecha)?.soloEnCoche ?? 0,
-  }));
+export function trayectosQueNoSeAndan(v: Viaje, manera?: Viaje["maneras"][number], base?: string): TrayectosDeUnDia[] {
+  const deCadaDia = new Map(viajesDeLosDias(v, camaDelDia(v, manera)).map((d) => [d.fecha, d]));
+  const suyos = base === undefined ? null : (porBasesDe(v).bases.find((b) => b.id === base)?.dias ?? []);
+  return v.dias
+    .filter((d) => suyos === null || suyos.includes(d.fecha))
+    .map((d) => ({
+      fecha: d.fecha,
+      trayectos: deCadaDia.get(d.fecha)?.viajes ?? 0,
+      soloEnCoche: deCadaDia.get(d.fecha)?.soloEnCoche ?? 0,
+    }));
 }
 
 /**
  * La cuenta de lo que te conviene para moverte, entera, como la hace el presupuesto: con tus días, tu grupo y donde
- * duermes en la manera. Su total es el de «moverte allí» en las cuentas; la web y la guía la enseñan tal cual.
+ * duermes en la manera. Su total es el de «moverte allí» en las cuentas; la web y la guía la enseñan tal cual. Con
+ * varias bases se hace base a base (15.7), con los días de la base que se diga: un abono de un sitio no vale en otro.
  */
 export function cuentaDeMoverseDelViaje(
   v: Viaje,
   manera: Viaje["maneras"][number] | undefined,
   moverse: DeMoverse | undefined = v.moverse,
+  base?: string,
 ): {
   dias: TrayectosDeUnDia[];
   viajes: number;
   soloEnCoche: number;
   grupo: ReturnType<typeof cuentaDelGrupo>;
 } {
-  const dias = trayectosQueNoSeAndan(v, manera);
+  const dias = trayectosQueNoSeAndan(v, manera, base);
   const viajes = dias.map((d) => ({ fecha: d.fecha, viajes: d.trayectos }));
   const moneda = manera?.moneda ?? v.maneras[0]?.moneda ?? null;
   return {
@@ -336,9 +366,37 @@ export function cuentaDeMoverseDelViaje(
 }
 
 /**
+ * Junta lo de cada base en una parte (15.7): suma lo que se sabe de cada una, cuenta lo que falta, dice lo de otra
+ * moneda y deja lo de cada base en `porBase`. Si no se sabe nada de ninguna, no se sabe.
+ */
+function juntarLasBases(
+  parte: ClaseDeParte,
+  moneda: string,
+  deCada: { base: string; p: ParteDelPresupuesto }[],
+): ParteDelPresupuesto {
+  const fuentes: FuenteDeUnDato[] = [];
+  const aparte: Importe[] = [];
+  for (const { p } of deCada) {
+    for (const f of p.fuentes) if (!fuentes.some((x) => x.url === f.url && x.visto === f.visto)) fuentes.push({ ...f });
+    for (const a of p.aparte) {
+      const ya = aparte.find((x) => x.moneda === a.moneda);
+      if (ya === undefined) aparte.push({ ...a });
+      else ya.importe = redondo(ya.importe + a.importe);
+    }
+  }
+  const faltan = deCada.reduce((s, x) => s + x.p.faltan, 0);
+  const porBase = deCada.map(({ base, p }) => ({ base, total: p.total, faltan: p.faltan }));
+  const sabidas = deCada.filter((x) => x.p.total !== null);
+  if (sabidas.length === 0) return { ...sinSaber(parte, moneda, faltan), fuentes, aparte, porBase };
+  const total = redondo(sabidas.reduce((s, x) => s + (x.p.total as number), 0));
+  return { parte, origen: "computed", total, moneda, fuentes, faltan, aparte, porBase };
+}
+
+/**
  * Moverse allí: lo que da la cuenta de sueltos o abono (de 14.2) con los trayectos que no se andan y se pueden hacer
  * en transporte. Sin ninguno, es cero; sin la capa o sin cuenta, no se sabe, y faltan esos trayectos. Los que solo se
- * hacen en coche no suman un billete: faltan, que lo que cuesta el coche no se sabe.
+ * hacen en coche no suman un billete: faltan, que lo que cuesta el coche no se sabe. Con varias bases (15.7), base a
+ * base, cada una con sus días y desde su cama, y se suman: un abono de un sitio no cubre los días de otro.
  */
 export function moverseAlli(
   v: Viaje,
@@ -347,7 +405,25 @@ export function moverseAlli(
   cuenta: CuentaDeMoverse = LA_CUENTA_DE_MOVERSE,
   manera?: Viaje["maneras"][number],
 ): ParteDelPresupuesto {
-  const dias = trayectosQueNoSeAndan(v, manera);
+  if (deVariasBases(v))
+    return juntarLasBases(
+      "getting_around",
+      moneda,
+      porBasesDe(v).bases.map((b) => ({ base: b.id, p: moverseEnUnosDias(v, moneda, capas, cuenta, manera, b.id) })),
+    );
+  return moverseEnUnosDias(v, moneda, capas, cuenta, manera);
+}
+
+/** Moverse allí en los días de una base, o en todos. */
+function moverseEnUnosDias(
+  v: Viaje,
+  moneda: string,
+  capas: CapasParaLaCuenta,
+  cuenta: CuentaDeMoverse,
+  manera: Viaje["maneras"][number] | undefined,
+  base?: string,
+): ParteDelPresupuesto {
+  const dias = trayectosQueNoSeAndan(v, manera, base);
   const n = dias.reduce((s, d) => s + d.trayectos, 0);
   // Los que solo se hacen en coche no suman un billete: lo que cuesta el coche no se sabe, y falta.
   const enCoche = dias.reduce((s, d) => s + (d.soloEnCoche ?? 0), 0);
@@ -401,6 +477,7 @@ export function llegarADormir(
   capas: CapasParaLaCuenta,
   zonas: ZonaParaLaCuenta[] = [],
 ): ParteDelPresupuesto {
+  if (deVariasBases(v)) return llegarYVolverPorBases(v, m, capas, zonas);
   const c = new Cuenta("arrival", m.moneda);
   const t = m.transporte === null ? undefined : v.transportes.find((x) => x.id === m.transporte);
   if (t === undefined) return sinSaber("arrival", m.moneda, 1);
@@ -409,22 +486,71 @@ export function llegarADormir(
   const mv = capas.moverse;
   if (mv === undefined || mv.falta !== null) return sinSaber("arrival", m.moneda, veces);
   const zona = v.alojamientos.find((a) => a.id === m.alojamiento)?.zona ?? null;
-  const grupo = grupoDe(v);
-  const opciones = lasQueLlevan(mv.llegar, DE_DONDE[t.clase], t.a, zona, zonas)
-    .map((x) => deLlegarParaSumar(loQueCuestaLlegar(x, grupo, m.moneda)))
+  c.suma(loMejorDeLlegar(mv, DE_DONDE[t.clase], t.a, zona, zonas, grupoDe(v), m.moneda), veces);
+  return c.parteHecha();
+}
+
+/** Lo que más conviene al grupo de las maneras de llegar que van de ese sitio a esa zona; null si no se sabe. */
+function loMejorDeLlegar(
+  mv: DeMoverse,
+  clase: "airport" | "station",
+  codigo: string,
+  zona: string | null,
+  zonas: ZonaParaLaCuenta[],
+  grupo: Grupo,
+  moneda: string,
+): DelGrupo | null {
+  const opciones = lasQueLlevan(mv.llegar, clase, codigo, zona, zonas)
+    .map((x) => deLlegarParaSumar(loQueCuestaLlegar(x, grupo, moneda)))
     .filter((x): x is DelGrupo => x !== null);
-  const importeEn = (x: DelGrupo, moneda: string): number | null =>
+  const importeEn = (x: DelGrupo): number | null =>
     x.importes.length === 0
       ? 0
       : x.importes.length === 1 && x.importes[0].moneda === moneda
         ? x.importes[0].importe
         : null;
-  const enSuMoneda = opciones.filter((x) => importeEn(x, m.moneda) !== null);
-  const mejor =
-    enSuMoneda.sort((a, b) => importeEn(a, m.moneda)! - importeEn(b, m.moneda)!)[0] ??
+  const enSuMoneda = opciones.filter((x) => importeEn(x) !== null);
+  return (
+    enSuMoneda.sort((a, b) => importeEn(a)! - importeEn(b)!)[0] ??
     opciones.filter((x) => x.importes.length === 1).sort((a, b) => a.importes[0].importe - b.importes[0].importe)[0] ??
-    null;
-  c.suma(mejor, veces);
+    null
+  );
+}
+
+/**
+ * Llegar a donde se duerme en un viaje de varias bases (15.7): del aeropuerto al que llega el billete de llegar a la
+ * zona del alojamiento de la primera base, y de la zona del de la última al aeropuerto del que sale el de volver. Cada
+ * punta, una vez; la que no se sabe, falta.
+ */
+function llegarYVolverPorBases(
+  v: Viaje,
+  m: Viaje["maneras"][number],
+  capas: CapasParaLaCuenta,
+  zonas: ZonaParaLaCuenta[],
+): ParteDelPresupuesto {
+  const c = new Cuenta("arrival", m.moneda);
+  const { bases } = porBasesDe(v);
+  const x = maneraPorBasesDe(v, m);
+  const zonaDe = (base: string): string | null => {
+    const id = x.alojamientos.find((y) => y.base === base)?.alojamiento;
+    return v.alojamientos.find((a) => a.id === id)?.zona ?? null;
+  };
+  const puntas = [
+    { billete: m.transporte, base: bases[0].id, ida: true },
+    { billete: x.vuelta, base: bases[bases.length - 1].id, ida: false },
+  ];
+  const mv = capas.moverse;
+  for (const p of puntas) {
+    const t = p.billete === null ? undefined : v.transportes.find((y) => y.id === p.billete);
+    if (t === undefined || mv === undefined || mv.falta !== null) {
+      c.faltan += 1;
+      continue;
+    }
+    if (t.clase === "car") continue;
+    // A la ida, el aeropuerto al que llega; a la vuelta, del que sale (el mismo, si es de ida y vuelta).
+    const codigo = p.ida || t.vuelve !== null ? t.a : t.de;
+    c.suma(loMejorDeLlegar(mv, DE_DONDE[t.clase], codigo, zonaDe(p.base), zonas, grupoDe(v), m.moneda), 1);
+  }
   return c.parteHecha();
 }
 
@@ -439,17 +565,11 @@ export function partesDeLasCapas(
   opciones: OpcionesDeLaCuenta & { manera?: Viaje["maneras"][number] } = {},
 ): ParteDelPresupuesto[] {
   const manera = opciones.manera ?? v.maneras.find((m) => m.moneda === moneda) ?? v.maneras[0];
-  // Con varias bases, llegar a donde se duerme y moverse allí todavía no se cuentan base a base (15.7): no se saben,
-  // y se dice, sin parar nada. Las entradas son las mismas.
-  if (v.porBases !== undefined && v.porBases.bases.length > 1)
-    return [
-      sinSaber("arrival", moneda, 1),
-      sinSaber("getting_around", moneda, v.porBases.bases.length),
-      lasEntradas(v, moneda, capas),
-    ];
+  // Con varias bases (15.7), llegar es a la primera base y volver desde la última, y moverse allí va base a base,
+  // desde la cama de cada día: lo hacen `llegarADormir` y `moverseAlli`. Las entradas son las mismas.
   const llegar =
     manera === undefined
-      ? sinSaber("arrival", moneda, 1)
+      ? sinSaber("arrival", moneda, deVariasBases(v) ? 2 : 1)
       : llegarADormir(v, { ...manera, moneda }, capas, opciones.zonas);
   return [llegar, moverseAlli(v, moneda, capas, opciones.moverse, manera), lasEntradas(v, moneda, capas)];
 }
@@ -509,8 +629,9 @@ function dormirYLlegar(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupues
 }
 
 /**
- * Dormir y llegar de una manera de varias bases (15.6), de sus partes: dormir es lo de todas sus bases, y el
- * transporte, llegar y volver. Lo que no se sabe no suma y se cuenta. Los traslados entre bases los suma el 15.7.
+ * Dormir, llegar y los traslados de una manera de varias bases (15.6 y 15.7), de sus partes: dormir es lo de todas sus
+ * bases, con lo de cada una; el transporte, llegar y volver; y los traslados, cada uno por el modo que cuenta en la
+ * manera. Lo que no se sabe no suma y se cuenta.
  */
 function dormirYLlegarPorBases(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupuesto[] {
   const p = m.porBases!.partes;
@@ -530,6 +651,7 @@ function dormirYLlegarPorBases(v: Viaje, m: Viaje["maneras"][number]): ParteDelP
     ),
     faltan: 0,
     aparte: [],
+    porBase: p.dormir.map((d) => ({ base: d.base, total: d.total, faltan: 0 })),
   };
   const faltan = (p.llegar === null ? 1 : 0) + (p.volver === null ? 1 : 0);
   const transporte: ParteDelPresupuesto =
@@ -544,7 +666,29 @@ function dormirYLlegarPorBases(v: Viaje, m: Viaje["maneras"][number]): ParteDelP
           faltan,
           aparte: [],
         };
-  return [dormir, transporte];
+  return [dormir, transporte, losTraslados(v, m)];
+}
+
+/**
+ * Los traslados de una base a otra (15.7): cada uno por el modo que cuenta en la manera, con lo que cuesta para el
+ * grupo y su página. Lo que se sabe suma; un traslado sin modo o sin precio (el coche y el transporte no lo llevan)
+ * falta, y se cuenta. No se reserva ninguno: se enseña con su enlace.
+ */
+export function losTraslados(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupuesto {
+  const c = new Cuenta("transfers", m.moneda);
+  const elegidos = maneraPorBasesDe(v, m).traslados;
+  for (const t of porBasesDe(v).traslados) {
+    const modo = elegidos.find((e) => e.traslado === t.id)?.modo ?? null;
+    const x = t.modos.find((y) => y.modo === modo) ?? null;
+    if (x === null || x.coste === null) {
+      c.faltan += 1;
+      continue;
+    }
+    const enlace = x.origen?.enlace ?? null;
+    const fuentes = enlace === null ? [] : [{ url: enlace, visto: (x.origen?.visto ?? "").slice(0, 10) }];
+    c.suma({ importes: x.coste.importe > 0 ? [{ ...x.coste }] : [], fuentes });
+  }
+  return c.parteHecha();
 }
 
 /** Suma las partes de una manera: lo que se sabe en su moneda, lo que falta y lo que va en otra moneda, aparte. */
