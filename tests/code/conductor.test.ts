@@ -183,22 +183,24 @@ test("parado por un rojo de forma: el conductor pide una vuelta más, la casa la
   });
 });
 
-test("si la vuelta de más vuelve en rojo, el run se queda parado y ya no se llama al conductor", async () => {
+test("si sus dos vueltas de más vuelven en rojo, el run se queda parado y ya no se llama al conductor", async () => {
   await conRun(async (run) => {
     darElAdelante(run, 5);
     const lanzador = lanzadorConGuion({ ruta: () => "rojo", conductor: otraVuelta });
     const r = await llevar(run, fuentesInventadas(), lanzador);
     assert.equal(r.parado?.en, "route");
-    assert.deepEqual(lanzador.lanzados, ["ruta-v1", "ruta-v2", "ruta-v3", "conductor-1", "ruta-v4"]);
+    // Dos vueltas de más en el paso, cada una tras su llamada (16.7).
+    const hasta = ["ruta-v1", "ruta-v2", "ruta-v3", "conductor-1", "ruta-v4", "conductor-2", "ruta-v5"];
+    assert.deepEqual(lanzador.lanzados, hasta);
     // Otra llamada a la casa no lanza nada más: ni otro conductor, ni otra vuelta.
     const otra = await llevar(run, fuentesInventadas(), lanzador);
     assert.equal(otra.parado?.en, "route");
-    assert.equal(lanzador.lanzados.length, 5);
-    assert.ok(!puestosDe(run).some((p) => p.id === "ruta-v5" || p.id === "conductor-2"));
+    assert.equal(lanzador.lanzados.length, hasta.length);
+    assert.ok(!puestosDe(run).some((p) => p.id === "ruta-v6" || p.id === "conductor-3"));
     const acta = actaDe(run);
     assert.equal(acta.parada?.clase, "seat_kept_failing");
-    assert.equal(acta.parada?.puesto, "ruta-v4");
-    assert.equal(acta.vueltas_en_rojo.length, 4);
+    assert.equal(acta.parada?.puesto, "ruta-v5");
+    assert.equal(acta.vueltas_en_rojo.length, 5);
     // La web dice lo del código: la parada nueva no es la que miró el conductor.
     assert.deepEqual(paradaDeCara(run), {
       at: "route",
@@ -208,6 +210,7 @@ test("si la vuelta de más vuelve en rojo, el run se queda parado y ya no se lla
       looking: false,
       resumes: true,
       bases: null,
+      conductor_tries: 2,
     });
   });
 });
@@ -383,6 +386,7 @@ test("lo que ve el conductor: la parada, el acta, cada vuelta con sus líneas y 
       "can_retry",
       "house_kind",
       "language",
+      "passes_left_in_step",
       "seat",
       "step",
     ]);

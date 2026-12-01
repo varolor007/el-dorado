@@ -14,7 +14,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { EN_EL_MATERIAL } from "../data/cuaderno.ts";
 import { huella, INTERNET, type Sello } from "../gates/puerta_metodo.ts";
+import { cuadernoParaElAsiento, mesaDe } from "./cuaderno.ts";
 import { dentroDelRepositorio } from "./mesa.ts";
 
 const CONTRATOS = resolve(import.meta.dirname, "..", "contracts");
@@ -52,7 +54,11 @@ export function runDe(puesto: Pick<Puesto, "carpeta">): string | null {
   return basename(dirname(carpeta)) === "puestos" ? dirname(dirname(carpeta)) : null;
 }
 
-/** Monta el puesto `id` de un asiento dentro de la carpeta de un run y lo sella. Un puesto se monta una sola vez. */
+/**
+ * Monta el puesto `id` de un asiento dentro de la carpeta de un run y lo sella. Un puesto se monta una sola vez. Si
+ * el run cuelga de una mesa y ese asiento tiene algo en su cuaderno de arreglos (16.7), va en su material como
+ * `house-fixes.json`, como está hoy: el de un puesto anterior que se copie con su material no cuenta.
+ */
 export function montarPuesto(run: string, id: string, asiento: string, piezas: Pieza[], o: Opciones = {}): Puesto {
   const contratos = o.contratos ?? CONTRATOS;
   if (dentroDelRepositorio(run)) throw new Error("un puesto no puede estar dentro del repositorio");
@@ -74,6 +80,12 @@ export function montarPuesto(run: string, id: string, asiento: string, piezas: P
   }
 
   const conInternet = existsSync(join(contratos, asiento, INTERNET));
+  const mesa = mesaDe(run);
+  const cuaderno = mesa === null ? null : cuadernoParaElAsiento(mesa, asiento, { conInternet });
+  piezas = [
+    ...piezas.filter((p) => p.ruta !== EN_EL_MATERIAL),
+    ...(cuaderno === null ? [] : [{ ruta: EN_EL_MATERIAL, contenido: cuaderno }]),
+  ];
   copiarCarpeta(
     join(contratos, "common"),
     join(carpeta, "contract", "common"),

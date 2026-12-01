@@ -18,6 +18,7 @@ import {
   type Decision,
   type SalidaDelViajero,
 } from "../data/conductor.ts";
+import type { AlCuaderno } from "../data/cuaderno.ts";
 import { PARADO, PASOS, type EstadoDeUnPaso, type EstadoDeUnTrabajo } from "../data/pasos.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import { guardarJson } from "./mesa.ts";
@@ -80,8 +81,10 @@ export type Causa = {
 
 export type ParadaDelActa = { en: string | null; paso: string; rojos: Rojo[] } & Causa;
 
-/** Lo que dejó el conductor, como lo escribe `conductor.ts`. */
+/** Lo que dejó el conductor en una de sus llamadas, como lo escribe `conductor.ts`. */
 export type DelConductor = {
+  /** Qué llamada del run es, desde 1 (16.7: se le llama en cada parada de un asiento, con sus topes). */
+  n: number;
   puesto: string;
   /** A qué parada se le llamó. */
   para: { puesto: string; asiento: string; vuelta: number; clase: ClaseDeParada; en: string | null };
@@ -96,6 +99,8 @@ export type DelConductor = {
   /** Su indicación para el dueño y el puesto de la vuelta de más, si la pidió y pasó su puerta. */
   hint: string;
   vuelta_extra: string | null;
+  /** Lo que pasó con su arreglo en el cuaderno, cuando ya se sabe (16.7). */
+  al_cuaderno?: AlCuaderno;
 };
 
 /** Una pulsación de «volver a intentarlo» del viajero, como la apunta `reintentar.ts`. */
@@ -117,7 +122,10 @@ export type Acta = {
   trabajos: TrabajoDelActa[];
   vueltas_en_rojo: VueltaEnRojo[];
   parada: ParadaDelActa | null;
+  /** La última llamada al conductor, si la hubo. */
   conductor: DelConductor | null;
+  /** Cada llamada al conductor, en su orden (16.7). */
+  conductores: DelConductor[];
   /** Cada vez que el viajero pidió otra vuelta, y de qué. */
   reintentos: Reintento[];
   hecho: boolean;
@@ -162,10 +170,36 @@ export function veredictoDe(run: string, puesto: string): { verde: boolean; rojo
   return { verde: v.verde, rojos: Array.isArray(v.rojos) ? v.rojos.filter(esRojo) : [] };
 }
 
-/** Lo que dejó el conductor en el run, si lo dejó y tiene su forma. */
+const delConductorQueVale = (c: unknown): c is DelConductor =>
+  typeof c === "object" &&
+  c !== null &&
+  typeof (c as DelConductor).puesto === "string" &&
+  typeof (c as DelConductor).estado === "string" &&
+  typeof (c as DelConductor).para === "object";
+
+/**
+ * Cada llamada al conductor en el run, en su orden. Un run de antes del 16.7 dejó un solo objeto: es la primera.
+ */
+export function conductoresDe(run: string): DelConductor[] {
+  const c = leer(join(run, CONDUCTOR));
+  if (Array.isArray(c)) return c.filter(delConductorQueVale).map((x, i) => ({ ...x, n: x.n ?? i + 1 }));
+  return delConductorQueVale(c) ? [{ ...c, n: c.n ?? 1 }] : [];
+}
+
+/** La última llamada al conductor en el run, si la hubo. */
 export function delConductor(run: string): DelConductor | null {
-  const c = leer(join(run, CONDUCTOR)) as DelConductor | null;
-  return c !== null && typeof c.puesto === "string" && typeof c.estado === "string" ? c : null;
+  return conductoresDe(run).at(-1) ?? null;
+}
+
+/** La llamada al conductor que miró una parada, por el puesto que la causó, si la hubo. */
+export function conductorDeLaParada(run: string, puesto: string | null): DelConductor | null {
+  if (puesto === null) return null;
+  return conductoresDe(run).find((c) => c.para.puesto === puesto) ?? null;
+}
+
+/** Las vueltas de más que dio el conductor en un paso del run. */
+export function vueltasDelConductorEn(run: string, paso: string | null): number {
+  return conductoresDe(run).filter((c) => c.estado === "retry" && c.para.en === paso).length;
 }
 
 const ms = (desde: string | null, hasta: string | null): number | null => {
@@ -321,6 +355,7 @@ export function actaDe(run: string): Acta {
     vueltas_en_rojo,
     parada: causaDe(run),
     conductor: delConductor(run),
+    conductores: conductoresDe(run),
     reintentos,
     hecho: existsSync(join(run, "viaje.json")),
     total: {
@@ -361,6 +396,8 @@ export type ActaDeCara = {
   vueltas_en_rojo: { paso: string; vuelta: number; rojos: number }[];
   parada: { en: string | null; clase: ClaseDeParada } | null;
   conductor: Pick<DelConductor, "estado" | "decision" | "kind" | "options"> | null;
+  /** Cada llamada al conductor, por claves: en qué paso, cómo acabó y qué eligió (16.7). */
+  conductores: (Pick<DelConductor, "n" | "estado" | "decision" | "kind" | "options"> & { paso: string | null })[];
   hecho: boolean;
   total: Acta["total"];
   repetido: Acta["repetido"];
@@ -390,6 +427,14 @@ export function actaDeCara(acta: Acta): ActaDeCara {
     vueltas_en_rojo: acta.vueltas_en_rojo.map((v) => ({ paso: v.paso, vuelta: v.vuelta, rojos: v.rojos.length })),
     parada: acta.parada === null ? null : { en: acta.parada.en, clase: acta.parada.clase },
     conductor: c === null ? null : { estado: c.estado, decision: c.decision, kind: c.kind, options: c.options },
+    conductores: acta.conductores.map((x) => ({
+      n: x.n,
+      paso: x.para.en,
+      estado: x.estado,
+      decision: x.decision,
+      kind: x.kind,
+      options: x.options,
+    })),
     hecho: acta.hecho,
     total: acta.total,
     repetido: acta.repetido,
@@ -415,6 +460,11 @@ export type ParadaDeCara = {
   resumes: boolean;
   /** Si se paró porque el viaje pide varias bases: dónde dormiría en cada una, en su orden. */
   bases: string[] | null;
+  /**
+   * Las vueltas de más que ya dio el conductor en este paso con su indicación (16.7), solo si dio alguna: la web
+   * puede decir que ya se intentó arreglar.
+   */
+  conductor_tries?: number;
 };
 
 /** Los nombres de las bases de la ruta del run, si los hay. */
@@ -433,13 +483,14 @@ function basesDeLaRuta(run: string): string[] | null {
 export function paradaDeCara(run: string, conSuFrase: boolean = SE_ENSENA_LA_FRASE_DEL_CONDUCTOR): ParadaDeCara | null {
   const causa = causaDe(run);
   if (causa === null) return null;
-  const c = delConductor(run);
+  const c = conductorDeLaParada(run, causa.puesto);
   // Lo que dijo el conductor vale para la parada a la que se le llamó, y solo si pasó su puerta.
-  const suya = c !== null && c.para.puesto === causa.puesto && c.estado === "told" && c.kind !== null ? c : null;
-  const looking = c !== null && c.para.puesto === causa.puesto && c.estado === "working";
+  const suya = c !== null && c.estado === "told" && c.kind !== null ? c : null;
+  const looking = c !== null && c.estado === "working";
   let options = suya !== null && suya.options.length > 0 ? suya.options : SALIDAS_DE_CADA_CLASE[causa.clase];
   const como = comoSeRetoma(causa);
   const quedan = reintentosDe(run).length < REINTENTOS_POR_RUN;
+  const intentos = como === "seat" ? vueltasDelConductorEn(run, causa.en) : 0;
   // Un asiento que ya se repitió las veces que caben no se ofrece repetir otra vez: queda cambiar lo pedido. La casa
   // que se cortó tantas veces se ofrece empezar de nuevo, como antes.
   if (como === "seat" && !quedan) {
@@ -455,5 +506,6 @@ export function paradaDeCara(run: string, conSuFrase: boolean = SE_ENSENA_LA_FRA
     looking,
     resumes: como !== null && quedan && !looking && options.includes("retry"),
     bases: causa.rojos.some((r) => r.donde === "bases") ? basesDeLaRuta(run) : null,
+    ...(intentos > 0 ? { conductor_tries: intentos } : {}),
   };
 }

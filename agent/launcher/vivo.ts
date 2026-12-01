@@ -128,13 +128,16 @@ export function loQueHaPasado(run: string): Pasado[] {
     pasado.push({ clase: "done" });
   }
 
-  // El conductor: que mira una parada y, si ya eligió, si da una vuelta más o lo cuenta.
-  const conductor = leer(run, CONDUCTOR);
-  if (conductor !== null) {
-    pasado.push({ clase: "conductor", ref: "looking" });
+  // El conductor: que mira una parada y, si ya eligió, si da una vuelta más o lo cuenta. Una vez por cada llamada; la
+  // primera sin número, como cuando era una por run (16.7).
+  const dichoPorElConductor = leerLista(run, CONDUCTOR);
+  const llamadas = dichoPorElConductor.length > 0 ? lista(dichoPorElConductor) : lista([leer(run, CONDUCTOR)]);
+  llamadas.forEach((conductor, i) => {
+    const n = i === 0 ? {} : { n: i + 1 };
+    pasado.push({ clase: "conductor", ref: "looking", ...n });
     if (conductor.estado === "retry" || conductor.estado === "told")
-      pasado.push({ clase: "conductor", ref: conductor.estado });
-  }
+      pasado.push({ clase: "conductor", ref: conductor.estado, ...n });
+  });
 
   // Cada vez que el viajero pidió otra vuelta: de qué paso, y cuál de sus pulsaciones es. Nunca el asiento.
   const reintentos = lista(leerLista(run, REINTENTOS));
@@ -172,7 +175,7 @@ function leerLista(run: string, nombre: string): unknown[] {
 }
 
 /** Por qué se reconoce un suceso ya contado: su clase y a qué se refiere. Lo demás puede cambiar sin ser otro. */
-const CON_SU_NUMERO = new Set<string>(["day", "retry", "stopped"]);
+const CON_SU_NUMERO = new Set<string>(["day", "retry", "stopped", "conductor"]);
 const clave = (s: Pasado): string => `${s.clase}|${s.ref ?? ""}|${CON_SU_NUMERO.has(s.clase) ? (s.n ?? "") : ""}`;
 
 /** Lo contado de un run, en su orden, desde el suceso número `desde`. Una línea cortada a medias no cuenta. */
