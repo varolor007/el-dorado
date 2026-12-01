@@ -6,7 +6,8 @@
 // Tiene la forma de un viaje (`Viaje`) para que la web lo pinte con sus mismas cuentas (los días con el ritmo, las
 // bases), pero con lo que no sale vacío o neutro: sin frases (el porqué de cada parada, lo que gana y pierde cada
 // manera y las palancas van vacíos; de los avisos, solo los dos de siempre), sin las edades de los niños (`ninos` va
-// vacío; cuántos son, en `ninos` de la foto), sin enlaces, sin lo marcado como tuyo, sin los papeles, el calendario,
+// vacío; cuántos son, en `ninos` de la foto), sin enlaces (salvo el de Google Maps de un traslado en coche o en
+// transporte, que la foto arma con los puntos de las bases), sin lo marcado como tuyo, sin los papeles, el calendario,
 // las capas ni el cierre, y sin el número del viaje ni el de su versión.
 //
 // Sin nada de Node: la web lo lee igual.
@@ -17,6 +18,7 @@ import { DIAS_DE_LA_SEMANA, FALTAS_DE_UNA_CAPA } from "../data/capas.ts";
 import { FOTOS_DE_UN_ALOJAMIENTO } from "../data/compartir.ts";
 import { MOTIVOS_DE_FUERA } from "../data/dias.ts";
 import { avisosDe } from "../data/palabras.ts";
+import { trasladoEnGoogleMaps } from "../tools/enlaces.ts";
 import type {
   Alojamiento,
   BaseDelViaje,
@@ -277,12 +279,22 @@ const base = (x: unknown): BaseDelViaje => {
   };
 };
 
-const modo = (x: unknown): ModoMedido => {
+/**
+ * Un modo de un traslado. Su enlace no se copia nunca: en coche y en transporte público, si se midió, la foto arma el
+ * del trayecto en Google Maps con los dos puntos de las bases, como lo arma la casa; el del avión (una búsqueda donde
+ * se compra) y el del ferri (una página de fuera) no salen.
+ */
+const modo = (x: unknown, desde: Punto | null, hasta: Punto | null): ModoMedido => {
   const m = o(x);
   const coste = o(m.coste);
   const origen = o(m.origen);
+  const cual = de(m.modo, MODOS_DE_TRASLADO) ?? "car";
+  const enlace =
+    (cual === "car" || cual === "transit") && desde !== null && hasta !== null
+      ? trasladoEnGoogleMaps(desde, hasta, cual)
+      : null;
   return {
-    modo: de(m.modo, MODOS_DE_TRASLADO) ?? "car",
+    modo: cual,
     minutos: numero(m.minutos),
     coste:
       m.coste === null || m.coste === undefined
@@ -291,18 +303,20 @@ const modo = (x: unknown): ModoMedido => {
     origen:
       m.origen === null || m.origen === undefined
         ? null
-        : { fuente: clave(origen.fuente), visto: fechaONada(origen.visto), enlace: null },
+        : { fuente: clave(origen.fuente), visto: fechaONada(origen.visto), enlace },
   };
 };
 
-const traslado = (x: unknown): Traslado => {
+const traslado = (x: unknown, bases: readonly BaseDelViaje[]): Traslado => {
   const t = o(x);
+  const id = (y: unknown): string => clave(y);
+  const punto = (y: unknown): Punto | null => bases.find((b) => b.id === id(y))?.punto ?? null;
   return {
     id: clave(t.id),
-    de: clave(t.de),
-    a: clave(t.a),
+    de: id(t.de),
+    a: id(t.a),
     fecha: fechaONada(t.fecha),
-    modos: lista(t.modos).map(modo),
+    modos: lista(t.modos).map((y) => modo(y, punto(t.de), punto(t.a))),
   };
 };
 
@@ -335,9 +349,10 @@ const deLaCasa = (x: unknown): DeLaCasa => {
 
 const porBases = (x: unknown): PorBases => {
   const p = o(x);
+  const bases = lista(p.bases).map(base);
   return sinUndefined({
-    bases: lista(p.bases).map(base),
-    traslados: lista(p.traslados).map(traslado),
+    bases,
+    traslados: lista(p.traslados).map((t) => traslado(t, bases)),
     llegar: extremo(p.llegar),
     volver: extremo(p.volver),
     deLaCasa: siLoTrae(p.deLaCasa, deLaCasa),

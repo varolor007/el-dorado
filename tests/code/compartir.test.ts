@@ -35,6 +35,7 @@ import type { Elecciones } from "../../agent/scripts/elecciones.ts";
 import { repartirPorBases } from "../../web/src/lib/bases.ts";
 import { repartirElViaje } from "../../agent/scripts/ritmo_por_base.ts";
 import { conLoTuyo, vistaDelCompartido } from "../../web/src/lib/lo_tuyo.ts";
+import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
 import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
 import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
@@ -893,4 +894,38 @@ test("con varias bases, el compartido enseña el alojamiento y el billete que el
       ?.total,
     original.total,
   );
+});
+
+test("cada traslado sale con su enlace a Google Maps en coche y en transporte, armado con los puntos; ningún otro", () => {
+  const v = viajeDeBasesInventado();
+  const [t1, t2] = v.porBases!.traslados;
+  // Un enlace de fuera donde iba el de Google Maps, y uno en el ferri y en el avión: ninguno sale tal cual.
+  t1.modos.find((m) => m.modo === "car")!.origen!.enlace = "https://otra.example/?token=secreto";
+  t2.modos = [
+    ...t2.modos,
+    {
+      modo: "flight",
+      minutos: 200,
+      coste: null,
+      origen: { fuente: "vuelos", visto: "2027-01-01", enlace: "https://vuelos.example/reserva" },
+    },
+  ];
+  t2.modos.find((m) => m.modo === "ferry")!.origen = {
+    fuente: "pagina",
+    visto: "2027-01-01",
+    enlace: "https://ferri.example/",
+  };
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  const [c1, c2] = c.viaje.porBases!.traslados;
+  const punto = (id: string) => v.porBases!.bases.find((b) => b.id === id)!.punto;
+  const enlace = (t: typeof c1, modo: string) => t.modos.find((m) => m.modo === modo)?.origen?.enlace ?? null;
+  assert.equal(enlace(c1, "car"), trasladoEnGoogleMaps(punto("b1"), punto("b2"), "car"));
+  assert.equal(enlace(c1, "transit"), trasladoEnGoogleMaps(punto("b1"), punto("b2"), "transit"));
+  assert.equal(enlace(c2, "car"), trasladoEnGoogleMaps(punto("b2"), punto("b3"), "car"));
+  assert.equal(enlace(c2, "ferry"), null);
+  assert.equal(enlace(c2, "flight"), null);
+  const todo = JSON.stringify(c);
+  for (const fuera of ["otra.example", "secreto", "vuelos.example", "ferri.example"])
+    assert.ok(!todo.includes(fuera), fuera);
 });

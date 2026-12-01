@@ -35,6 +35,8 @@ export const LO_QUE_SALE = [
   "the three ways: their lodging, their transport and their total; with several bases, each base and its part",
   "the bases, their nights and the transfers between them, with what each mode takes and costs, and which base " +
     "each stop and lodging belongs to, so the days are shared out as the owner sees them",
+  "for a transfer by car or public transport, the Google Maps link from one base to the next, built from their " +
+    "two points; never the link of a plane or a ferry",
   "what the owner chose: the way, the lodging, the transport, the pace and the stops removed, added or moved",
   "a closed trip: with which way, its total and the day it was closed",
   "until when the link works",
