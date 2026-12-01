@@ -22,6 +22,15 @@ const config = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      // La página de un viaje compartido (11.5), además: ningún buscador la guarda, y no dice de dónde viene a nadie
+      // (ni a las fotos ni a las teselas del mapa). Va detrás, y en ella manda sobre la de todas.
+      {
+        source: "/shared",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+        ],
+      },
     ];
   },
   images: {

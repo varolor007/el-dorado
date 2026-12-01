@@ -707,14 +707,16 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   //
   // Con la llave de la web, como todo, pero sin mirar ninguna sesión: el enlace no da ninguna, y su secreto solo abre
   // la foto de solo lectura de ese viaje (`viajeCompartido`), nunca otra ruta ni otro viaje. Cada cliente tiene su
-  // freno, y sus fallos uno más corto; toda la casa, el suyo. Un enlace que no existe, uno quitado y uno caducado
-  // contestan lo mismo, sin decir cuál; y nada de la respuesta dice de quién es. No se guarda en ninguna caché
-  // compartida ni lo indexa un buscador.
+  // freno, y sus fallos uno más corto; toda la casa, el suyo, solo de fallos. Un enlace que no existe, uno quitado y
+  // uno caducado contestan lo mismo, sin decir cuál; y nada de la respuesta dice de quién es. No se guarda en ninguna
+  // caché compartida ni lo indexa un buscador.
   const frenosDelCompartido = {
     porCliente: ventana(f.compartidos.porCliente, f.compartidos.minutos),
     fallosPorCliente: ventana(f.compartidos.fallosPorCliente, f.compartidos.minutos),
     enLaCasa: ventana(f.compartidos.enLaCasa, f.compartidos.minutos),
   };
+  /** El cliente de quien abre un enlace sin decir quién es: más corto que cualquier cliente, que tiene de 8 a 128. */
+  const SIN_CLIENTE = "anonimo";
   /** Lo más que pesa lo que se manda para abrir un enlace: su secreto, y poco más. */
   const PESO_DEL_COMPARTIDO = 1024;
   const CABECERAS_DEL_COMPARTIDO = {
@@ -727,21 +729,26 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   async function abrirElCompartido(req: IncomingMessage, cliente: string | null): Promise<Respuesta> {
     if (req.method !== "POST") throw new Fallo(405, "method");
     const fr = frenosDelCompartido;
-    if (cliente !== null)
-      siEspera("too_many_attempts", fr.porCliente.espera(cliente), fr.fallosPorCliente.espera(cliente));
-    const enLaCasa = fr.enLaCasa.espera(CASA);
-    if (enLaCasa > 0) throw new Fallo(503, "busy", { wait: enLaCasa });
-    if (cliente !== null) fr.porCliente.apunta(cliente);
-    fr.enLaCasa.apunta(CASA);
+    // Sin cliente (la web no supo quién pide), cuenta como uno solo de la casa, con el mismo freno que cualquiera:
+    // no es un camino sin freno. Su nombre no tiene la forma de un cliente, y nadie puede hacerse pasar por él.
+    const quien = cliente ?? SIN_CLIENTE;
+    siEspera("too_many_attempts", fr.porCliente.espera(quien), fr.fallosPorCliente.espera(quien));
+    fr.porCliente.apunta(quien);
     let cuerpo: unknown = null;
     try {
       cuerpo = await cuerpoDe(req, PESO_DEL_COMPARTIDO);
     } catch {
       // Lo que no se deja leer cuenta como un enlace que no abre.
     }
+    // El tope de toda la casa cuenta solo los fallos, que es de lo que protege: quien prueba secretos desde muchos
+    // sitios. Un secreto que abre se sirve aunque esté lleno: con 256 bits, contestar distinto a uno bueno no da
+    // ninguna pista, y así llenarlo no deja sin servicio a todos los enlaces.
     const abierto = abrirEnlace(objeto(cuerpo) ? cuerpo.secret : undefined, o.mesa, hoy());
     if (abierto === null) {
-      if (cliente !== null) fr.fallosPorCliente.apunta(cliente);
+      fr.fallosPorCliente.apunta(quien);
+      const enLaCasa = fr.enLaCasa.espera(CASA);
+      if (enLaCasa > 0) throw new Fallo(503, "busy", { wait: enLaCasa });
+      fr.enLaCasa.apunta(CASA);
       throw NO_HAY();
     }
     return { estado: 200, cuerpo: { shared: viajeCompartido(abierto.viaje, abierto.caduca) } };

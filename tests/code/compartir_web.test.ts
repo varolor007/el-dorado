@@ -13,7 +13,7 @@ import {
   CABECERA_DEL_CLIENTE,
   type DeLaWeb,
 } from "../../web/src/lib/casa.ts";
-import { alAbrirDe, enlaceDe, PAGINA_DEL_COMPARTIDO, secretoDe } from "../../web/src/lib/compartir.ts";
+import { alAbrirDe, alLlegar, enlaceDe, PAGINA_DEL_COMPARTIDO, secretoDe } from "../../web/src/lib/compartir.ts";
 import { TEXTOS } from "../../web/src/lib/textos.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
@@ -95,6 +95,29 @@ test("la pasarela contesta sin caché compartida, sin buscadores y sin decir de 
   assert.match(capa, /referrer: "no-referrer"/);
 });
 
+test("la página compartida manda por cabecera que no se indexe ni diga de dónde viene; las demás, no", async () => {
+  type Cabeceras = { source: string; headers: { key: string; value: string }[] }[];
+  const config = (await import(join(RAIZ, "web", "next.config.mjs"))).default as { headers: () => Promise<Cabeceras> };
+  const reglas = await config.headers();
+  // Como Next: cada regla que casa con la ruta pone las suyas, y la última que pone una cabecera es la que vale.
+  const casa = (source: string, ruta: string): boolean =>
+    source === "/:path*" || source === ruta || (source.endsWith("/:path*") && ruta.startsWith(source.slice(0, -7)));
+  const de = (ruta: string): Record<string, string> => {
+    const r: Record<string, string> = {};
+    for (const regla of reglas)
+      if (casa(regla.source, ruta)) for (const c of regla.headers) r[c.key.toLowerCase()] = c.value;
+    return r;
+  };
+  const compartida = de(PAGINA_DEL_COMPARTIDO);
+  assert.equal(compartida["referrer-policy"], "no-referrer");
+  assert.equal(compartida["x-robots-tag"], "noindex, nofollow, noarchive");
+  assert.equal(compartida["x-frame-options"], "DENY", "sin perder las de todas");
+  for (const otra of ["/", "/trips", "/trips/un-viaje", "/sharedx"]) {
+    assert.equal(de(otra)["referrer-policy"], "strict-origin-when-cross-origin", otra);
+    assert.equal(de(otra)["x-robots-tag"], undefined, otra);
+  }
+});
+
 test("el enlace lleva el secreto detrás de «#», y la página solo lee uno con su forma", () => {
   const enlace = enlaceDe("https://eldorado.example/", SECRETO);
   assert.equal(enlace, `https://eldorado.example${PAGINA_DEL_COMPARTIDO}#${SECRETO}`);
@@ -104,6 +127,24 @@ test("el enlace lleva el secreto detrás de «#», y la página solo lee uno con
   assert.equal(secretoDe(u.hash), SECRETO);
   for (const malo of ["", "#", "#corto", `#${SECRETO}x`, `#${SECRETO.slice(0, 42)}!`])
     assert.equal(secretoDe(malo), null);
+});
+
+test("la página quita el secreto de la dirección y lo guarda en la pestaña, para que recargar siga abriendo", () => {
+  // Llega con el enlace: se lee, se guarda en la pestaña y se quita de la dirección.
+  assert.deepEqual(alLlegar(`#${SECRETO}`, null), { secreto: SECRETO, guardar: SECRETO, quitar: true });
+  // Otro enlace en la misma pestaña manda sobre el guardado.
+  assert.deepEqual(alLlegar(`#${SECRETO}`, "Z".repeat(43)), { secreto: SECRETO, guardar: SECRETO, quitar: true });
+  // Al recargar, sin nada detrás de «#»: el de la pestaña.
+  assert.deepEqual(alLlegar("", SECRETO), { secreto: SECRETO, guardar: null, quitar: false });
+  // Sin nada, o con algo que no tiene la forma de un secreto: no vale, y no se guarda ni se toca.
+  assert.deepEqual(alLlegar("", null), { secreto: null, guardar: null, quitar: false });
+  assert.deepEqual(alLlegar("#corto", SECRETO), { secreto: null, guardar: null, quitar: false });
+  assert.deepEqual(alLlegar("", "no es un secreto"), { secreto: null, guardar: null, quitar: false });
+  // La memoria de la pestaña, no la del disco.
+  const usa = readFileSync(join(RAIZ, "web", "src", "lib", "usarCompartir.ts"), "utf8");
+  assert.match(usa, /sessionStorage/);
+  assert.ok(!usa.includes("localStorage"));
+  assert.match(usa, /history\.replaceState/);
 });
 
 test("lo que dice la página: el viaje, que no vale (sin decir por qué), que espere o que no hay casa", () => {

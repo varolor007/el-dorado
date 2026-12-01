@@ -1081,6 +1081,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   vuelta no se parte. Al juntar las dos mitades, la guía lista ya los ocho días del viaje inventado, cada uno con su
   base. Del PM: elegir varios alojamientos a la vez, uno por base, y el radio de uno tuyo.
 
+- **Los arreglos de compartir un viaje (11.5), juntos** (1-dic), tras su adversario de seguridad, que no encontró nada
+  grave. Lo que decidió su sesión, a la vista del PM: el freno por cliente pasa de 60 a 600 aperturas buenas en 15
+  minutos, porque detrás de una wifi puede haber una familia o un hotel, y los fallos siguen en 10; el secreto se
+  guarda en la memoria de la pestaña y se quita de la dirección, y recargar sigue abriendo; un dato que no tiene su
+  forma sale vacío, no se quita la pieza; y un alojamiento o un vuelo tuyos salen si son lo elegido, sin la marca de
+  tuyo ni la captura. Sabido: el navegador de quien abre el enlace guarda en su historial la primera visita con el
+  enlace entero. Del PM: ese rastro, los 600, y si sale de dónde sale el vuelo, que dice dónde vive el dueño.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
