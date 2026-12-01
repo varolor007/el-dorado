@@ -119,13 +119,20 @@ export type PorBases = {
 /**
  * El total de una manera, por partes: dormir en cada base, llegar, volver y los traslados. Lo que no se sabe va en
  * null y no suma: el total es la suma de lo que se sabe, y la web dice lo que falta. Si llegar y volver van en el
- * mismo billete de ida y vuelta (un viaje de una base), su precio va entero en `llegar` y `volver` es 0.
+ * mismo billete de ida y vuelta (un viaje de una base), su precio va entero en `llegar` y `volver` es 0. Los traslados
+ * siguen la regla de `cuentaDeLosTraslados`: lo que se sabe suma, y los que no, van en `trasladosSinSumar`.
  */
 export type PartesDelTotal = {
   dormir: { base: string; total: number }[];
   llegar: number | null;
   volver: number | null;
+  /** Lo que suman los traslados que se saben; null si hay traslados y no se sabe ninguno. */
   traslados: number | null;
+  /**
+   * Los ids de los traslados que no suman, en su orden. Un viaje montado antes de esta regla no lo lleva: se lee como
+   * ninguno, y sus partes no pasan la comprobación si algún traslado faltaba.
+   */
+  trasladosSinSumar?: string[];
 };
 
 /** Lo de varias bases de una manera: su alojamiento en cada base, el billete de volver y cómo va en cada traslado. */
@@ -214,23 +221,42 @@ export function totalDeLasPartes(p: PartesDelTotal): number {
   return dinero(dormir + (p.llegar ?? 0) + (p.volver ?? 0) + (p.traslados ?? 0));
 }
 
+/** Lo que suman los traslados de una manera, con lo de cada uno: su modo elegido y lo que suma, o null si no suma. */
+export type CuentaDeLosTraslados = {
+  /** Lo que suman los que se saben; null si hay traslados y no se sabe ninguno; 0 si no hay traslados. */
+  total: number | null;
+  /** Los ids de los que no suman, en su orden. */
+  sinSumar: string[];
+  cada: { traslado: Traslado; modo: ModoMedido | null; suma: number | null }[];
+};
+
 /**
- * Lo que cuestan los traslados de una manera: la suma del coste del modo elegido en cada uno, si todos se saben y van
- * en la moneda de la manera; si no, null. Sin traslados, cero.
+ * Lo que cuestan los traslados de una manera, con una sola regla para todos (la manera, la tabla, el presupuesto, el
+ * cierre y la web): el coste del modo elegido en cada uno suma si se sabe y va en la moneda de la manera; uno sin
+ * modo, sin coste o en otra moneda no suma, y se dice cuál. El total es lo que se sabe; si no se sabe ninguno, null.
  */
-export function costeDeLosTraslados(
+export function cuentaDeLosTraslados(
   traslados: Traslado[],
   elegidos: ManeraPorBases["traslados"],
   moneda: string,
-): number | null {
-  let suma = 0;
-  for (const t of traslados) {
-    const modo = elegidos.find((e) => e.traslado === t.id)?.modo ?? null;
-    const coste = t.modos.find((m) => m.modo === modo)?.coste ?? null;
-    if (modo === null || coste === null || coste.moneda !== moneda) return null;
-    suma += coste.importe;
-  }
-  return dinero(suma);
+): CuentaDeLosTraslados {
+  const cada = traslados.map((traslado) => {
+    const elegido = elegidos.find((e) => e.traslado === traslado.id)?.modo ?? null;
+    const modo = elegido === null ? null : (traslado.modos.find((m) => m.modo === elegido) ?? null);
+    const suma = modo?.coste != null && modo.coste.moneda === moneda ? modo.coste.importe : null;
+    return { traslado, modo, suma };
+  });
+  const sabidos = cada.filter((x) => x.suma !== null);
+  return {
+    total: cada.length > 0 && sabidos.length === 0 ? null : dinero(sabidos.reduce((s, x) => s + x.suma!, 0)),
+    sinSumar: cada.filter((x) => x.suma === null).map((x) => x.traslado.id),
+    cada,
+  };
+}
+
+/** La cuenta de los traslados de una manera de un viaje, lea la forma que lea (`cuentaDeLosTraslados`). */
+export function cuentaDeLosTrasladosDe(v: Viaje, m: Manera): CuentaDeLosTraslados {
+  return cuentaDeLosTraslados(porBasesDe(v).traslados, maneraPorBasesDe(v, m).traslados, m.moneda);
 }
 
 /**
@@ -276,6 +302,7 @@ export function maneraPorBasesDe(v: Viaje, m: Manera): ManeraPorBases {
       llegar,
       volver: billete === null ? null : 0,
       traslados: 0,
+      trasladosSinSumar: [],
     },
   };
 }
@@ -288,6 +315,7 @@ export function partesDeLaManera(v: Viaje, m: Manera, pb: ManeraPorBases): Parte
   const { traslados } = porBasesDe(v);
   const precio = (id: string | null): number | null =>
     id === null ? null : (v.transportes.find((t) => t.id === id)?.precio.total ?? null);
+  const cuenta = cuentaDeLosTraslados(traslados, pb.traslados, m.moneda);
   return {
     dormir: pb.alojamientos.map((x) => ({
       base: x.base,
@@ -296,7 +324,8 @@ export function partesDeLaManera(v: Viaje, m: Manera, pb: ManeraPorBases): Parte
     llegar: precio(m.transporte),
     // Un billete de ida y vuelta lleva las dos cosas: su precio va entero en llegar.
     volver: pb.vuelta !== null && pb.vuelta === m.transporte && precio(pb.vuelta) !== null ? 0 : precio(pb.vuelta),
-    traslados: costeDeLosTraslados(traslados, pb.traslados, m.moneda),
+    traslados: cuenta.total,
+    trasladosSinSumar: cuenta.sinSumar,
   };
 }
 
@@ -530,7 +559,8 @@ export function pegasDeLasBases(v: Viaje): Pega[] {
       p.dormir.every((d, i) => d.base === debe.dormir[i].base && dinero(d.total) === dinero(debe.dormir[i].total)) &&
       p.llegar === debe.llegar &&
       p.volver === debe.volver &&
-      p.traslados === debe.traslados;
+      p.traslados === debe.traslados &&
+      (p.trasladosSinSumar ?? []).join("|") === (debe.trasladosSinSumar ?? []).join("|");
     if (!mismas) pega(donde, "sus partes no son las de sus piezas");
     if (dinero(m.total) !== totalDeLasPartes(p)) pega(donde, "su total no es la suma de sus partes");
   }

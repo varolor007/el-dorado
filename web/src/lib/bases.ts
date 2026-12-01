@@ -8,6 +8,7 @@ import type { Alojamiento, Manera, Punto, Ritmo, Viaje } from "../../../agent/ou
 import {
   baseDeUnAlojamiento,
   baseDelDia,
+  cuentaDeLosTrasladosDe,
   maneraPorBasesDe,
   porBasesDe,
   totalDeLasPartes,
@@ -126,12 +127,18 @@ export type ParteDeLaCuenta =
 
 /**
  * Las cuentas de una manera, por partes y en su orden: dormir en cada base, llegar, los traslados y volver; el total,
- * que es la suma de lo que se sabe; y lo que no se sabe, aparte y sin sumar. Así lo deja la forma (`PartesDelTotal`).
+ * que es la suma de lo que se sabe; lo que no se sabe, aparte y sin sumar; y cada traslado que no suma, con sus dos
+ * bases. Los traslados suman con la regla de todos (`cuentaDeLosTraslados`): los que se saben, aunque falte alguno.
  */
 export function cuentasPorBase(
   v: Viaje,
   m: Manera,
-): { partes: ParteDeLaCuenta[]; total: number; noSeSabe: ("llegar" | "volver" | "traslados")[] } {
+): {
+  partes: ParteDeLaCuenta[];
+  total: number;
+  noSeSabe: ("llegar" | "volver" | "traslados")[];
+  sinSumar: { traslado: Traslado; de: BaseDelViaje; a: BaseDelViaje }[];
+} {
   const { bases } = porBasesDe(v);
   const x = maneraPorBasesDe(v, m);
   const camas = alojamientosPorBase(v, m);
@@ -141,11 +148,19 @@ export function cuentasPorBase(
     const alojamiento = camas.find((c) => c.base.id === d.base)?.alojamiento ?? null;
     return [{ que: "dormir" as const, base, alojamiento, total: d.total }];
   });
-  const resto = (["llegar", "traslados", "volver"] as const).map((que) => ({ que, total: x.partes[que] }));
+  const traslados = cuentaDeLosTrasladosDe(v, m);
+  const partes = { ...x.partes, traslados: traslados.total };
+  const resto = (["llegar", "traslados", "volver"] as const).map((que) => ({ que, total: partes[que] }));
+  const sinSumar = traslados.cada.flatMap(({ traslado, suma }) => {
+    const de = bases.find((b) => b.id === traslado.de);
+    const a = bases.find((b) => b.id === traslado.a);
+    return suma !== null || de === undefined || a === undefined ? [] : [{ traslado, de, a }];
+  });
   return {
     partes: [...dormir, ...resto],
-    total: totalDeLasPartes(x.partes),
+    total: totalDeLasPartes(partes),
     noSeSabe: resto.filter((p) => p.total === null).map((p) => p.que),
+    sinSumar,
   };
 }
 

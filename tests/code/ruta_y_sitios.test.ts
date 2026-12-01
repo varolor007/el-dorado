@@ -284,8 +284,20 @@ test("lo que pide más de una base ya no se para tras la ruta: sigue por los pas
       assert.deepEqual(asientosDe(c, run), ["route-planner"]);
       const parada = paradaDeCara(run)!;
       assert.equal(parada.at, "search");
+      // El rojo: la base de junto al faro se queda sin cama, dicho con su nombre; la otra no sale.
+      const rojos = leerJson(join(run, "parado.json")).rojos as { donde: string; que: string }[];
+      assert.equal(rojos.length, 1);
+      assert.equal(rojos[0].donde, "alojamiento");
+      assert.match(rojos[0].que, /^Junto al faro: /);
+      assert.match(rojos[0].que, /ninguno tiene precio/);
+      // Lo que enseña la web de esa parada: que no encontró con qué trabajar, y que se puede cambiar lo pedido; no
+      // que la casa se rompió, ni que pide varias bases.
       const estado = (await c.pide("GET", `/viajes/${id}`, ana)).cuerpo;
       assert.deepEqual(estado.research.change.changes, ["route"]);
+      assert.equal(estado.research.stopped.at, "search");
+      assert.equal(estado.research.stopped.kind, "nothing_found");
+      assert.deepEqual(estado.research.stopped.options, ["change_request"]);
+      assert.equal(estado.research.stopped.bases, null);
     },
     { alDeLaRuta, entendido },
   );

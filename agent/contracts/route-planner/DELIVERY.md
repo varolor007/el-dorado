@@ -26,7 +26,8 @@ asked for are all here", "zones": [ ... ] }`
 the pass this traveller wants to walk start here", "zones": [ ... ] }`
 
 - `id`: `b1`, `b2`, and so on, in order.
-- `name`: the city, town or area where the traveller sleeps. A name: one line, 80 characters at most, no links.
+- `name`: the city, town or area where the traveller sleeps. A name: one line, 80 characters at most, no links,
+  no domains, no emails, no phone numbers and no long numbers.
 - `nights`: a whole number, 1 or more. With more than one base, 2 or more. The nights of all the bases add up to
   `nights` in `in/days.json`.
 - `why`: why sleep here, in facts.
@@ -42,7 +43,7 @@ the pass this traveller wants to walk start here", "zones": [ ... ] }`
 
 - `id`: `z1`, `z2`, and so on. No two zones share an id, in any base.
 - `name`: how a traveller would call the area. A name, not a description: one line, 80 characters at most, no
-  links. What is there goes in `why`.
+  links, no domains, no emails, no phone numbers and no long numbers. What is there goes in `why`.
 - `anchors`: one to three `id`s of `in/places.json`.
 - `radius_m`: one of `500`, `800`, `1200`, `1500`, `2000`, `3000`.
 - `near`: up to eight `id`s of `in/places.json`, the most important for this traveller first. May be empty.

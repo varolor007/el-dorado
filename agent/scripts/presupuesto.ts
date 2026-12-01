@@ -29,6 +29,7 @@ import type {
 } from "../output/capas.ts";
 import {
   baseDelDia,
+  cuentaDeLosTrasladosDe,
   maneraPorBasesDe,
   porBasesDe,
   type Punto,
@@ -671,24 +672,22 @@ function dormirYLlegarPorBases(v: Viaje, m: Viaje["maneras"][number]): ParteDelP
 
 /**
  * Los traslados de una base a otra (15.7): cada uno por el modo que cuenta en la manera, con lo que cuesta para el
- * grupo y su página. Lo que se sabe suma; un traslado sin modo o sin precio (el coche y el transporte no lo llevan)
- * falta, y se cuenta. No se reserva ninguno: se enseña con su enlace.
+ * grupo y su página. Suman con la regla de todos (`cuentaDeLosTraslados`): lo que se sabe suma; un traslado sin modo,
+ * sin precio (el coche y el transporte no lo llevan) o en otra moneda falta, y se cuenta. No se reserva ninguno: se
+ * enseña con su enlace.
  */
 export function losTraslados(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupuesto {
-  const c = new Cuenta("transfers", m.moneda);
-  const elegidos = maneraPorBasesDe(v, m).traslados;
-  for (const t of porBasesDe(v).traslados) {
-    const modo = elegidos.find((e) => e.traslado === t.id)?.modo ?? null;
-    const x = t.modos.find((y) => y.modo === modo) ?? null;
-    if (x === null || x.coste === null) {
-      c.faltan += 1;
-      continue;
-    }
-    const enlace = x.origen?.enlace ?? null;
-    const fuentes = enlace === null ? [] : [{ url: enlace, visto: (x.origen?.visto ?? "").slice(0, 10) }];
-    c.suma({ importes: x.coste.importe > 0 ? [{ ...x.coste }] : [], fuentes });
+  const cuenta = cuentaDeLosTrasladosDe(v, m);
+  const fuentes: FuenteDeUnDato[] = [];
+  for (const { modo, suma } of cuenta.cada) {
+    const enlace = modo?.origen?.enlace ?? null;
+    if (suma === null || enlace === null) continue;
+    const visto = (modo?.origen?.visto ?? "").slice(0, 10);
+    if (!fuentes.some((f) => f.url === enlace && f.visto === visto)) fuentes.push({ url: enlace, visto });
   }
-  return c.parteHecha();
+  const faltan = cuenta.sinSumar.length;
+  if (cuenta.total === null) return { ...sinSaber("transfers", m.moneda, faltan), fuentes };
+  return { parte: "transfers", origen: "computed", total: cuenta.total, moneda: m.moneda, fuentes, faltan, aparte: [] };
 }
 
 /** Suma las partes de una manera: lo que se sabe en su moneda, lo que falta y lo que va en otra moneda, aparte. */

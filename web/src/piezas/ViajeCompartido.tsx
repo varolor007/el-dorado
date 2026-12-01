@@ -552,7 +552,11 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                     idVuelta === null || idVuelta === m.transporte
                       ? undefined
                       : viaje.transportes.find((k) => k.id === idVuelta);
-                  const noSeSabe = varias ? cuentasPorBase(viaje, m).noSeSabe : [];
+                  // Lo que no está sumado, con la regla de los totales: los cambios de sitio que no suman, y lo demás
+                  // que no se sabe.
+                  const cuentas = varias ? cuentasPorBase(viaje, m) : null;
+                  const sinSumar = cuentas?.sinSumar ?? [];
+                  const noSeSabe = (cuentas?.noSeSabe ?? []).filter((q) => q !== "traslados");
                   const esLa = m.id === elegida?.id;
                   const billete = (k: Transporte, parte: "llegar" | "volver") => (
                     <p className="dato">
@@ -576,6 +580,11 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                         <div className="manera__cuerpo">
                           {/* Con varias bases, junto a cada total, lo que lleva y lo que no está sumado. */}
                           {varias && <p className="dato">{conMayuscula(t.bases.total(n))}</p>}
+                          {sinSumar.length > 0 && (
+                            <p className="aviso">
+                              {t.bases.sinSumar(sinSumar.map((k) => t.bases.traslado(k.de.nombre, k.a.nombre)))}
+                            </p>
+                          )}
                           {noSeSabe.length > 0 && (
                             <p className="aviso">{t.bases.noSeSabe(noSeSabe.map((q) => t.bases.parte[q]))}</p>
                           )}

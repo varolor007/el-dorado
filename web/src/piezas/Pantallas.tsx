@@ -1054,8 +1054,15 @@ function CuentasPorBase({ t, idioma, viaje, manera }: Comun & { viaje: Viaje; ma
           <dd>{din(cuentas.total)}</dd>
         </div>
       </dl>
-      {cuentas.noSeSabe.length > 0 && (
-        <p className="aviso">{t.bases.noSeSabe(cuentas.noSeSabe.map((q) => t.bases.parte[q]))}</p>
+      {cuentas.sinSumar.length > 0 && (
+        <p className="aviso">
+          {t.bases.sinSumar(cuentas.sinSumar.map((x) => t.bases.traslado(x.de.nombre, x.a.nombre)))}
+        </p>
+      )}
+      {cuentas.noSeSabe.filter((q) => q !== "traslados").length > 0 && (
+        <p className="aviso">
+          {t.bases.noSeSabe(cuentas.noSeSabe.filter((q) => q !== "traslados").map((q) => t.bases.parte[q]))}
+        </p>
       )}
     </div>
   );

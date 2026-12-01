@@ -316,6 +316,9 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
                     {fecha(x.fecha)}, {dicho}
                     {datos.length > 0 ? `, ${datos.join(", ")}` : ""}
                   </span>
+                  {(x.suma === undefined ? x.coste === null : x.suma === null) && (
+                    <span className="suave">{t.bases.noSumado}</span>
+                  )}
                   {x.enlace === null || x.comprobado === "down" ? (
                     <span className="suave">{x.enlace === null ? t.bases.sinEnlace : t.cerrar.comprobado.down}</span>
                   ) : (

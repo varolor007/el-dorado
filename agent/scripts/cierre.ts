@@ -32,7 +32,7 @@ import type {
   Viaje,
 } from "../output/viaje.ts";
 import type { ModoDeTraslado } from "../data/bases.ts";
-import { baseDelDia, maneraPorBasesDe, porBasesDe, RITMOS } from "../output/viaje.ts";
+import { baseDelDia, cuentaDeLosTrasladosDe, maneraPorBasesDe, porBasesDe, RITMOS } from "../output/viaje.ts";
 import { tituloDelDia } from "./ritmo.ts";
 import { caminosDe, trayectoEntre } from "../tools/caminos.ts";
 import { diaEnGoogleMaps, enlaceSinClaves, sitioEnGoogleMaps } from "../tools/enlaces.ts";
@@ -101,10 +101,11 @@ function piezasPorBases(v: Viaje, m: Manera): PiezaElegida[] {
 
 /**
  * Lo que la manera suma sin que se vuelva a pedir al cerrar: los traslados de varias bases que se saben (15.7), que no
- * se reservan. El total de hoy es el de las piezas más esto; sin bases, cero.
+ * se reservan, con la regla de todos (`cuentaDeLosTraslados`). El total de hoy es el de las piezas más esto; sin
+ * bases, cero.
  */
 export function loQueNoSeVuelveAPedir(v: Viaje, m: Manera): number {
-  return deVariasBases(v) ? (maneraPorBasesDe(v, m).partes.traslados ?? 0) : 0;
+  return deVariasBases(v) ? (cuentaDeLosTrasladosDe(v, m).total ?? 0) : 0;
 }
 
 /** Un traslado en el cierre (15.7): de qué base a cuál, el día, el modo que cuenta y su enlace, que no se reserva. */
@@ -116,6 +117,8 @@ export type TrasladoDelCierre = {
   modo: ModoDeTraslado | null;
   minutos: number | null;
   coste: { importe: number; moneda: string } | null;
+  /** Lo que suma en el total (`cuentaDeLosTraslados`), o null si no suma: no se sabe, o va en otra moneda. */
+  suma: number | null;
   /** La página de su fuente, si la tiene: donde se mira y se compra, a mano. */
   enlace: string | null;
   comprobado: ComprobacionDeEnlace | null;
@@ -129,9 +132,11 @@ export function trasladosDelCierre(
 ): TrasladoDelCierre[] {
   if (!deVariasBases(v)) return [];
   const elegidos = maneraPorBasesDe(v, m).traslados;
+  const cuenta = cuentaDeLosTrasladosDe(v, m);
   return porBasesDe(v).traslados.map((t) => {
     const modo = elegidos.find((e) => e.traslado === t.id)?.modo ?? null;
     const x = t.modos.find((y) => y.modo === modo) ?? null;
+    const suma = cuenta.cada.find((c) => c.traslado.id === t.id)?.suma ?? null;
     const enlace = x?.origen?.enlace ?? null;
     const vale = enlace !== null && enlaceSinClaves(enlace);
     return {
@@ -142,6 +147,7 @@ export function trasladosDelCierre(
       modo,
       minutos: x?.minutos ?? null,
       coste: x?.coste === null || x === null ? null : { ...x.coste },
+      suma,
       enlace: vale ? enlace : null,
       comprobado: vale ? (comprobados[enlace] ?? "unchecked") : null,
     };

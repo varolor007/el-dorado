@@ -525,6 +525,11 @@ export type Cierre = {
     modo: ModoDeTraslado | null;
     minutos: number | null;
     coste: { importe: number; moneda: string } | null;
+    /**
+     * Lo que suma en el total, con la regla de todos (`cuentaDeLosTraslados`), o null si no suma. Un cierre de antes
+     * no lo lleva: entonces suma si tiene coste.
+     */
+    suma?: number | null;
     enlace: string | null;
     comprobado: ComprobacionDeEnlace | null;
   }[];

@@ -8,6 +8,14 @@
 export const MODOS_DE_TRASLADO = ["car", "transit", "flight", "ferry"] as const;
 export type ModoDeTraslado = (typeof MODOS_DE_TRASLADO)[number];
 
+/**
+ * Cuántas bases puede tener un viaje, como mucho: lo que se pide a las fuentes (la búsqueda, el alojamiento, los
+ * sitios y cada traslado) se multiplica por ellas, y el techo del viajero solo cuenta la IA. Con más, la puerta 3
+ * devuelve la ruta a su asiento para que quite bases (RU2). De partida, seis: el ensayo del PM propuso cinco, y con el
+ * tope de diez miradas se miran dos por base hasta cinco bases. El número es del PM.
+ */
+export const BASES_COMO_MUCHO = 6;
+
 /** De cerca se miran dos alojamientos por base (el más barato y el mejor por lo que cuesta): de partida, del PM. */
 export const MIRADOS_POR_BASE = 2;
 
