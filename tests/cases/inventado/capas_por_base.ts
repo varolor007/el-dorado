@@ -13,6 +13,7 @@ import type { DeMoverse, PrecioDeCapa } from "../../../agent/output/capas.ts";
 import { comprobarViaje, type Viaje } from "../../../agent/output/viaje.ts";
 import type { EntregaDeMoverse } from "../../../agent/scripts/capa_moverse.ts";
 import { presupuestoDe } from "../../../agent/scripts/presupuesto.ts";
+import { conLosFerris } from "../../../agent/scripts/traslados.ts";
 import { sucesosDeBasesInventados, VISTO_DE_BASES, viajeDeBasesInventado } from "./bases.ts";
 
 const DIA = VISTO_DE_BASES.slice(0, 10);
@@ -123,17 +124,50 @@ export function entregaDeMoverseDeBases(): EntregaDeMoverse {
 
 /**
  * El viaje de tres bases con sus capas: cada alojamiento dice su zona y dónde se vio su precio, el primer traslado
- * en transporte trae su página, y va el de moverse con su presupuesto entero, de la cuenta.
+ * en transporte trae su página, el ferri del segundo entra con lo que dice el de moverse, van las dos palancas de
+ * llegar y volver, y va el de moverse con su presupuesto entero, de la cuenta.
  */
 export function viajeDeBasesConCapas(): Viaje {
   const v = viajeDeBasesInventado();
+  // Cada alojamiento dice su zona por su nombre, el de la ruta, como lo pone la casa al montar el viaje.
   const zonas: Record<string, string> = { "a-b1-1": "z1", "a-b1-2": "z2", "a-b2-1": "z3", "a-b2-2": "z3" };
+  const nombre = (id: string): string => v.zonasDeLaRuta!.find((z) => z.id === id)!.nombre;
   for (const a of v.alojamientos) {
-    a.zona = zonas[a.id] ?? "z4";
+    a.zona = nombre(zonas[a.id] ?? "z4");
     a.precio.enlace = `https://reservas.inventado.example/${a.id}`;
   }
   const transporte = v.porBases!.traslados[0].modos.find((m) => m.modo === "transit")!;
   transporte.origen = { fuente: "rutas.inventado.example", visto: VISTO_DE_BASES, enlace: PAGINA_DEL_PRIMER_TRASLADO };
+  // El ferri que trae el de moverse entra en su traslado como lo hace la casa (`conLosFerris`), donde no se sabía.
+  const pb = v.porBases!;
+  const conFerri = conLosFerris(
+    pb.traslados,
+    entregaDeMoverseDeBases(),
+    { adultos: v.adultos, ninos: v.ninos },
+    v.maneras[0].moneda,
+  );
+  pb.traslados = pb.traslados.map((t, i) =>
+    t.modos.some((m) => m.modo === "ferry" && m.minutos === null && m.coste === null) ? conFerri[i] : t,
+  );
+  // Las dos palancas de llegar y volver, con lo que ahorran los billetes y lo que escribiría el que explica.
+  v.palancas = [
+    {
+      id: "l1",
+      clase: "open_jaw",
+      ahorra: 40,
+      moneda: "EUR",
+      que: "Volver desde el aeropuerto de la sierra en lugar del del lago.",
+      aCambio: "El último día hay que ir del lago a la sierra.",
+    },
+    {
+      id: "l2",
+      clase: "route_order",
+      ahorra: 25,
+      moneda: "EUR",
+      que: "Hacer la ruta al revés: llegar al lago y volver desde el puerto.",
+      aCambio: "Cada base cambia de fechas.",
+    },
+  ];
   v.moverse = moverseDeBases();
   v.presupuesto = presupuestoDe(v, { moverse: v.moverse }, { zonas: v.zonasDeLaRuta });
   return v;

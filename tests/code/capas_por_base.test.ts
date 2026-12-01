@@ -478,3 +478,19 @@ test("la guía, por base: lo que se le da al que escribe y el cuaderno, con su p
     rmSync(mesa, { recursive: true, force: true });
   }
 });
+
+test("el caso grabado de las capas es coherente consigo mismo y lleva las dos palancas de llegar y volver", () => {
+  const v = viajeDeBasesConCapas();
+  assert.deepEqual(comprobarViaje(v), []);
+  // Cada alojamiento dice su zona por su nombre, el de la ruta: nunca su id.
+  const nombres = new Set(v.zonasDeLaRuta!.map((z) => z.nombre));
+  for (const a of v.alojamientos) assert.ok(a.zona != null && nombres.has(a.zona), `${a.id}: ${a.zona}`);
+  // El ferri que trae el de moverse entra en su traslado, como lo hace la casa: el día y «Allí» dicen lo mismo.
+  const ferri = v.porBases!.traslados[1].modos.find((m) => m.modo === "ferry")!;
+  const dicho = v.moverse!.entreBases!.find((x) => x.modo === "ferry")!;
+  assert.equal(ferri.minutos, dicho.minutos);
+  assert.equal(ferri.origen?.enlace, PAGINA_DEL_FERRI);
+  assert.ok(ferri.coste !== null);
+  // Las palancas de entrar por un sitio y salir por otro, y de cambiar el orden de la ruta.
+  assert.deepEqual(v.palancas.map((p) => p.clase).sort(), ["open_jaw", "route_order"]);
+});
