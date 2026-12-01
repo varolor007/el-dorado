@@ -15,6 +15,7 @@ import { acuerdo, type Acuerdo } from "../scripts/acuerdo.ts";
 import type { Busqueda } from "../scripts/busqueda_alojamiento.ts";
 import { hojaDeDatos, opinionesParaMirar } from "../scripts/para_mirar.ts";
 import { bajarFotos, elegirFotos, type Opciones as OpcionesDeFotos } from "../tools/fotos.ts";
+import type { Estancia } from "../tools/fuentes/tipos.ts";
 import { ordenDeApertura, recogerAsiento } from "./asiento.ts";
 import { argumentos } from "./buscar.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
@@ -31,12 +32,19 @@ export type Preparado = { puestos: Puesto[]; quienes: Quien[]; avisos: string[] 
 export async function prepararMirar(
   b: Busqueda,
   run: string,
-  o: { pasadas?: number; fotos?: OpcionesDeFotos; solo?: string[] } = {},
+  o: {
+    pasadas?: number;
+    fotos?: OpcionesDeFotos;
+    solo?: string[];
+    /** La estancia de cada alojamiento, por su id, si no es la de la búsqueda: con varias bases, la de su base. */
+    estancias?: Record<string, Estancia>;
+  } = {},
 ): Promise<Preparado> {
   const puestos: Puesto[] = [];
   const quienes: Quien[] = [];
   const avisos: string[] = [];
   const montados = puestosDe(run);
+  const estanciaDe = (f: Busqueda["finalistas"][number]): Estancia => o.estancias?.[f.alojamiento.id] ?? b.estancia;
   for (const [i, ficha] of b.finalistas.entries()) {
     // Con `solo`, a los demás no se les monta puesto: se quedan sin mirar (8.2, los candidatos nuevos que no caben).
     if (o.solo !== undefined && !o.solo.includes(ficha.alojamiento.id)) continue;
@@ -72,7 +80,7 @@ export async function prepararMirar(
     elegidas.habitacion.dadas = deHabitacion;
     elegidas.hotel.dadas = bajadas.length - deHabitacion;
     const piezas: Pieza[] = [
-      { ruta: "sheet.json", contenido: JSON.stringify(hojaDeDatos(ficha, b.estancia, elegidas), null, 2) },
+      { ruta: "sheet.json", contenido: JSON.stringify(hojaDeDatos(ficha, estanciaDe(ficha), elegidas), null, 2) },
       { ruta: "reviews.json", contenido: JSON.stringify(opinionesParaMirar(ficha.opiniones), null, 2) },
       ...bajadas.map((x) => ({ ruta: x.archivo, copiaDe: join(run, "fotos", clave, x.archivo) })),
     ];

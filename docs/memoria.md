@@ -44,7 +44,9 @@ la parada. Junta la pieza del 15.3 (batería, 1.256): `agent/scripts/llegar_y_vo
 `agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun(run, viaje, f.transporte, { desde })` deja
 `llegar_y_volver.json` con `porBases`, `busqueda`, `billetes`, `palancas` y `avisos`); para el 15.6: va justo después
 de la ruta, `open_jaw` y `route_order` de `agent/data/palancas.ts` tienen que dejar de decir que esperan, y la captura
-tiene que casar con una de las dos puntas. Del PM: cuántos
+tiene que casar con una de las dos puntas. Junta la pieza del 15.4 (batería, 1.269): `agent/launcher/dormir_por_base.ts` (con
+su receta para el 15.6 en la cabecera: `dormirPorBase`, `busquedaDelViaje`, `prepararLosMirados`) y
+`agent/scripts/dormir_por_base.ts` (`losMirados`, `cribarPorBase`); `prepararMirar` acepta `estancias`. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en

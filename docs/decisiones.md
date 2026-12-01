@@ -1012,6 +1012,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   billetes, y lo que no cuentan (las noches con otras fechas, los traslados en el otro sentido, ir de otro aeropuerto a
   la base) se dice aparte. Del PM: esos números, y si la ida y vuelta gana solo por precio.
 
+- **Dónde dormir, por base (15.4), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión, a la
+  vista del PM: cuando no caben dos mirados por base, primero uno por base, el mejor por lo que cuesta, y los que
+  queden van a las bases con más noches; con más de diez bases, las de menos noches se quedan sin mirar, y se dice; si
+  el más barato es también el mejor, el segundo es el siguiente mejor; un viaje de una base se sigue mirando como hoy,
+  con cinco; un alojamiento no sale en dos bases; y una base sin cama, o con su puerta 4 en rojo, para el viaje. Del
+  PM: ese reparto, y si un viaje de una base pasa también a dos mirados.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

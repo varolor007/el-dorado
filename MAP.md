@@ -182,6 +182,11 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   ruta (`palancasDeLlegarYVolver`, y como fila de la tabla, `filaDePalanca`). En el run,
   `agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun`, que guarda `llegar_y_volver.json`, y
   `llegarYVolverDe`). Sus números, en `agent/data/bases.ts`. Sus pruebas, en `tests/code/llegar_y_volver.test.ts`.
+- **Dónde dormir, por base (15.4)**: la búsqueda de cada base, con sus fechas, sus zonas y su puerta 4, lo que deja en
+  el run (`dormir_por_base.json` y `mirados_por_base.json`) y preparar al que mira solo a los que caben en los topes,
+  en `agent/launcher/dormir_por_base.ts` (con su receta en la cabecera); las cuentas (quién se mira, la nota de la zona
+  con las paradas de cada base y juntar las búsquedas en una), en `agent/scripts/dormir_por_base.ts`. Todavía fuera
+  del recorrido de la investigación: lo engancha el 15.6. Sus pruebas, en `tests/code/dormir_por_base.test.ts`.
 
 ## Lo que aún no existe
 
