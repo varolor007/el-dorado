@@ -28,6 +28,7 @@ import { MeQuedo, Reservar } from "./Cerrar.tsx";
 import { cierranTusDias, masCercaDeCadaDia, noCabenTusDias, sitiosSinMirar } from "../../../agent/scripts/dia_a_dia.ts";
 import { cierraEnElViaje } from "../../../agent/scripts/capa_entradas.ts";
 import { conTuAlojamiento } from "../../../agent/scripts/alojamiento.ts";
+import { MarcaTuya } from "./LoTuyo.tsx";
 import { conTuTransporte } from "../../../agent/scripts/otro_transporte.ts";
 import { TuMensaje } from "./DiaADia.tsx";
 import { Alli, CosteDelTrayecto, diceSiReservar, ElPresupuesto, EntradaDeLaParada, FichaDeLaEntrada } from "./Alli.tsx";
@@ -1323,6 +1324,7 @@ export function Ficha({ t, idioma, a, nochesDelViaje, alVolver }: DeFicha) {
           <span className="dato">{t.dormir.donde(a.zona ?? null, a.andando ?? null, a.aPie ?? true)}</span>
         )}
         {a.puntos != null && <span className="dato">{t.dormir.puntos(a.puntos)}</span>}
+        <MarcaTuya t={t} idioma={idioma} a={a} />
       </div>
       {a.descartado != null && (
         <p className="aviso aviso--novale">

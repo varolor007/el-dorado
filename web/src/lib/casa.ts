@@ -74,11 +74,17 @@ const ADMITIDO: [RegExp, string[]][] = [
   [new RegExp(`^viajes/${ID}/alojamiento$`), ["POST"]],
   [new RegExp(`^viajes/${ID}/alojamiento/impacto$`), ["POST"]],
   [new RegExp(`^viajes/${ID}/alojamiento/pregunta$`), ["GET", "POST"]],
+  // Un alojamiento que has encontrado tú (16.5): buscarlo en la fuente, y añadirlo con tu botón.
+  [new RegExp(`^viajes/${ID}/alojamiento/encontrar$`), ["POST"]],
+  [new RegExp(`^viajes/${ID}/alojamiento/tuyo$`), ["POST"]],
   [new RegExp(`^viajes/${ID}/dia$`), ["GET", "POST"]],
   // Tu botón de mirar las entradas de las paradas que no se miraron (14.7).
   [new RegExp(`^viajes/${ID}/entradas$`), ["POST"]],
   [new RegExp(`^viajes/${ID}/transporte$`), ["GET", "POST"]],
   [new RegExp(`^viajes/${ID}/transporte/elegir$`), ["POST"]],
+  // Tu captura de un vuelo (16.5): mandarla (solo se guarda), y leerla con tu botón y ver cómo va. Ninguna la devuelve.
+  [new RegExp(`^viajes/${ID}/transporte/captura$`), ["POST"]],
+  [new RegExp(`^viajes/${ID}/transporte/tuyo$`), ["GET", "POST"]],
   [new RegExp(`^viajes/${ID}/cambiar$`), ["GET", "POST"]],
   // El chat con el conductor (16.4): lo hablado (con tu viaje en `?trip=`, o sin él), tu mensaje y tu botón.
   [/^chat$/, ["GET", "POST"]],

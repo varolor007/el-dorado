@@ -3,8 +3,8 @@
 #
 # El candado de verdad es la llave de la web, que mira la casa en cada petición (menos /salud). Aquí se pone lo que
 # cuida la puerta ahora que da a internet: solo sus rutas y sus métodos, el tamaño de lo que se manda (el mismo
-# tope que la casa, 64 KB), tiempos para leer las cabeceras y el cuerpo, y nada de registro de cada petición, que
-# apuntaría la sesión del viajero. No hay tiempo de escritura: lo que pasa en vivo es una conexión larga.
+# tope que la casa, 64 KB, y el suyo para la captura de un vuelo), tiempos para leer las cabeceras y el cuerpo, y
+# nada de registro de cada petición, que apuntaría la sesión del viajero. No hay tiempo de escritura: lo que pasa en vivo es una conexión larga.
 
 {
 	admin off
@@ -24,6 +24,20 @@
 	@casa {
 		method GET POST PUT DELETE
 		path /salud /vistazo /cuentas /sesiones /cuenta /cuenta/clave /cuenta/gasto /viajes /viajes/* /requisitos /requisitos/* /chat /chat/*
+	}
+
+	# La captura de un vuelo que sube el viajero (16.5): la única ruta que lleva una imagen, con su propio tope, el
+	# mismo que la casa (4 MB de imagen, pasada a texto). Va antes que las demás, que siguen en 64 KB.
+	@captura {
+		method POST
+		path_regexp captura ^/viajes/[a-z0-9][a-z0-9-]{0,63}/transporte/captura$
+	}
+
+	handle @captura {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy 127.0.0.1:4320
 	}
 
 	handle @casa {

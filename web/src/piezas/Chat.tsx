@@ -26,6 +26,7 @@ import { tuIa } from "../lib/tuIa.ts";
 import { useIdioma } from "../lib/usar.ts";
 import { useAbierto, useDelante, useLoHablado, type FalloDelChat } from "../lib/usarChat.ts";
 import { SenalDeTrabajo } from "./Carrusel.tsx";
+import { TuCaptura } from "./LoTuyo.tsx";
 import { ElImpacto } from "./Momentos.tsx";
 
 type Comun = { t: Textos; idioma: string };
@@ -223,6 +224,8 @@ export function Chat() {
   const [pulsados, setPulsados] = useState<Set<string>>(() => new Set());
   const [ahora, setAhora] = useState(() => Date.now());
   const [lang, setLang] = useState<string | null>(null);
+  // La captura de un vuelo (16.5) se pasa aquí también, con el viaje que ves: no la lee el conductor.
+  const [conCaptura, setConCaptura] = useState(false);
   const lista = useRef<HTMLOListElement>(null);
   const caja = useRef<HTMLTextAreaElement>(null);
 
@@ -393,6 +396,17 @@ export function Chat() {
                   {chat.mandando ? c.mandando : c.mandar}
                 </button>
               </div>
+              {trip !== null && (
+                <button
+                  type="button"
+                  className="enlace chat__captura"
+                  aria-expanded={conCaptura}
+                  onClick={() => setConCaptura(!conCaptura)}
+                >
+                  {t.tuyo.enElChat}
+                </button>
+              )}
+              {trip !== null && conCaptura && <TuCaptura t={t} idioma={idioma} id={trip} corta />}
               {chat.trabajando && <p className="dato">{c.esperaTurno}</p>}
               <p className="dato chat__gasta">
                 {c.gasta} {cadaUno !== null && `${c.cadaMensaje(gastoDeIA(cadaUno, idioma))} `}

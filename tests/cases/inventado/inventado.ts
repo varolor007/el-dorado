@@ -180,6 +180,10 @@ export function fuenteInventada(fallos: Fallos = {}): FuenteAlojamiento {
       if (fallos.opiniones) throw new Error("la fuente no responde");
       return OPINIONES.map((o) => ({ ...o }));
     },
+    // Buscar por nombre (16.5): la fuente inventada da todos los suyos; la casa se queda con los que casan.
+    async porNombre() {
+      return ALOJAMIENTOS.map((a) => ({ ...a }));
+    },
   };
 }
 

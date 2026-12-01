@@ -30,6 +30,8 @@ export const QUIEN_RESPONDE: QuienResponde[] = [
   { sitio: "live_research", responde: LA_CASA, mensaje: null, alFinal: "trip-explainer" },
   { sitio: "lodging_sheet", responde: "lodging-viewer", mensaje: "lodging-viewer" },
   { sitio: "transport_or_total", responde: "trip-crosser", mensaje: "trip-crosser" },
+  // La captura de un vuelo que pasas tú (16.5): la lee su asiento, y lo leído se enseña por claves. Ahí no se escribe.
+  { sitio: "transport_screenshot", responde: "flight-reader", mensaje: null },
   // El ritmo y mover una parada, código; un mensaje tuyo, el del día a día.
   { sitio: "day", responde: LA_CASA, mensaje: "sights-picker" },
   { sitio: "guide", responde: "guide-writer", mensaje: "guide-writer" },

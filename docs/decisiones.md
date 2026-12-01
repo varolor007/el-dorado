@@ -940,6 +940,19 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   palabras del chat no mira si lo que dice el conductor cuadra con lo que de verdad se hizo (puede decir «te preparo»
   algo que la casa rechazó).
 
+- **El 16.5 y el 3.7, juntos, con lo que decidió su sesión** (1-dic): una acción más, que no gasta, para enseñar los
+  candidatos de un alojamiento antes del botón; la captura va en dos pasos (subir solo guarda, leer es el botón del
+  viajero), así el conductor nunca toca la imagen; la lee un asiento propio (`flight-reader`) con su puerta, a confirmar
+  por el PM; fechas exactas, sin holgura; otra moneda no casa; si la captura no dice para cuántos es el precio, lo dice
+  el viajero; el enlace para comprobar es de Google Flights; lo que no cumple un alojamiento suyo se calcula al
+  añadirlo. Números de partida, del PM: dos días como mínimo para una media, 4 MB por captura, tres alojamientos suyos
+  por viaje, seis añadidos y veinte búsquedas al día.
+
+- **La línea de autoría de los commits, sin nombre de modelo** (la sesión, 1-dic, al verlo en la nota del 16.5): la
+  regla 9 dice que no va ningún identificador de modelo en los commits, y la línea «Co-Authored-By» que ponen las
+  sesiones lo lleva. Desde hoy quien orquesta la pone sin él, y así se pide en los encargos. Los commits de antes,
+  también los de hoy, lo llevan: reescribirlos cambia la historia de la rama, y es decisión del PM.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

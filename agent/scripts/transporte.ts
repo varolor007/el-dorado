@@ -393,6 +393,59 @@ export function deAlLado(p: Pick<Parrilla, "opciones">, moneda: string, ida: str
   return elTransporte(otros, moneda);
 }
 
+/** Un día de alrededor con precio guardado: cuándo sale y cuándo vuelve, y el más barato por viajero de ese día. */
+export type DiaDeLaMedia = { sale: string; vuelve: string | null; porViajero: number };
+
+/**
+ * La media de los días de alrededor (3.7): una cuenta, no un precio. Lo que cuesta por viajero, de media, el más
+ * barato de cada día de alrededor que tiene precio guardado en la moneda del viaje, con los días de los que sale y
+ * cuándo se vio el más reciente. No tiene enlace ni entra en ningún total.
+ */
+export type MediaDeAlrededor = {
+  porViajero: number;
+  moneda: string;
+  dias: DiaDeLaMedia[];
+  /** Cuándo se vio el precio más reciente de los que cuentan. */
+  visto: string;
+};
+
+/**
+ * La media de los días de alrededor, si las fechas del viaje no tienen precio guardado: el más barato por viajero de
+ * cada par de días (ida y vuelta) que tiene la parrilla, en la moneda del viaje, y la media de todos. Con menos días
+ * de los que pide la cuenta (`minimo`), no hay media. Si las fechas tienen precio, tampoco: no hace falta.
+ */
+export function mediaDeAlrededor(
+  p: Pick<Parrilla, "opciones">,
+  moneda: string,
+  ida: string,
+  vuelta: string,
+  minimo: number,
+): MediaDeAlrededor | null {
+  if (elTransporte(p.opciones, moneda, ida, vuelta) !== null) return null;
+  const porDia = new Map<string, Vuelo>();
+  for (const v of p.opciones) {
+    if (v.moneda !== moneda || (dia(v.sale) === ida && dia(v.vuelve) === vuelta)) continue;
+    const clave = `${dia(v.sale)}|${dia(v.vuelve)}`;
+    const ya = porDia.get(clave);
+    if (ya === undefined || paraElGrupo(v, 1) < paraElGrupo(ya, 1)) porDia.set(clave, v);
+  }
+  if (porDia.size < Math.max(1, minimo)) return null;
+  const dias = [...porDia.values()]
+    .map((v) => ({
+      sale: dia(v.sale),
+      vuelve: v.vuelve === null ? null : dia(v.vuelve),
+      porViajero: paraElGrupo(v, 1),
+    }))
+    .sort((a, b) => a.sale.localeCompare(b.sale) || (a.vuelve ?? "").localeCompare(b.vuelve ?? ""));
+  const suma = dias.reduce((s, x) => s + x.porViajero, 0);
+  const visto =
+    [...porDia.values()]
+      .map((v) => v.visto)
+      .sort()
+      .at(-1) ?? "";
+  return { porViajero: Math.round((suma / dias.length) * 100) / 100, moneda, dias, visto };
+}
+
 /**
  * El transporte del viaje: el más barato por viajero de los que se saben para sus fechas y en su moneda, o ninguno.
  * Es el criterio de partida: las cribas del vuelo, cuando lleguen, podrán preferir otro.

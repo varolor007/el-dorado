@@ -107,10 +107,22 @@ export function montarTabla(p: PiezasDeLaTabla): Tabla {
       unconfirmed: [...cribado.nota.sinConfirmar.map((parte) => PARTE[parte] ?? parte), ...sinSaber],
       minutes_to_sights: cribado.minutos ?? SIN_SABER,
       cancellable: f.precio.cancelable ?? SIN_SABER,
-      marks: [],
-      discarded: cribado.descartado ?? "",
+      // Uno que añadió el viajero (16.5) va marcado como suyo, y ninguna criba lo descarta: lo que no cumple se dice.
+      marks: f.tuyo === undefined ? [] : ["yours"],
+      discarded: f.tuyo === undefined ? (cribado.descartado ?? "") : "",
     };
   });
+  for (const [i, c] of candidatos.entries()) {
+    const tuyo = c.ficha.tuyo;
+    if (tuyo === undefined) continue;
+    const falta = [...tuyo.noCumple.map((x) => `${x.que} (${x.detalle})`), cribados[i].descartado ?? ""].filter(
+      (x) => x !== "",
+    );
+    notas.push(
+      `yours: row r${i + 1} is a lodging the traveller added on their own; no sieve leaves it out` +
+        (falta.length === 0 ? "" : `, and it does not meet what they asked: ${falta.join("; ")}`),
+    );
+  }
 
   // Lo que saca el código: la más barata que pasa de la nota mínima y la mejor por lo que cuesta.
   const elegibles = rows

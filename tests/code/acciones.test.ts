@@ -145,14 +145,16 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     "change_route",
     "add_sight",
     "remove_sight",
+    // Lo tuyo (16.5): un alojamiento que has visto y un vuelo con su captura.
+    "find_own_lodging",
+    "add_own_lodging",
+    "flight_screenshot",
+    "add_own_flight",
+    "own_flight_state",
   ])
     assert.equal(accionDe(clave)?.estado, "built", clave);
-  // Lo de 16.5, con su hueco y su punto.
-  for (const [clave, punto] of [
-    ["add_own_lodging", "16.5"],
-    ["add_own_flight", "16.5"],
-  ])
-    assert.deepEqual([accionDe(clave)?.estado, accionDe(clave)?.punto], ["to_build", punto], clave);
+  // De 16.5 y 16.6 no queda nada por construir.
+  for (const a of ACCIONES) assert.ok(a.punto !== "16.5" && a.punto !== "16.6", a.clave);
   for (const a of ACCIONES) {
     // Lo que lee el conductor: en inglés, en una línea y sin lo que no se escribe en ningún texto.
     for (const texto of [a.que, a.deja, ...a.pide.map((c) => c.que)]) {
@@ -297,6 +299,9 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       close_go_on: { prices: "go_on" },
       guide: {},
       check_requirements: PEDIDO,
+      // Lo tuyo (16.5): el conductor no lo hace; espera tu botón, con lo que costaría.
+      add_own_lodging: { lodging: "Hotel Tres Estrellas Inventado", ceiling: 100 },
+      add_own_flight: { screenshot: 1 },
     };
     const gastan = ACCIONES.filter((a) => a.estado === "built" && a.gasta !== "never").map((a) => a.clave);
     assert.deepEqual(Object.keys(pedidos).sort(), [...gastan].sort(), "cada acción que gasta, probada");
@@ -319,6 +324,8 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       "day_message",
       "close",
       "check_requirements",
+      "add_own_lodging",
+      "add_own_flight",
       "change_route",
     ]);
     // No se lanzó a nadie, ni se abrió ninguna investigación, ni hay consulta de los requisitos.

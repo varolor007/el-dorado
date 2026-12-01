@@ -47,14 +47,23 @@ export function puertaBusqueda(b: Busqueda, maximoDeFinalistas: number): Veredic
       rojos.push({ donde: c.alojamiento.id, que: "su precio no dice de qué fuente sale o cuándo se vio" });
   }
 
-  if (b.finalistas.length > maximoDeFinalistas)
-    rojos.push({ donde: "finalistas", que: `hay ${b.finalistas.length} y el tope es ${maximoDeFinalistas}` });
+  // Los tuyos (16.5) no cuentan para el tope ni salen de la lista de la zona: los pidió el viajero. Su precio pasa lo
+  // mismo que el de cualquiera: que es de esa estancia, de su fuente y de cuándo se vio.
+  const deLaBusqueda = b.finalistas.filter((f) => f.tuyo === undefined);
+  if (deLaBusqueda.length > maximoDeFinalistas)
+    rojos.push({ donde: "finalistas", que: `hay ${deLaBusqueda.length} y el tope es ${maximoDeFinalistas}` });
   const vistos = new Set<string>();
   for (const f of b.finalistas) {
     const id = f.alojamiento.id;
     if (vistos.has(id)) rojos.push({ donde: id, que: "sale dos veces entre los finalistas" });
     vistos.add(id);
-    if (!b.conPrecio.some((c) => c.alojamiento.id === id))
+    if (f.tuyo !== undefined) {
+      if (f.precio.id !== id) rojos.push({ donde: id, que: "es tuyo y lleva el precio de otro alojamiento" });
+      const pega = precioDeLaEstancia(f.precio, b);
+      if (pega !== null) rojos.push({ donde: id, que: `es tuyo y su precio ${pega}` });
+      if (!conOrigen(f.precio) || !conOrigen(f.alojamiento))
+        rojos.push({ donde: id, que: "es tuyo y no dice de qué fuente sale o cuándo se vio" });
+    } else if (!b.conPrecio.some((c) => c.alojamiento.id === id))
       rojos.push({ donde: id, que: "es finalista y no tiene precio" });
     if (f.precioCompleto !== completo(f.precio))
       rojos.push({ donde: id, que: "su precio completo no es el total más lo que se paga aparte" });

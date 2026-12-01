@@ -23,6 +23,7 @@ import {
 } from "../data/cribas.ts";
 import { DEMASIADO_LEJOS } from "../data/dias.ts";
 import { PARADO } from "../data/pasos.ts";
+import { MEDIA_DE_ALREDEDOR } from "../data/tuyo.ts";
 import { DIAS_QUE_SE_MUEVEN, NOCHES_QUE_SE_MUEVEN, PALANCAS, RONDAS } from "../data/palancas.ts";
 import { puertaBusqueda, type Rojo } from "../gates/puerta_busqueda.ts";
 import { puertaCalendario } from "../gates/puerta_calendario.ts";
@@ -58,6 +59,8 @@ import { montarTabla } from "../scripts/tabla.ts";
 import {
   buscarTransporte,
   deAlLado,
+  mediaDeAlrededor,
+  type MediaDeAlrededor,
   deLasFechas,
   elTransporte,
   vuelosMovidos,
@@ -101,6 +104,7 @@ import {
 } from "./escuchar.ts";
 import { prepararMirar, recogerMirar, type Recogido } from "./mirar.ts";
 import { buscarConLoPedido, conLosGustosPedidos, reutilizarMiradas } from "./alojamiento.ts";
+import { conLosTuyos, tuyosDe } from "./tuyo.ts";
 import {
   celdasDe,
   filasDe,
@@ -412,7 +416,10 @@ async function buscar(run: string, viaje: Entendido, f: Fuentes): Promise<Rojo[]
     { ...comoBuscar, minimos: pedido.minimos, radios: pedido.radios },
     { finalistas: FINALISTAS, imprescindibles, tope: pedido.tope },
   );
-  const avisos: string[] = [];
+  // Los alojamientos tuyos (16.5) que siguen valiendo en este run: entran en la búsqueda nueva tal cual, con su
+  // precio, que es de estas mismas noches y este grupo (`loPedidoDe` no los hereda si no).
+  const avisosTuyos = conLosTuyos(busqueda, tuyosDe(run));
+  const avisos: string[] = [...avisosTuyos];
   if (f.ofertas !== undefined) {
     for (const z of zonas) {
       // A la otra fuente se le dice la zona con nombres de los datos, no con palabras de un asiento.
@@ -482,6 +489,17 @@ function alLadoDe(run: string): Vuelo | null {
   const { transporte, busqueda } = leer<DeLaBusqueda>(run, "busqueda.json");
   const e = busqueda.estancia;
   return transporte == null ? null : deAlLado(transporte, e.moneda, e.entrada, e.salida);
+}
+
+/**
+ * Si las fechas del viaje no tienen precio de transporte, la media de los días de alrededor que sí lo tienen (3.7):
+ * una cuenta, con los días de los que sale. No entra en ningún total.
+ */
+function mediaDe(run: string): MediaDeAlrededor | null {
+  const { transporte, busqueda } = leer<DeLaBusqueda>(run, "busqueda.json");
+  const e = busqueda.estancia;
+  if (transporte == null || transporteDe(run) !== null) return null;
+  return mediaDeAlrededor(transporte, e.moneda, e.entrada, e.salida, MEDIA_DE_ALREDEDOR.minimoDeDias);
 }
 
 function piezasDeLosSitios(run: string, viaje: Entendido): Pieza[] {
@@ -660,6 +678,14 @@ async function montarLaTabla(run: string, viaje: Entendido, f: Fuentes, ronda: n
         `${paraElGrupo(alLado, 1)} ${alLado.moneda} per traveller, ` +
         `leaving ${alLado.sale.slice(0, 10)} and back ${(alLado.vuelve ?? "").slice(0, 10)}; it is in no total`,
     );
+  // La media de los días de alrededor (3.7): una cuenta, no un precio. Se dice, y no entra en ningún total.
+  const media = transporte === null ? mediaDe(run) : null;
+  if (media !== null)
+    notas.push(
+      `transport: an estimate, not a price: the average of the cheapest saved price of ${media.dias.length} days ` +
+        `around these dates is ${media.porViajero} ${media.moneda} per traveller; it cannot be booked, the ` +
+        "traveller is asked to check it, and it is in no total",
+    );
   const tabla = montarTabla({
     viaje,
     busqueda,
@@ -737,6 +763,7 @@ function paraLaCuenta(run: string, viaje: Entendido, tabla: Tabla): ParaLaCuenta
     tabla,
     transporte: transporteDe(run),
     alLado: alLadoDe(run),
+    media: mediaDe(run),
     caminos: caminosDelRun(run),
     cierra: cierraEnElRun(run, fechasDe(viaje.dates.check_in, viaje.dates.check_out)),
     calendario: ((c) => (c === null ? null : { avisos: c.avisos, ventanas: c.ventanas, falta: c.falta }))(

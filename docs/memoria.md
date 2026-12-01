@@ -30,6 +30,15 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**El bloque 16, construido entero (1-dic).** Con el 16.5 y el 3.7 juntos: `agent/launcher/tuyo.ts` (un alojamiento del
+viajero), `agent/launcher/captura.ts` y `agent/gates/puerta_captura.ts` (su vuelo, por una captura), el contrato
+`agent/contracts/flight-reader/`, la clase de cambio `own_lodging`, la pieza `own` en `rehacer.ts`, la media de los
+vuelos en `agent/scripts/transporte.ts` (`mediaDeAlrededor`) y, en la web, `web/src/piezas/LoTuyo.tsx`; sus números, en
+`agent/data/tuyo.ts`; sus pruebas, en `tests/code/lo_tuyo.test.ts`. La batería, en 1.148. **Ahora, los tres adversarios
+del bloque 16**, cada uno en su sesión y sin tocar nada, sobre `git diff 438bc51..HEAD`; con sus informes, se comprueba
+cada hallazgo y se reparten los arreglos; su informe, a `docs/revisiones/bloque-16.md`. Después, la tanda 9: los motores
+sueltos (bloque 17). Los commits, desde hoy, sin nombre de modelo en su línea de autoría (regla 9).
+
 **El 16.6, construido y junto (1-dic).** `change_route`, `add_sight` y `remove_sight`, en
 `agent/launcher/ruta_y_sitios.ts` (con `agent/scripts/` y `agent/data/ruta_y_sitios.ts`), con las clases de cambio
 `route` y `sight` en `momentos.ts` y las rutas `/viajes/<id>/ruta`, `/sitios` y `/sitios/quitar`. El de la ruta recibe

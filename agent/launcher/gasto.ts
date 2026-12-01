@@ -97,9 +97,12 @@ function deUnRun(v: ViajeEnLaMesa, n: number): DeUnRun {
 /**
  * Lo que gastaron las carpetas numeradas de un viaje que no son una investigación: los cierres (el que explica, una
  * vez por cierre), las guías (el que escribe la guía, con sus vueltas) y las preguntas sobre un alojamiento (el que
- * mira, con sus vueltas).
+ * mira, con sus vueltas) y las capturas de un vuelo tuyo (el que las lee, 16.5).
  */
-function deLasCarpetas(v: ViajeEnLaMesa, cuales: "cierres" | "guias" | "preguntas"): Omit<DeUnRun, "entera"> {
+function deLasCarpetas(
+  v: ViajeEnLaMesa,
+  cuales: "cierres" | "guias" | "preguntas" | "capturas",
+): Omit<DeUnRun, "entera"> {
   const raiz = join(v.carpeta, cuales);
   const suma = { usd: 0, llamadas: 0, sabido: true, deCortados: 0, ultima: null as string | null };
   if (!existsSync(raiz)) return suma;
@@ -131,7 +134,7 @@ export function gastoDeLaCuenta(dueno: string, mesa: string): GastoDeLaCuenta {
     for (const r of runs) if (r.entera) enteras.push(r.usd);
     // Lo que gastaron el que explica al cerrar el viaje, el que escribe su guía y el que contesta una pregunta sobre
     // un alojamiento cuenta en el viaje, no en la media de una investigación.
-    const otras = (["cierres", "guias", "preguntas"] as const).map((c) => deLasCarpetas(v, c));
+    const otras = (["cierres", "guias", "preguntas", "capturas"] as const).map((c) => deLasCarpetas(v, c));
     // Cada última es un texto o null: va entera, no letra a letra.
     const ultimas = [...runs.map((r) => r.ultima), ...otras.map((x) => x.ultima)]
       .filter((x): x is string => x !== null)

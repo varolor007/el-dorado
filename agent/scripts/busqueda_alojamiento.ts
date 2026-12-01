@@ -13,6 +13,7 @@ import type {
   Opinion,
   Precio,
 } from "../tools/fuentes/tipos.ts";
+import type { NoCumple } from "../output/viaje.ts";
 import { casar } from "./cruce.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
 import { completo, elegir, type ConPrecio, type Finalista } from "./finalistas.ts";
@@ -36,6 +37,11 @@ export type Ficha = {
   /** Lo que piden otros vendedores por las mismas noches, cuando otra fuente lo sabe. */
   otrasOfertas: OfertaDeZona["ofertas"];
   avisos: string[];
+  /**
+   * Si es uno que añadió el viajero (16.5): lo que pasó, cuándo, y lo que no cumple de lo que pidió. No pasó las cribas
+   * de los finalistas: entra porque lo pidió él, y se dice lo que no cumple.
+   */
+  tuyo?: { pedido: string; cuando: string; noCumple: NoCumple[] };
 };
 
 /** Una zona donde se busca: la marca el asiento de la ruta, y su centro lo pone el código. */
@@ -290,7 +296,7 @@ export async function buscarDondeHaya(
 }
 
 /** La ficha de datos de cada finalista: su detalle, la habitación de ese precio y sus opiniones. Solo de ellos. */
-async function fichasDe(fuente: FuenteAlojamiento, elegidos: Finalista[], o: Opciones): Promise<Ficha[]> {
+export async function fichasDe(fuente: FuenteAlojamiento, elegidos: Finalista[], o: Opciones): Promise<Ficha[]> {
   const finalistas: Ficha[] = [];
   for (const f of elegidos) {
     const ficha: Ficha = {

@@ -9,11 +9,12 @@
 
 import { useEffect, useState } from "react";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
-import type { Manera, Transporte, Viaje } from "../../../agent/output/viaje.ts";
+import type { Manera, MediaDelTransporte, Transporte, Viaje } from "../../../agent/output/viaje.ts";
 import { HORARIOS, DIAS_QUE_SE_MUEVE_UN_VUELO } from "../../../agent/data/transporte.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
 import { diaCorto, diaDeLaSemana, dinero, duracion } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
+import { Comprueba, LaMedia, VueloTuyo } from "./LoTuyo.tsx";
 import { ElImpacto } from "./Momentos.tsx";
 
 type Comun = { t: Textos; idioma: string };
@@ -32,6 +33,8 @@ type VueloDeCara = {
   arrives: string | null;
   seen: string;
   saved: boolean;
+  /** Si es tu vuelo, de tu captura (16.5): de cuál y cuándo la pasaste. */
+  yours?: { screenshot: number; when: string } | null;
 };
 
 type Lugar = { code: string; name: string; country: string | null; km: number | null };
@@ -58,6 +61,10 @@ type DeLaCasa = {
   flight: VueloDeCara | null;
   none: string | null;
   next_to: Transporte | null;
+  /** La media de los días de alrededor (3.7): una cuenta, no un precio. */
+  estimate?: MediaDelTransporte | null;
+  /** La búsqueda de tus fechas en un comparador, para comprobarlo tú. */
+  verify?: string | null;
   /** Los países de los aeropuertos del que tienes para los que no se han mirado tus papeles. */
   new_countries?: string[];
   country_unknown?: boolean;
@@ -205,6 +212,7 @@ export function ElTransporte({
   const viajeros = casa?.travellers ?? viaje.adultos + viaje.ninos.length;
   const alLado = tuyo === null ? (casa?.next_to ?? viaje.transporteAlLado ?? null) : null;
   const porQueNo = casa?.none ?? (tuyo === null ? "no_price" : null);
+  const media = tuyo === null ? (casa?.estimate ?? viaje.transporteMedia ?? null) : null;
 
   const buscar = async (): Promise<void> => {
     if (id === null) return;
@@ -306,7 +314,11 @@ export function ElTransporte({
             <span className="transporte__precio">
               {x.precio(dinero(tuyo.precio.total, tuyo.precio.moneda, idioma), viajeros)}
             </span>
-            <span className="dato">{x.visto(diaCorto(vuelo.seen.slice(0, 10), idioma))}</span>
+            {vuelo.yours != null || tuyo.tuyo !== undefined ? (
+              <VueloTuyo t={t} idioma={idioma} cuando={vuelo.yours?.when ?? tuyo.tuyo?.cuando ?? vuelo.seen} />
+            ) : (
+              <span className="dato">{x.visto(diaCorto(vuelo.seen.slice(0, 10), idioma))}</span>
+            )}
             {vuelo.saved && <p className="aviso">{x.guardado}</p>}
             {(casa?.new_countries ?? []).length > 0 && (
               <p className="aviso">
@@ -328,9 +340,20 @@ export function ElTransporte({
                 )}
               </p>
             )}
+            {media !== null && <LaMedia t={t} idioma={idioma} media={media} />}
           </>
         )}
       </div>
+
+      {!cerrado && (
+        <Comprueba
+          t={t}
+          idioma={idioma}
+          id={porQueNo === "no_origin" ? null : id}
+          enlace={casa?.verify ?? null}
+          viajeros={viajeros}
+        />
+      )}
 
       {casa?.before && casa.before.ways.length > 0 && (
         <div className="grupo">

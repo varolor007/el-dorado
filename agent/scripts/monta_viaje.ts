@@ -9,6 +9,7 @@ import type {
   Dicho,
   Encuadre,
   Manera,
+  NoCumple,
   Palanca,
   Parada,
   Punto,
@@ -26,8 +27,9 @@ import { elegirFotos } from "../tools/fotos.ts";
 import { paraElGrupo, type Vuelo } from "../tools/fuentes/tipos.ts";
 import type { Busqueda, Ficha } from "./busqueda_alojamiento.ts";
 import type { TablaDeCaminos } from "../tools/caminos.ts";
-import type { DeLosPapeles, DelCalendario, ZonaDeLaRuta } from "../output/viaje.ts";
-import { cribar } from "./cribas.ts";
+import type { DeLosPapeles, DelCalendario, MediaDelTransporte, ZonaDeLaRuta } from "../output/viaje.ts";
+import type { MediaDeAlrededor } from "./transporte.ts";
+import { cribar, type Descarte } from "./cribas.ts";
 import type { Entendido, EntregaDeCruce, EntregaDeExplicar, EntregaDeMirar, Tabla, ZonaResuelta } from "./formas.ts";
 import { fechasDe, repartir } from "./ritmo.ts";
 
@@ -107,7 +109,15 @@ export function alojamientoParaLaWeb(f: Ficha, mirado: Mirado): Alojamiento {
     comoEs,
     seDice,
     avisos,
+    ...(f.tuyo === undefined ? {} : { tuyo: { cuando: f.tuyo.cuando, noCumple: [...f.tuyo.noCumple] } }),
   };
+}
+
+/** Lo que no cumple uno tuyo por lo que lo habría descartado la tabla: un imprescindible o una queja grave. */
+export function noCumpleDelDescarte(d: Descarte | null): NoCumple[] {
+  if (d === null) return [];
+  if (d.clase === "missing_must") return [{ que: "must", detalle: `${d.cosa}:${String(d.detalle)}` }];
+  return [{ que: "serious_complaints", detalle: `${d.cosa}:${String(d.detalle)}` }];
 }
 
 /**
@@ -187,8 +197,13 @@ export type Decidido = {
   transportes?: Transporte[];
   /** Sin precio de transporte para las fechas, el más barato de los días de al lado: se ofrece, no se suma. */
   alLado?: Transporte | null;
+  /** Sin precio de transporte para las fechas, la media de los días de alrededor: una cuenta, no se suma (3.7). */
+  media?: MediaDelTransporte | null;
   /** Lo que el código sabe de cada alojamiento además de su ficha: su zona, lo que se anda, su nota y su descarte. */
-  deCadaAlojamiento?: Record<string, Pick<Alojamiento, "zona" | "andando" | "aPie" | "puntos" | "descartado">>;
+  deCadaAlojamiento?: Record<
+    string,
+    Pick<Alojamiento, "zona" | "andando" | "aPie" | "puntos" | "descartado"> & Pick<Partial<Alojamiento>, "tuyo">
+  >;
   palancas: Palanca[];
   avisos: string[];
   /** Lo que el que mira entregó de cada alojamiento, por su identificador. */
@@ -245,6 +260,7 @@ export function montarViaje(b: Busqueda, d: Decidido): Viaje {
     alojamientos,
     transportes: d.transportes ?? [],
     ...(d.alLado == null ? {} : { transporteAlLado: d.alLado }),
+    ...(d.media == null ? {} : { transporteMedia: d.media }),
     maneras,
     palancas: d.palancas,
     // Los dos avisos de siempre los pone aquí la casa, en cualquier viaje que monte: no dependen de quien lo decidió.
@@ -367,6 +383,8 @@ export type Hecho = {
   transporte: Vuelo | null;
   /** Si las fechas no tienen precio de transporte, el más barato de los días de al lado, para decirlo. */
   alLado?: Vuelo | null;
+  /** Si las fechas no tienen precio de transporte, la media de los días de alrededor (3.7). */
+  media?: MediaDeAlrededor | null;
   /** La tabla de caminos del viaje, si se pidió: lo que dijo la fuente de rutas. */
   caminos?: TablaDeCaminos | null;
   /** Los días que se sabe que cierra cada parada, de sus entradas (14.4). */
@@ -395,6 +413,7 @@ function transporteDe(id: string, v: Vuelo, viajeros: number): Transporte {
       enlace: v.enlace,
     },
     guardado: v.guardado,
+    ...(v.tuyo === undefined ? {} : { tuyo: { cuando: v.tuyo.cuando } }),
   };
 }
 
@@ -439,20 +458,29 @@ export function montarViajeHecho(h: Hecho): Viaje {
     caminos: h.caminos,
   });
   const deCadaAlojamiento: NonNullable<Decidido["deCadaAlojamiento"]> = {};
-  for (const c of cribados) {
+  for (const [i, c] of cribados.entries()) {
     const r = h.tabla.rows.find((x) => x.lodging === c.id);
+    // A uno tuyo no lo descarta ninguna criba (16.5): lo que no cumple se dice con lo demás que no cumple.
+    const tuyo = candidatos[i].ficha.tuyo;
     deCadaAlojamiento[c.id] = {
       zona: h.zonas.find((z) => z.id === r?.zone)?.label ?? null,
       andando: c.minutos,
       aPie: c.aPie,
       puntos: c.nota.nota,
-      descartado: c.descarte,
+      descartado: tuyo === undefined ? c.descarte : null,
+      ...(tuyo === undefined
+        ? {}
+        : { tuyo: { cuando: tuyo.cuando, noCumple: [...tuyo.noCumple, ...noCumpleDelDescarte(c.descarte)] } }),
     };
   }
   const viajeros = h.viaje.travellers.adults + h.viaje.travellers.children.length;
   const v = h.transporte;
   const transportes: Transporte[] = v === null ? [] : [transporteDe("t1", v, viajeros)];
   const alLado = v === null && h.alLado != null ? transporteDe("t-al-lado", h.alLado, viajeros) : null;
+  const media: MediaDelTransporte | null =
+    v === null && h.media != null
+      ? { ...h.media, total: paraElGrupo({ precio: h.media.porViajero, pasajeros: 1 }, viajeros) }
+      : null;
   return montarViaje(h.busqueda, {
     id: h.id,
     idioma: h.viaje.language,
@@ -463,6 +491,7 @@ export function montarViajeHecho(h: Hecho): Viaje {
     maneras,
     transportes,
     alLado,
+    media,
     deCadaAlojamiento,
     palancas,
     avisos: h.explica.unknowns,

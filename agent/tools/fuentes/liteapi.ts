@@ -284,6 +284,26 @@ export function dentroDelRadio(todos: Alojamiento[], e: Estancia): Alojamiento[]
   return todos.filter((a) => enLineaRecta({ lat: a.lat, lon: a.lon }, { lat: e.lat, lon: e.lon }) <= e.radio);
 }
 
+/**
+ * La dirección para buscar un alojamiento por su nombre cerca de un punto (16.5): sin mínimos, porque es uno que ha
+ * visto el viajero, y sin pasar del tope de la lista.
+ */
+export function direccionPorNombre(
+  nombre: string,
+  cerca: { pais: string; lat: number; lon: number; radio: number },
+  cuantos: number,
+): string {
+  const q = new URLSearchParams({
+    countryCode: cerca.pais,
+    hotelName: nombre,
+    latitude: String(cerca.lat),
+    longitude: String(cerca.lon),
+    radius: String(Math.max(cerca.radio, RADIO_MINIMO)),
+    limit: String(cuantos),
+  });
+  return `${BASE}/data/hotels?${q}`;
+}
+
 export function cuerpoDePrecios(ids: string[], e: Estancia): Record<string, unknown> {
   // Una ocupación por habitación, con el grupo repartido como dice la regla de la casa.
   const ocupaciones = repartirEnHabitaciones(e).map((h) =>
@@ -320,6 +340,12 @@ export const liteapi: FuenteAlojamiento = {
     const catalogo = await elCatalogo();
     const json = await pedirJson(NOMBRE, direccionDeLista(e, m), { cabeceras: cabeceras() });
     return dentroDelRadio(leerLista(json, ahora(), catalogo), e);
+  },
+
+  async porNombre(nombre, cerca) {
+    const catalogo = await elCatalogo();
+    const json = await pedirJson(NOMBRE, direccionPorNombre(nombre, cerca, 50), { cabeceras: cabeceras() });
+    return leerLista(json, ahora(), catalogo);
   },
 
   async precios(ids, e) {
