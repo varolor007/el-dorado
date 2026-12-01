@@ -53,9 +53,19 @@ export function useTuEnlace(viaje: string | null): EstadoDeTuEnlace {
 /** Abre el viaje compartido del enlace con el que se llegó: lo que va detrás de «#». */
 export function useViajeCompartido(): AlAbrir {
   const [visto, setVisto] = useState<AlAbrir>({ como: "llegando" });
+  // Otro enlace abierto en la misma pestaña solo cambia lo de detrás de «#»: se vuelve a abrir con el suyo.
+  const [fragmento, setFragmento] = useState<string | null>(null);
   useEffect(() => {
-    const secreto = secretoDe(window.location.hash);
+    const mira = (): void => setFragmento(window.location.hash);
+    mira();
+    window.addEventListener("hashchange", mira);
+    return () => window.removeEventListener("hashchange", mira);
+  }, []);
+  useEffect(() => {
+    if (fragmento === null) return;
+    const secreto = secretoDe(fragmento);
     if (secreto === null) return setVisto({ como: "no_vale" });
+    setVisto({ como: "llegando" });
     let vivo = true;
     void pideALaCasa("POST", "compartido", { secret: secreto }).then((r) => {
       if (vivo) setVisto(alAbrirDe(r.estado, r.cuerpo));
@@ -63,6 +73,6 @@ export function useViajeCompartido(): AlAbrir {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [fragmento]);
   return visto;
 }

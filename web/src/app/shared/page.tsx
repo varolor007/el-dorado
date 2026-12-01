@@ -16,7 +16,14 @@ export default function PaginaDelCompartido() {
   const visto = useViajeCompartido();
   if (visto.como === "llegando") return <Cargando texto={x.llegando} />;
   if (visto.como === "visto" && visto.compartido.listo)
-    return <ViajeCompartido t={t} idioma={idioma} c={visto.compartido} />;
+    return (
+      <ViajeCompartido
+        key={`${visto.compartido.caduca}|${visto.compartido.viaje.destino.nombre}`}
+        t={t}
+        idioma={idioma}
+        c={visto.compartido}
+      />
+    );
   const [titulo, texto] =
     visto.como === "visto"
       ? [x.rotulo, x.sinMapa]
