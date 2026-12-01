@@ -180,6 +180,42 @@ export function conLosTuyos(b: Busqueda, tuyos: Ficha[]): string[] {
   return avisos;
 }
 
+/**
+ * Los tuyos de un viaje de varias bases, cada uno en la base que le toca con la ruta de ahora (15.7). Un cambio que
+ * rehace la ruta hereda los tuyos, y las bases se numeran por su orden: la de su mismo id puede ser ya otra ciudad.
+ * Cada tuyo va en la suya si sigue a lo que se busca alrededor de una base (`TUYO.radio`); si no, en la que le toca por
+ * dónde está, si queda a esa distancia; y si no le toca ninguna, se queda fuera. Lo que cambia o se queda fuera, se
+ * dice. Sus fechas las mira después la búsqueda de su base (`conLosTuyos`): un precio de otras noches no entra.
+ */
+export function losTuyosPorBase(
+  tuyos: readonly Ficha[],
+  bases: readonly Pick<BaseDelViaje, "id" | "nombre" | "punto" | "zonas">[],
+  zonas: readonly ZonaResuelta[],
+): { deLaBase: Record<string, Ficha[]>; avisos: string[] } {
+  const deLaBase: Record<string, Ficha[]> = {};
+  const avisos: string[] = [];
+  for (const f of tuyos) {
+    const donde = { lat: f.alojamiento.lat, lon: f.alojamiento.lon };
+    const cerca = (b: (typeof bases)[number]): boolean => enLineaRecta(donde, b.punto) <= TUYO.radio;
+    const dicha = bases.find((b) => b.id === f.tuyo?.base);
+    let suya = dicha !== undefined && cerca(dicha) ? dicha : undefined;
+    if (suya === undefined && bases.length > 0) {
+      const otra = bases.find((b) => b.id === baseMasCercana(donde, bases, zonas).base);
+      if (otra !== undefined && cerca(otra)) suya = otra;
+    }
+    const nombre = f.alojamiento.nombre;
+    if (suya === undefined) {
+      avisos.push(`${nombre}: el tuyo se queda fuera, porque ya no queda cerca de ninguna base del viaje`);
+      continue;
+    }
+    if (f.tuyo?.base !== undefined && f.tuyo.base !== suya.id)
+      avisos.push(`${nombre}: el tuyo pasa a ${suya.nombre}, que es la base que le queda cerca con la ruta de ahora`);
+    const puesto = f.tuyo === undefined || f.tuyo.base === suya.id ? f : { ...f, tuyo: { ...f.tuyo, base: suya.id } };
+    (deLaBase[suya.id] ??= []).push(puesto);
+  }
+  return { deLaBase, avisos };
+}
+
 // ---------- buscarlo en la fuente
 
 /** Un alojamiento de la fuente que se llama como el que pasaste: lo que se te enseña para que elijas. */

@@ -361,7 +361,8 @@ async function preciosDeHoy(
   const t = m.transporte === null ? undefined : viaje.transportes.find((x) => x.id === m.transporte);
   for (const pieza of piezas.filter((x) => x.pieza === "transport")) {
     const b = viaje.transportes.find((x) => x.id === pieza.ref)!;
-    if (f.transporte === undefined) {
+    // Sin uno de sus dos aeropuertos no se pide nada a la fuente (15.7): ese billete queda sin saber.
+    if (f.transporte === undefined || b.de.trim() === "" || b.a.trim() === "") {
       dados[b.id] = "unknown";
       continue;
     }
