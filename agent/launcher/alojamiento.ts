@@ -34,6 +34,7 @@ import {
   gustosConLosTuyos,
   pideBuscarConLosGustos,
   type GustoMarcado,
+  type LoPedidoDeUnaBase,
   type PedidoDeAlojamiento,
 } from "../scripts/alojamiento.ts";
 import type { Busqueda, Ficha, ZonaDeBusqueda } from "../scripts/busqueda_alojamiento.ts";
@@ -70,6 +71,34 @@ export const DEL_ALOJAMIENTO = "lodging";
 export function pedidoDeAlojamientoDe(run: string): PedidoDeAlojamiento | null {
   const suyo = loPedidoDe(run, DEL_ALOJAMIENTO);
   return typeof suyo === "object" && suyo !== null ? (suyo as PedidoDeAlojamiento) : null;
+}
+
+/** Lo pedido desde la ficha en la versión que se enseña (lo suyo o lo heredado); null si nada, o si no hay versión. */
+export function pedidoDeLaVersion(v: ViajeEnLaMesa): PedidoDeAlojamiento | null {
+  const version = v.ficha.versiones.find((x) => x.n === v.ficha.version);
+  return version === undefined ? null : pedidoDeAlojamientoDe(join(v.carpeta, "runs", String(version.run)));
+}
+
+/**
+ * Lo pedido desde la ficha para una base de un viaje de varias bases (15.7): su zona, sus mínimos y su tope, de este
+ * run o de las versiones de antes; null si para esa base no se pidió nada.
+ */
+export function loPedidoDeLaBase(run: string, base: string): LoPedidoDeUnaBase | null {
+  const p = pedidoDeAlojamientoDe(run)?.porBase?.[base];
+  return p === undefined || p === null ? null : p;
+}
+
+/**
+ * La base que este run busca otra vez por lo que pediste desde su ficha (15.7): la de lo pedido en este mismo run,
+ * no lo heredado. Null si el run no rehace por eso o si lo pedido es del viaje entero.
+ */
+export function laBaseQueSeBusca(run: string): string | null {
+  const r = rehechoDe(run);
+  if (r === null || typeof r.pedido !== "object" || r.pedido === null) return null;
+  const suyo = (r.pedido as Record<string, unknown>)[DEL_ALOJAMIENTO];
+  if (typeof suyo !== "object" || suyo === null) return null;
+  const base = (suyo as PedidoDeAlojamiento).base;
+  return typeof base === "string" ? base : null;
 }
 
 /** Lo entendido del run con los gustos que marcó el viajero, si los pidió: con ellos se busca, se criba y se cruza. */
@@ -118,7 +147,12 @@ export type MiradasReusadas = { reusadas: string[]; nuevas: string[]; sinMirar: 
  * (ya entregó), y al recoger vuelve a pasar sus puertas. Devuelve a quién se mira: los reusados y, de los nuevos, los
  * primeros que caben. Null si el run no rehace por lo pedido desde la ficha: entonces se mira como siempre.
  */
-export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_SE_MIRAN): MiradasReusadas | null {
+export function reutilizarMiradas(
+  run: string,
+  b: Busqueda,
+  nuevos = NUEVOS_QUE_SE_MIRAN,
+  solo?: readonly string[],
+): MiradasReusadas | null {
   const r = rehechoDe(run);
   const deUnoTuyo = r?.cambio.includes("own_lodging") ?? false;
   if (
@@ -128,7 +162,7 @@ export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_
   )
     return null;
   // Con uno tuyo, los que no se miraron antes se quedan sin mirar: el cambio es el tuyo, y solo a él se le mira.
-  return copiarLasMiradas(join(dirname(resolve(run)), String(r.de)), run, b, deUnoTuyo ? 0 : nuevos);
+  return copiarLasMiradas(join(dirname(resolve(run)), String(r.de)), run, b, deUnoTuyo ? 0 : nuevos, solo);
 }
 
 /** Dónde deja una consulta suelta del alojamiento (17.3) lo que miró, en el run del viaje al que pasa. */
@@ -147,9 +181,16 @@ export function miradasDeUnaConsulta(run: string, b: Busqueda): MiradasReusadas 
 
 /**
  * Copia de otra carpeta con la forma de un run (`desde`) la mirada de cada finalista que ya se miró allí, pasó sus
- * puertas y miró lo mismo; de los nuevos, los primeros `nuevos` se miran y los demás se quedan sin mirar.
+ * puertas y miró lo mismo; de los nuevos, los primeros `nuevos` se miran y los demás se quedan sin mirar. Con `solo`
+ * (varias bases, 15.7: los que caben en los topes de miradas), solo cuentan esos; los demás ni se copian ni se miran.
  */
-function copiarLasMiradas(desde: string, run: string, b: Busqueda, nuevos: number): MiradasReusadas {
+function copiarLasMiradas(
+  desde: string,
+  run: string,
+  b: Busqueda,
+  nuevos: number,
+  solo?: readonly string[],
+): MiradasReusadas {
   const deAntes = new Map<string, string>();
   const fichasDeAntes = new Map<string, Ficha>();
   if (hay(desde, "como_es.json") && hay(desde, "mirar.json") && hay(desde, "busqueda.json")) {
@@ -164,6 +205,7 @@ function copiarLasMiradas(desde: string, run: string, b: Busqueda, nuevos: numbe
   const tuyos = new Set(b.finalistas.filter((f) => f.tuyo !== undefined).map((f) => f.alojamiento.id));
   for (const [i, ficha] of b.finalistas.entries()) {
     const id = ficha.alojamiento.id;
+    if (solo !== undefined && !solo.includes(id)) continue;
     let puesto = deAntes.get(id);
     // La mirada de antes vale si miró lo mismo: la misma habitación de ese precio y las mismas fotos, en el mismo
     // orden. Si la fuente da ahora otro cuarto u otras fotos, se le mira como a un nuevo.

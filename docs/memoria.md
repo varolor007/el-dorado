@@ -79,9 +79,19 @@ con `entreBases`, y la norma RM6 del de moverse), el presupuesto con su parte `t
 (`agent/scripts/presupuesto.ts`, `camaDelDia`), cerrar un viaje de varias bases (`agent/scripts/cierre.ts`,
 `agent/launcher/cerrar.ts`, ya sin `not_now`) y la guía base a base (`agent/scripts/guia.ts`, `cuaderno.ts`, la puerta
 10); el ferri que llega tarde, `conElFerriDeAhora` en `varias_bases.ts`. Sus pruebas, en
-`tests/code/capas_por_base.test.ts`, con `tests/cases/inventado/capas_por_base.ts`. En obra, la segunda mitad
-(`claude/eldorado-15-7b-cambiar-una-base`): cambiar una base sin rehacer las demás, los tuyos por base, mover una
-parada a otra base y que la web reparta los días como la casa. Del PM: cuántos
+`tests/code/capas_por_base.test.ts`, con `tests/cases/inventado/capas_por_base.ts`. La segunda mitad, abajo.
+
+**El 15.7, su segunda mitad, junta (1-dic): el bloque 15 está construido** (batería, 1.378). Cambiar una base sin
+rehacer las demás: lo pedido desde la ficha lleva `base` y se guarda por base (`porBase`), y al rehacer se copian las
+demás bases, los billetes y las miradas (`reutilizarMiradas` con `solo`; `LO_QUE_DEJA` lleva ya los archivos de varias
+bases); uno tuyo, en su base (`tuyo.ts`, `tuyo.base`); ampliar los sitios por base (`ampliarLosSitiosPorBase`); la
+forma gana `PorBases.deLaCasa` (de qué base es cada parada y cada alojamiento, y lo que tarda cada traslado), con la
+que la web reparte como la casa (`repartirElViaje`, en `agent/scripts/ritmo_por_base.ts`, que usa también
+`diasElegidos`); una parada movida que no cabe sale en `noSeMueven`. Sus pruebas, en
+`tests/code/cambiar_una_base.test.ts`. Lo siguiente: los tres adversarios del bloque 15 (sobre
+`git diff cbc3b42..HEAD`, sin lo de los motores sueltos), con el de la seguridad de compartir un viaje ya en marcha;
+sus arreglos; `revisiones/bloque-15.md`; y la hoja al día con el bloque 15 y el 11.5. Queda sabido: en la web no se
+elige la base de uno tuyo, el chat tampoco la pasa, y el rótulo del tope dice «toda la estancia». Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Compartir un viaje (11.5), junto (1-dic)** (batería, 1.357). En la casa: `agent/launcher/compartir.ts` (crear, ver,

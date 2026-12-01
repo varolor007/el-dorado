@@ -259,15 +259,18 @@ export const LO_QUE_DEJA: Record<IdDePaso, string[]> = {
   understood: ["escuchado.json", "escucha-1.json", "escucha-2.json", "respuestas.json", "confirmado.json"],
   // El carrusel sale de los sitios (el PM, 26-nov): va con ellos.
   sights: ["sitios.json", "carrusel.json"],
-  route: ["ruta.json"],
-  search: ["busqueda.json"],
+  // Con varias bases (15.7), cada paso deja también lo suyo por base: la ruta, sus traslados medidos; la búsqueda, la
+  // de cada base y los billetes de llegar y volver; mirar, a quién se miró de cada base; y la tabla, lo de varias bases
+  // del viaje decidido con ella. Así lo que sigue valiendo se copia entero, y no se vuelve a pedir ni a pagar.
+  route: ["ruta.json", "traslados.json"],
+  search: ["busqueda.json", "dormir_por_base.json", "llegar_y_volver.json"],
   papers: ["papeles.json", "papeles-sigue.json"],
   calendar: ["calendario.json"],
-  look: ["mirar.json", "como_es.json", "fotos/"],
+  look: ["mirar.json", "como_es.json", "fotos/", "mirados_por_base.json"],
   // La tabla de caminos se pide entre las paradas elegidas y los alojamientos: va con lo que eligió el del día a día.
   pick: ["caminos.json"],
   days: ["dias.json"],
-  table: ["tabla-1.json", "tabla-2.json", "movidos.json"],
+  table: ["tabla-1.json", "tabla-2.json", "movidos.json", "por_bases.json"],
   cross: ["cruce-1.json", "cruce-2.json"],
   explain: ["explica.json"],
   getting_around: ["moverse.json"],

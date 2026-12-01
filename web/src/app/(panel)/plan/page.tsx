@@ -30,7 +30,7 @@ import { Compartir } from "../../../piezas/Compartir.tsx";
 import { EnVivo, Ficha, Mundo, TuViaje, Vistazo, type Pestana } from "../../../piezas/Pantallas.tsx";
 import { ElImpacto, TuCambioParado, TusVersiones } from "../../../piezas/Momentos.tsx";
 import { TuAlojamiento } from "../../../piezas/Alojamiento.tsx";
-import type { GustoMarcado } from "../../../../../agent/scripts/alojamiento.ts";
+import { conTuAlojamiento, type GustoMarcado } from "../../../../../agent/scripts/alojamiento.ts";
 import { ElTransporte } from "../../../piezas/ElTransporte.tsx";
 import { Cambios, SeQuedaronAtras, useParaCambiar } from "../../../piezas/Cambios.tsx";
 import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "../../../../../agent/data/momentos.ts";
@@ -235,15 +235,23 @@ export default function Planear() {
 
   // Con varias bases (15.8), en cada base se duerme en el alojamiento que le da la manera elegida.
   const varias = viaje !== null && esDeVariasBases(viaje);
-  const camas = useMemo(
-    () => (viaje === null || !varias ? [] : alojamientosPorBase(viaje, elegida ?? undefined)),
-    [viaje, varias, elegida],
-  );
+  // Con tu alojamiento, si elegiste otro: entra en la base que le toca (15.7).
+  const camas = useMemo(() => {
+    if (viaje === null || !varias) return [];
+    let conElTuyo = elegida ?? undefined;
+    try {
+      if (conElTuyo !== undefined && !viaje.cierre)
+        conElTuyo = conTuAlojamiento(viaje, conElTuyo, alojamientoElegido ?? null);
+    } catch {
+      // Uno que no se puede poner (de otra moneda, o que ya no es del viaje) deja la manera como estaba.
+    }
+    return alojamientosPorBase(viaje, conElTuyo);
+  }, [viaje, varias, elegida, alojamientoElegido]);
   // Los días se reparten aquí, al instante, con el ritmo que pidas, desde donde duermes y con lo que has cambiado.
   // Con la tabla de caminos del viaje, si la trae, y con lo que se sabe que cierra cada sitio: los mismos números y
-  // los mismos días que la casa. Con varias bases, cada base reparte sus días desde su alojamiento (15.8).
+  // los mismos días que la casa. Con varias bases, los reparte como la casa, base a base (15.7).
   const reparto = useMemo(() => {
-    if (viaje === null) return { dias: [], fuera: [], porQue: {} };
+    if (viaje === null) return { dias: [], fuera: [], porQue: {}, noSeMueven: {} };
     const camaDe = (base: string): Punto | null =>
       varias ? (camas.find((c) => c.base.id === base)?.alojamiento?.punto ?? null) : (cama?.punto ?? null);
     return repartirPorBases(viaje, ritmo, camaDe, { quitadas, anadidas, fijadas });

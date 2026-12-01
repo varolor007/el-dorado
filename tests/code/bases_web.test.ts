@@ -43,17 +43,11 @@ test("un viaje de una base se reparte igual que antes: desde donde duermes, con 
       v.caminos,
       cierraEnElViaje(v),
     );
-    assert.deepEqual(
-      repartirPorBases(v, ritmo, () => cama.punto, cambios),
-      antes,
-    );
+    assert.deepEqual(repartirPorBases(v, ritmo, () => cama.punto, cambios), { ...antes, noSeMueven: {} });
   }
   // Sin cama, desde el destino, como antes.
   const sinCama = repartir(v.paradas, fechasDe(v.entrada, v.salida), "normal", v.destino.punto, {}, v.caminos, {});
-  assert.deepEqual(
-    repartirPorBases(v, "normal", () => null),
-    sinCama,
-  );
+  assert.deepEqual(repartirPorBases(v, "normal", () => null), { ...sinCama, noSeMueven: {} });
 });
 
 test("con varias bases, cada día va con su base, en el orden del viaje, y cada sitio con la base de su día", () => {
@@ -81,13 +75,17 @@ test("con varias bases, cada día va con su base, en el orden del viaje, y cada 
   assert.ok(puestas.length >= 7, `solo ${puestas.length} puestas`);
 });
 
-test("lo que mueves a un día de otra base se va a esa base, y lo que quitas se queda fuera", () => {
+test("lo que mueves a un día de otra base lejos de ella se queda en la suya, y se dice; lo que quitas, fuera", () => {
   const v = viajeDeBasesInventado();
   const { bases } = porBasesDe(v);
   const fechas = bases.flatMap((b) => b.dias);
   const alLago = fechas.indexOf(bases[2].dias[1]);
+  // El muelle, del puerto, a un día del lago: desde el lago no se llega en un día. No se pierde: se queda en el puerto.
   const r = repartirPorBases(v, "normal", () => null, { quitadas: ["Q102"], fijadas: { Q101: alLago } });
-  assert.ok(r.dias[alLago].paradas.includes("Q101"));
+  assert.equal(r.dias[alLago].paradas.includes("Q101"), false);
+  assert.deepEqual(r.noSeMueven, { Q101: fechas[alLago] });
+  const donde = r.dias.find((d) => d.paradas.includes("Q101"))!;
+  assert.equal(baseDelDia(bases, donde.fecha), "b1");
   assert.ok(r.fuera.includes("Q102"));
   assert.equal(r.porQue.Q102, "removed");
 });

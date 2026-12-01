@@ -4,8 +4,9 @@
 // alojamiento de cada base en una manera, el traslado de un día y su modo más rápido, y el total de una manera por
 // partes. Un viaje de una base sale igual que antes: el mismo reparto, con las mismas cuentas.
 
-import type { Alojamiento, Manera, Parada, Punto, Ritmo, Viaje } from "../../../agent/output/viaje.ts";
+import type { Alojamiento, Manera, Punto, Ritmo, Viaje } from "../../../agent/output/viaje.ts";
 import {
+  baseDeUnAlojamiento,
   baseDelDia,
   maneraPorBasesDe,
   porBasesDe,
@@ -16,7 +17,7 @@ import {
 } from "../../../agent/output/viaje.ts";
 import { cierraEnElViaje } from "../../../agent/scripts/capa_entradas.ts";
 import { fechasDe, repartir, type Cambios, type Reparto } from "../../../agent/scripts/ritmo.ts";
-import { enLineaRecta } from "../../../agent/tools/distancias.ts";
+import { repartirElViaje } from "../../../agent/scripts/ritmo_por_base.ts";
 
 export {
   baseDelDia,
@@ -36,11 +37,6 @@ export {
 
 /** Si el viaje duerme en más de un sitio. Un viaje de una base, o de antes de las bases, se pinta como siempre. */
 export const esDeVariasBases = (v: Viaje): boolean => porBasesDe(v).bases.length > 1;
-
-/** La base más cercana a un punto, en línea recta. */
-function laMasCercana(bases: BaseDelViaje[], p: Punto): BaseDelViaje {
-  return bases.reduce((mejor, b) => (enLineaRecta(b.punto, p) < enLineaRecta(mejor.punto, p) ? b : mejor));
-}
 
 /** El alojamiento de cada base en una manera, en el orden de las bases; null si la manera no dice ninguno. */
 export function alojamientosPorBase(
@@ -62,19 +58,12 @@ export function camaDelDia(v: Viaje, m: Manera | undefined, fecha: string): Aloj
 }
 
 /**
- * La base de un alojamiento: la que le da alguna manera; si no está en ninguna, la que tiene más cerca. En un viaje
- * de una base, esa base.
+ * La base de un alojamiento: la de su búsqueda, como la dice la casa (15.7); en un viaje de antes, la que le da alguna
+ * manera, y si no está en ninguna, la que tiene más cerca. En un viaje de una base, esa base.
  */
 export function baseDelAlojamiento(v: Viaje, id: string): BaseDelViaje | null {
-  const { bases } = porBasesDe(v);
-  const a = v.alojamientos.find((x) => x.id === id);
-  if (a === undefined) return null;
-  for (const m of v.maneras) {
-    const suya = maneraPorBasesDe(v, m).alojamientos.find((x) => x.alojamiento === id);
-    const base = bases.find((b) => b.id === suya?.base);
-    if (base !== undefined) return base;
-  }
-  return laMasCercana(bases, a.punto);
+  const base = baseDeUnAlojamiento(v, id);
+  return porBasesDe(v).bases.find((b) => b.id === base) ?? null;
 }
 
 /** El traslado de un día, si ese día se cambia de base, con las dos bases. */
@@ -99,60 +88,34 @@ export function modoMasRapido(t: Traslado): ModoMedido | null {
 }
 
 /**
- * Los días, repartidos base a base: cada sitio va a la base del día en que lo pusiste o en que lo puso la casa; lo
- * que no está en ningún día, a la base que tiene más cerca. Cada base reparte sus días desde donde se duerme en ella,
- * con las mismas cuentas de siempre (`repartir`). Los días salen en el orden del viaje, y lo que mueves de día se
- * cuenta por el día del viaje. Con una sola base es el reparto de siempre, desde donde duermes.
+ * Los días, repartidos base a base como los reparte la casa (`repartirElViaje`, 15.7): cada sitio en su base (la que
+ * dice la casa), desde el centro de cada una, con el día del traslado a medias o con lo que deja libre lo que tarda,
+ * y lo que mueves de día contado por el día del viaje. Lo que mueves a un día de otra base va allí si desde ella se
+ * llega dentro de un día; si no, se queda en la suya y sale en `noSeMueven`, con la fecha a la que lo movías. Con una
+ * sola base es el reparto de siempre, desde donde duermes.
  */
 export function repartirPorBases(
   v: Viaje,
   ritmo: Ritmo,
   camaDe: (base: string) => Punto | null,
   cambios: Cambios = {},
-): Reparto {
+): Reparto & { noSeMueven: Record<string, string> } {
   const { bases } = porBasesDe(v);
-  const cierra = cierraEnElViaje(v);
   if (bases.length === 1)
-    return repartir(
-      v.paradas,
-      fechasDe(v.entrada, v.salida),
-      ritmo,
-      camaDe(bases[0].id) ?? v.destino.punto,
-      cambios,
-      v.caminos,
-      cierra,
-    );
-  const fechas = bases.flatMap((b) => b.dias);
-  const fijadas = cambios.fijadas ?? {};
-  const deLaCasa = new Map(v.dias.flatMap((d) => d.paradas.map((id) => [id, d.fecha] as const)));
-  const baseDe = (p: Parada): string => {
-    const fijada = fijadas[p.id];
-    const fecha = fijada !== undefined ? fechas[fijada] : deLaCasa.get(p.id);
-    return (fecha === undefined ? null : baseDelDia(bases, fecha)) ?? laMasCercana(bases, p.punto).id;
-  };
-  const reparto: Reparto = { dias: [], fuera: [], porQue: {} };
-  for (const b of bases) {
-    const desde = fechas.indexOf(b.dias[0]);
-    const suyas = v.paradas.filter((p) => baseDe(p) === b.id);
-    const suyasFijadas = Object.fromEntries(
-      Object.entries(fijadas)
-        .filter(([id]) => suyas.some((p) => p.id === id))
-        .map(([id, i]) => [id, i - desde]),
-    );
-    const r = repartir(
-      suyas,
-      b.dias,
-      ritmo,
-      camaDe(b.id) ?? b.punto,
-      { ...cambios, fijadas: suyasFijadas },
-      v.caminos,
-      cierra,
-    );
-    reparto.dias.push(...r.dias);
-    reparto.fuera.push(...r.fuera);
-    Object.assign(reparto.porQue, r.porQue);
-  }
-  return reparto;
+    return {
+      ...repartir(
+        v.paradas,
+        fechasDe(v.entrada, v.salida),
+        ritmo,
+        camaDe(bases[0].id) ?? v.destino.punto,
+        cambios,
+        v.caminos,
+        cierraEnElViaje(v),
+      ),
+      noSeMueven: {},
+    };
+  const { dias, fuera, porQue, noSeMueven } = repartirElViaje(v, ritmo, cambios);
+  return { dias, fuera, porQue, noSeMueven };
 }
 
 /** Una parte del total de una manera: lo que es, cuánto (null si no se sabe) y, si es dormir, en qué base. */

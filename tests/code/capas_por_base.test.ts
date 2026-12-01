@@ -421,7 +421,7 @@ test("la guía, por base: lo que se le da al que escribe y el cuaderno, con su p
     assert.equal(dado.stay.transport_back !== "unknown" && dado.stay.transport_back?.from, "CCC");
     assert.deepEqual(
       dado.days.map((d) => d.base),
-      ["b1", "b1", "b2", "b2", "b3", "b3"],
+      ["b1", "b1", "b1", "b2", "b2", "b3", "b3", "b3"],
     );
     const escrita = entregaDeLaGuia(dado) as unknown as EntregaDeLaGuia;
     assert.deepEqual(puertaGuia(escrita, m).rojos, []);
@@ -430,9 +430,9 @@ test("la guía, por base: lo que se le da al que escribe y el cuaderno, con su p
     assert.deepEqual(
       cuaderno.bases!.map((b) => [b.nombre, b.dias, b.duermes?.nombre, b.desdeLaAnterior?.enlace ?? null]),
       [
-        ["Puerto Inventado", [1, 2], "Pensión del Muelle Inventada", null],
-        ["Sierra Inventada", [3, 4], "Albergue de la Sierra Inventado", PAGINA_DEL_PRIMER_TRASLADO],
-        ["Lago Inventado", [5, 6], "Casa del Pueblo Inventada", null],
+        ["Puerto Inventado", [1, 2, 3], "Pensión del Muelle Inventada", null],
+        ["Sierra Inventada", [4, 5], "Albergue de la Sierra Inventado", PAGINA_DEL_PRIMER_TRASLADO],
+        ["Lago Inventado", [6, 7, 8], "Casa del Pueblo Inventada", null],
       ],
     );
     // Lo que te conviene, base a base; dónde se reserva, cada pieza.

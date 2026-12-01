@@ -26,7 +26,9 @@
 //   cada traslado y sus partes) en `agent/scripts/tabla.ts` y `monta_viaje.ts`, con `partesDeLaManera` y
 //   `totalDeLasPartes`; y escribe `porBases` en el viaje con `basesDeLaRuta` (`agent/scripts/bases.ts`).
 // - 15.7, lo demás por base: las capas, el presupuesto, cerrar y la guía leen las bases con `porBasesDe` y
-//   `maneraPorBasesDe`, en sus archivos de siempre.
+//   `maneraPorBasesDe`, en sus archivos de siempre. Y `deLaCasa` (opcional): de qué base es cada parada y cada
+//   alojamiento, y lo que tarda cada traslado, para que la web reparta los días como la casa
+//   (`repartirElViaje`, en `agent/scripts/ritmo_por_base.ts`) y cambie el alojamiento de la base que le toca.
 // - 15.8, la web: pinta con `porBasesDe` (desde `web/src/lib/bases.ts`), sin leer `porBases` a mano.
 //
 // La parada de la investigación ante un viaje de varias bases ya no está (15.6): un viaje así sigue por sus pasos, en
@@ -34,6 +36,7 @@
 
 import { MODOS_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
 import { esNombre } from "../gates/textos.ts";
+import { enLineaRecta } from "../tools/distancias.ts";
 import { enlaceQueVale } from "../tools/enlaces.ts";
 import type { Manera, Origen, Pega, Punto, Viaje } from "./viaje.ts";
 
@@ -91,12 +94,26 @@ export type Extremo = {
   transportes: string[];
 };
 
+/**
+ * Lo que sabe la casa de cada base al montar el viaje (15.7), para que la web y el cierre repartan y sumen igual que
+ * ella: de qué base es cada parada (la de los sitios por base, que no siempre es la de centro más cercano), de qué
+ * base es cada alojamiento (el de la búsqueda de esa base) y lo que tarda cada traslado con lo que se le quitó a su
+ * día (null, medio día). Lo que cabe en el día del traslado sale de esos minutos con el ritmo que elijas.
+ */
+export type DeLaCasa = {
+  paradas: Record<string, string>;
+  alojamientos: Record<string, string>;
+  minutos: Record<string, number | null>;
+};
+
 /** Lo de varias bases de un viaje: las bases en su orden, los traslados entre ellas, y llegar y volver. */
 export type PorBases = {
   bases: BaseDelViaje[];
   traslados: Traslado[];
   llegar: Extremo;
   volver: Extremo;
+  /** Opcional: un viaje montado antes del 15.7 no lo lleva, y la web reparte entonces con lo que dicen sus días. */
+  deLaCasa?: DeLaCasa;
 };
 
 /**
@@ -284,6 +301,50 @@ export function partesDeLaManera(v: Viaje, m: Manera, pb: ManeraPorBases): Parte
 }
 
 /**
+ * La base de un alojamiento del viaje: la de su búsqueda, como la dice la casa (`deLaCasa`); en un viaje de antes, la
+ * que le da alguna manera, y si no está en ninguna, la de centro más cercano. Null si no es del viaje.
+ */
+export function baseDeUnAlojamiento(v: Viaje, id: string): string | null {
+  const { bases, deLaCasa } = porBasesDe(v);
+  const a = v.alojamientos.find((x) => x.id === id);
+  if (a === undefined) return null;
+  const dicha = deLaCasa?.alojamientos[id];
+  if (dicha !== undefined && bases.some((b) => b.id === dicha)) return dicha;
+  for (const m of v.maneras) {
+    const suya = maneraPorBasesDe(v, m).alojamientos.find((x) => x.alojamiento === id)?.base;
+    if (suya !== undefined && bases.some((b) => b.id === suya)) return suya;
+  }
+  return bases.reduce((mejor, b) => (enLineaRecta(b.punto, a.punto) < enLineaRecta(mejor.punto, a.punto) ? b : mejor))
+    .id;
+}
+
+/**
+ * Una manera de varias bases con otras piezas (15.7): su alojamiento en cada base, su billete de llegar y el de volver
+ * como se le den, y sus partes y su total contados otra vez por el código (`partesDeLaManera`). El alojamiento de la
+ * manera es el de la primera base, como siempre.
+ */
+export function conOtrasPiezas(
+  v: Viaje,
+  m: Manera,
+  piezas: { alojamientos?: ManeraPorBases["alojamientos"]; llegar?: string | null; vuelta?: string | null },
+): Manera {
+  const antes = maneraPorBasesDe(v, m);
+  const alojamientos = piezas.alojamientos ?? antes.alojamientos;
+  const pb: ManeraPorBases = {
+    ...antes,
+    alojamientos,
+    vuelta: piezas.vuelta === undefined ? antes.vuelta : piezas.vuelta,
+  };
+  const n: Manera = {
+    ...m,
+    alojamiento: alojamientos[0]?.alojamiento ?? m.alojamiento,
+    transporte: piezas.llegar === undefined ? m.transporte : piezas.llegar,
+  };
+  pb.partes = partesDeLaManera(v, n, pb);
+  return { ...n, total: totalDeLasPartes(pb.partes), porBases: pb };
+}
+
+/**
  * Lo que el código comprueba de un viaje con bases: las fechas sin huecos ni solapes y que sumen las del viaje, cada
  * día con su base, un traslado entre cada dos bases seguidas, llegar a la primera y volver desde la última con
  * sus billetes, y en cada manera un alojamiento por base y unos totales que suman. No mira si es buena.
@@ -401,7 +462,40 @@ export function pegasDeLasBases(v: Viaje): Pega[] {
     }
   }
 
-  // 5. Las maneras: todas con sus bases, un alojamiento por base, sus billetes y sus traslados, y un total que suma.
+  // 5. Lo que sabe la casa de cada base (15.7), si lo lleva: cada parada y cada alojamiento, del viaje y de una base;
+  // cada parada de los días, en un día de su base; y lo que tarda cada traslado, de uno que hay, o null.
+  const dc = pb.deLaCasa;
+  if (dc !== undefined) {
+    const esBase = (x: unknown): boolean => typeof x === "string" && ids.includes(x);
+    const objeto = (x: unknown): x is Record<string, unknown> =>
+      typeof x === "object" && x !== null && !Array.isArray(x);
+    if (!objeto(dc) || !objeto(dc.paradas) || !objeto(dc.alojamientos) || !objeto(dc.minutos))
+      pega("porBases.deLaCasa", "no dice de qué base es cada parada y cada alojamiento, y lo que tarda cada traslado");
+    else {
+      const paradas = new Set(v.paradas.map((p) => p.id));
+      for (const [id, base] of Object.entries(dc.paradas)) {
+        if (!paradas.has(id)) pega("porBases.deLaCasa", `la parada ${id} no es del viaje`);
+        else if (!esBase(base)) pega("porBases.deLaCasa", `la parada ${id} no es de ninguna base`);
+      }
+      for (const d of v.dias)
+        for (const id of d.paradas)
+          if (dc.paradas[id] !== undefined && dc.paradas[id] !== baseDelDia(bases, d.fecha))
+            pega("porBases.deLaCasa", `la parada ${id} va un día que no es de su base`);
+      const delViaje = new Set(v.alojamientos.map((a) => a.id));
+      for (const [id, base] of Object.entries(dc.alojamientos)) {
+        if (!delViaje.has(id)) pega("porBases.deLaCasa", `el alojamiento ${id} no es del viaje`);
+        else if (!esBase(base)) pega("porBases.deLaCasa", `el alojamiento ${id} no es de ninguna base`);
+      }
+      const deTraslados = new Set(traslados.map((t) => t.id));
+      for (const [id, m] of Object.entries(dc.minutos)) {
+        if (!deTraslados.has(id)) pega("porBases.deLaCasa", `el traslado ${id} no es del viaje`);
+        if (m !== null && !(typeof m === "number" && Number.isFinite(m) && m >= 0))
+          pega("porBases.deLaCasa", `lo que tarda el traslado ${id} no es un número de minutos`);
+      }
+    }
+  }
+
+  // 6. Las maneras: todas con sus bases, un alojamiento por base, sus billetes y sus traslados, y un total que suma.
   const alojamientos = new Set(v.alojamientos.map((a) => a.id));
   for (const m of v.maneras) {
     const donde = `maneras.${m.id}`;
@@ -412,8 +506,11 @@ export function pegasDeLasBases(v: Viaje): Pega[] {
     }
     if (x.alojamientos.length !== bases.length || x.alojamientos.some((y, i) => y.base !== bases[i].id))
       pega(donde, "no lleva un alojamiento por base, en su orden");
-    for (const y of x.alojamientos)
+    for (const y of x.alojamientos) {
       if (!alojamientos.has(y.alojamiento)) pega(donde, `su alojamiento ${y.alojamiento} no existe`);
+      const suya = dc?.alojamientos?.[y.alojamiento];
+      if (suya !== undefined && suya !== y.base) pega(donde, `su alojamiento ${y.alojamiento} es de otra base`);
+    }
     if (x.alojamientos[0]?.alojamiento !== m.alojamiento) pega(donde, "su alojamiento no es el de la primera base");
     if (m.transporte !== null && !pb.llegar.transportes.includes(m.transporte))
       pega(donde, "su billete de llegar no es de los de llegar");

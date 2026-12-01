@@ -12,7 +12,7 @@ import {
   OPCIONES_QUE_SE_ENSENAN,
   type Horario,
 } from "../data/transporte.ts";
-import type { Manera, Transporte, Viaje } from "../output/viaje.ts";
+import { conOtrasPiezas, porBasesDe, type Manera, type Transporte, type Viaje } from "../output/viaje.ts";
 import type { FuenteTransporte, LugaresDeVuelo, Vuelo } from "../tools/fuentes/tipos.ts";
 import { paraElGrupo } from "../tools/fuentes/tipos.ts";
 import type { Entendido } from "./formas.ts";
@@ -307,7 +307,25 @@ export function pedidoDelTransporte(pedido: unknown): PedidoDelTransporte | null
  * la manera, lanza: no se cierra con un total que no es de nadie.
  */
 export function conTuTransporte(v: Viaje, m: Manera, elegido: string | null | undefined): Manera {
-  if (elegido === undefined || elegido === null || elegido === m.transporte) return m;
+  if (elegido === undefined || elegido === null) return m;
+  // Con varias bases (15.7), el tuyo va en la punta que le toca: llegar o volver, o las dos si es de ida y vuelta. La
+  // otra punta y las bases se quedan como estaban; cambian su parte y el total.
+  if (m.porBases !== undefined) {
+    const nuevo = v.transportes.find((t) => t.id === elegido);
+    if (nuevo === undefined) throw new Error("el transporte elegido no está en el viaje");
+    if (nuevo.precio.moneda !== m.moneda) throw new Error("el transporte elegido es de otra moneda que la manera");
+    const { llegar, volver } = porBasesDe(v);
+    const enLlegar = llegar.transportes.includes(elegido);
+    const enVolver = volver.transportes.includes(elegido);
+    if (!enLlegar && !enVolver) throw new Error("el transporte elegido no es de llegar ni de volver");
+    const vuelta = m.porBases.vuelta;
+    if (enLlegar && enVolver) return conOtrasPiezas(v, m, { llegar: elegido, vuelta: elegido });
+    // Un billete de ida y vuelta va en las dos puntas: cambiar una sola lo partiría, y no se parte.
+    if (m.transporte !== null && m.transporte === vuelta) throw new Error("el billete de ida y vuelta va entero");
+    if (enLlegar) return elegido === m.transporte ? m : conOtrasPiezas(v, m, { llegar: elegido });
+    return elegido === vuelta ? m : conOtrasPiezas(v, m, { vuelta: elegido });
+  }
+  if (elegido === m.transporte) return m;
   const nuevo = v.transportes.find((t) => t.id === elegido);
   if (nuevo === undefined) throw new Error("el transporte elegido no está en el viaje");
   const suyo = m.transporte === null ? null : v.transportes.find((t) => t.id === m.transporte);

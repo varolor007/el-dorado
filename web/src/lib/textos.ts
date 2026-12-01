@@ -2209,6 +2209,11 @@ const en = {
     mirarlo: "Where to look at it",
     sinEnlace: "No link to look at it",
     dondeDuermesEn: (nombre: string) => `Where you sleep in ${nombre}`,
+    // Buscar otra vez desde la ficha de un alojamiento, con varias bases (15.7): solo en su base.
+    soloEnLaBase: (nombre: string) => `Only in ${nombre}: the other places stay as they are.`,
+    // Lo que moviste a un día de otra base y no cabe (15.7): se queda donde estaba, y se dice por qué.
+    noSeMueve: (parada: string, dia: number, base: string) =>
+      `${parada} cannot go to day ${dia}: from where you sleep in ${base} it is more than a day there and back. It stays where it was.`,
   },
   // Compartir un viaje (11.5): tu enlace, en tu viaje, y la página de quien lo abre, que solo mira.
   compartir: {
@@ -4309,6 +4314,9 @@ const es: Textos = {
     mirarlo: "Dónde mirarlo",
     sinEnlace: "Sin enlace para mirarlo",
     dondeDuermesEn: (nombre) => `Dónde duermes en ${nombre}`,
+    soloEnLaBase: (nombre) => `Solo en ${nombre}: los demás sitios se quedan como están.`,
+    noSeMueve: (parada, dia, base) =>
+      `${parada} no puede ir al día ${dia}: desde donde duermes en ${base} es más de un día ir y volver. Se queda donde estaba.`,
   },
   compartir: {
     titulo: "Compartir este viaje",

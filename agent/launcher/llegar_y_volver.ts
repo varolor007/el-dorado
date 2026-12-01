@@ -37,6 +37,8 @@ export type DeLlegarYVolver = {
   billetes: BilletesDeLlegarYVolver | null;
   palancas: PalancaDeLlegarYVolver[];
   avisos: string[];
+  /** El run en que se puso tu vuelo en su punta (15.7): se pone una vez por run. */
+  tuVueloEn?: string;
 };
 
 /**

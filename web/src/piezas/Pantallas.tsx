@@ -476,7 +476,8 @@ export type Pestana = "days" | "stay" | "money" | "there" | "notes" | "book";
 
 export type DeViaje = Comun & {
   viaje: Viaje;
-  reparto: Reparto;
+  /** Con varias bases, lo que moviste a un día de otra base y no se movió, con la fecha a la que lo movías (15.7). */
+  reparto: Reparto & { noSeMueven?: Record<string, string> };
   pestana: Pestana;
   dia: number | null;
   ritmo: Ritmo;
@@ -517,9 +518,9 @@ export type DeViaje = Comun & {
  */
 function conLoTuyo(x: DeViaje): Viaje {
   const { viaje } = x;
-  // Con varias bases, cambiar el alojamiento de una base o el billete de llegar es de lo demás por base (15.7): hasta
-  // entonces, la manera se enseña como la armó la casa, con sus partes y su total.
-  if (viaje.cierre || (x.alojamiento == null && x.transporte == null) || esDeVariasBases(viaje)) return viaje;
+  // Con varias bases (15.7), tu alojamiento entra en la base que le toca y tu billete en su punta, con sus partes y su
+  // total contados otra vez; las demás bases y la otra punta se quedan como estaban.
+  if (viaje.cierre || (x.alojamiento == null && x.transporte == null)) return viaje;
   const intenta = (m: Manera, f: (m: Manera) => Manera): Manera => {
     try {
       return f(m);
@@ -641,6 +642,20 @@ export function Dias(x: DeViaje) {
         </div>
       </div>
 
+      {/* Lo que moviste a un día de otra base y no cabe: se queda donde estaba, y se dice (15.7). */}
+      {varias && Object.keys(reparto.noSeMueven ?? {}).length > 0 && (
+        <div className="aviso dia__nocabe" role="note">
+          {Object.entries(reparto.noSeMueven ?? {}).map(([id, fecha]) => (
+            <p key={id}>
+              {t.bases.noSeMueve(
+                deParada.get(id)?.nombre ?? id,
+                reparto.dias.findIndex((d) => d.fecha === fecha) + 1,
+                bases.find((b) => b.id === baseDelDia(bases, fecha))?.nombre ?? "",
+              )}
+            </p>
+          ))}
+        </div>
+      )}
       {abierto === null && !varias && <div className="resumen-dias">{reparto.dias.map(tarjeta)}</div>}
       {abierto === null && varias && (
         <div className="resumen-dias">
@@ -1397,14 +1412,13 @@ export function TuViaje(x: DeViaje) {
   const c = caminosDe(viaje.caminos);
   const trayectosAPie = reparto.dias.every((d) => seAndaElDia(d, deParada, c));
   // Y de donde duermes a la primera parada y de la última a donde duermes, como los cuenta moverte allí (14.6).
-  const duermes = viaje.alojamientos.find(
-    (a) => a.id === conLoTuyo(x).maneras.find((m) => m.id === elegida?.id)?.alojamiento,
-  );
+  const conLaTuya = conLoTuyo(x).maneras.find((m) => m.id === elegida?.id);
+  const duermes = viaje.alojamientos.find((a) => a.id === conLaTuya?.alojamiento);
   const varias = esDeVariasBases(viaje);
   const seAndaDeYALaCama = reparto.dias.every((d) => {
     const extremos = [d.paradas[0], d.paradas[d.paradas.length - 1]].flatMap((id) => deParada.get(id ?? "") ?? []);
     // Con varias bases, la cama de cada día es la de su base (15.8).
-    const cama = varias ? (camaDelDia(viaje, elegida, d.fecha) ?? undefined) : duermes;
+    const cama = varias ? (camaDelDia(viaje, conLaTuya, d.fecha) ?? undefined) : duermes;
     return cama === undefined || extremos.every((p) => irEntre(cama.punto, p.punto, c, "en").cogiendo.length === 0);
   });
   const todoAPie = trayectosAPie && seAndaDeYALaCama && viaje.alojamientos.every((a) => a.aPie !== false);

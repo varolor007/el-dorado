@@ -16,8 +16,8 @@
 // `deVariasBasesDelRun`. El ferri que el de moverse entrega después de la primera tabla entra al montar el viaje
 // (`conElFerriDeAhora`, 15.7), sin cambiar el total de ninguna manera. Este archivo no llama a ninguna IA.
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { palancasDelViaje } from "../data/palancas.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import type { PorBases } from "../output/viaje.ts";
@@ -40,7 +40,7 @@ import {
   llegarYVolverDelRun,
   type DeLlegarYVolver,
 } from "./llegar_y_volver.ts";
-import { loPedidoDe } from "./rehacer.ts";
+import { loPedidoDe, rehechoDe } from "./rehacer.ts";
 import { guardarJson } from "./mesa.ts";
 import { trasladosDeLaRuta } from "./traslados.ts";
 import { contar } from "./vivo.ts";
@@ -79,10 +79,17 @@ export type DelPaso = { para: { en: string; paso: string; rojos: Rojo[] } | null
 export async function hastaLaBusqueda(run: string, viaje: Entendido, f: Fuentes): Promise<DelPaso> {
   const avisos: string[] = [];
   if (!hay(run, ARCHIVO_DE_LLEGAR_Y_VOLVER)) {
-    const lyv = await llegarYVolverDelRun(run, viaje, f.transporte, { desde: f.desde });
-    avisos.push(...(lyv?.avisos ?? []), ...conTuVuelo(run, viaje));
+    // Un cambio de alojamiento no toca los billetes (15.7): se copian de la versión de la que se parte, sin volver a
+    // preguntar a la fuente. Con cualquier otro cambio que rehaga la búsqueda, se buscan otra vez.
+    if (!copiarDeLaDeAntes(run, ARCHIVO_DE_LLEGAR_Y_VOLVER, NO_TOCAN_LOS_BILLETES)) {
+      const lyv = await llegarYVolverDelRun(run, viaje, f.transporte, { desde: f.desde });
+      avisos.push(...(lyv?.avisos ?? []));
+    }
     contar(run);
   }
+  // Tu vuelo, en su punta (16.5 y 15.7), también si los billetes se copiaron de la versión de antes: cambiar llegar no
+  // toca volver ni las bases.
+  avisos.push(...conTuVuelo(run, viaje));
   avisos.push(...(await traerSitiosPorBase(run, viaje, f)));
   contar(run);
   if (hay(run, "busqueda.json")) return { para: null, avisos };
@@ -125,15 +132,32 @@ export async function losDiasPorBase(
   return rojos;
 }
 
+/** Las clases de cambio con que los billetes de llegar y volver siguen valiendo: las del alojamiento. */
+const NO_TOCAN_LOS_BILLETES: readonly string[] = ["lodging", "lodging_taste", "own_lodging"];
+
+/**
+ * Copia un archivo de la investigación de la que parte este run, si la hay, lo tiene y el cambio es solo de las clases
+ * dadas. Devuelve si lo copió.
+ */
+function copiarDeLaDeAntes(run: string, nombre: string, clases: readonly string[]): boolean {
+  const r = rehechoDe(run);
+  if (r === null || !r.cambio.every((c) => clases.includes(c))) return false;
+  const desde = join(dirname(resolve(run)), String(r.de), nombre);
+  if (!existsSync(desde)) return false;
+  cpSync(desde, join(run, nombre), { preserveTimestamps: true });
+  return true;
+}
+
 /**
  * Si este run rehace el viaje por tu vuelo (una captura que casó con una punta, 16.5 y 15.6), tu vuelo va en su punta:
  * de ida, en llegar o en volver; de ida y vuelta, en las dos. Lo de la otra punta sigue, salvo una ida y vuelta, que
- * se cambia entera. Las palancas de llegar y volver se contaron con los billetes de antes: no valen, y se dice.
+ * se cambia entera. Las palancas de llegar y volver se contaron con los billetes de antes: no valen, y se dice. Se
+ * pone una vez por run (`tuVueloEn`), con los billetes que haya: los buscados o los copiados de la versión de antes.
  */
 function conTuVuelo(run: string, viaje: Entendido): string[] {
   const vuelo = pedidoDelTransporte(loPedidoDe(run, "transport"))?.flight ?? null;
   const lyv = llegarYVolverDe(run);
-  if (vuelo === null || lyv === null) return [];
+  if (vuelo === null || lyv === null || lyv.tuVueloEn === basename(run)) return [];
   const pb = lyv.porBases;
   const dia = vuelo.sale.slice(0, 10);
   const punta =
@@ -168,7 +192,8 @@ function conTuVuelo(run: string, viaje: Entendido): string[] {
     porBases: conLlegarYVolver(pb, billetes),
     billetes,
     palancas: [],
-    avisos: [...lyv.avisos, ...dicho],
+    avisos: [...new Set([...lyv.avisos, ...dicho])],
+    tuVueloEn: basename(run),
   } satisfies DeLlegarYVolver);
   return dicho;
 }
@@ -281,12 +306,18 @@ export function deVariasBasesDelRun(run: string, viaje: Entendido): DeVariasBase
   const delRun = porBasesDelRun(run, viaje);
   const transportes = delRun.transportes;
   const porBases = conElFerriDeAhora(run, viaje, delRun.porBases);
-  const d = leer<{ reparto: DeVariasBases["reparto"] }>(run, "dias.json");
+  const d = leer<{ reparto: DeVariasBases["reparto"]; porBase?: DiasDeLasBases }>(run, "dias.json");
+  const deLaBase = leer<{ deLaBase?: Record<string, string> }>(run, "busqueda.json").deLaBase ?? {};
+  const paradas = paradasPorBase(run).deQueBase;
+  // Lo que tarda cada traslado con lo que se repartieron los días: lo de `dias.json` o, en un run de antes, lo que se
+  // midió (sin ninguno, medio día). Con ello la web reparte como la casa (15.7).
+  const medidos = trasladosDeLaRuta(run, rutaDelRun(run), viaje.dates.check_in);
+  const minutos = d.porBase?.minutos ?? Object.fromEntries(medidos.map((t) => [t.id, elMasRapido(t)?.minutos ?? null]));
   return {
-    porBases,
+    porBases: { ...porBases, deLaCasa: { paradas, alojamientos: deLaBase, minutos } },
     transportes,
-    deLaBase: leer<{ deLaBase?: Record<string, string> }>(run, "busqueda.json").deLaBase ?? {},
-    paradas: paradasPorBase(run).deQueBase,
+    deLaBase,
+    paradas,
     reparto: { dias: d.reparto.dias, fuera: d.reparto.fuera, porQue: d.reparto.porQue },
   };
 }

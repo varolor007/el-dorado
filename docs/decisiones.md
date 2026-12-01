@@ -1072,6 +1072,15 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   uno sin precio se dice como uno que falta; llegar a donde duermes se cuenta una vez a la ida y una a la vuelta; y al
   cerrar, los traslados no se vuelven a pedir ni se reservan. Del PM: si el presupuesto suma los traslados a medias.
 
+- **Lo demás por base (15.7), su segunda mitad, junta; el bloque 15, construido** (1-dic). Lo que decidió su sesión, a
+  la vista del PM: con varias bases, buscar otra vez desde una ficha pide decir la base, y solo busca en ella; los
+  billetes y las búsquedas de las demás bases se copian solo si el cambio es de alojamiento, y tus gustos solos, o
+  cualquier otro cambio, buscan todas las bases; uno tuyo sin base va a la de la zona más cercana, y con base se busca
+  a 30 km de ella; una parada movida a otra base cabe si se llega en 90 minutos desde el centro de esa base; la web
+  reparte desde el centro de cada base, como la casa; se cambia una base o una punta cada vez; y un billete de ida y
+  vuelta no se parte. Al juntar las dos mitades, la guía lista ya los ocho días del viaje inventado, cada uno con su
+  base. Del PM: elegir varios alojamientos a la vez, uno por base, y el radio de uno tuyo.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

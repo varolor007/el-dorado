@@ -60,6 +60,7 @@ import { alojamientosDeLaTabla } from "../scripts/tabla_por_bases.ts";
 import type { Punto } from "../tools/distancias.ts";
 import {
   materialDeLosSitiosPorBase,
+  ampliarLosSitiosPorBase,
   piezasDeLosSitiosPorBase,
   sitiosQueSeDanPorBase,
   type DiasDeLasBases,
@@ -1356,7 +1357,8 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
     }
     // Un mensaje tuyo que pide algo que no estaba: antes de elegir, el código vuelve a los datos abiertos (8.6).
     // Con varias bases, una sola llamada con los sitios de cada base y sus días (15.5).
-    if (!variasBases) avisos.push(...(await ampliarLosSitios(run, viaje, f)));
+    // Con varias bases, alrededor de cada base (15.7).
+    avisos.push(...(await (variasBases ? ampliarLosSitiosPorBase : ampliarLosSitios)(run, viaje, f)));
     const r = recoger<EntregaDeSitios>(
       run,
       "sitios",
