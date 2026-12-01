@@ -93,19 +93,19 @@ que la web reparte como la casa (`repartirElViaje`, en `agent/scripts/ritmo_por_
 sus arreglos; `revisiones/bloque-15.md`; y la hoja al día con el bloque 15 y el 11.5. Queda sabido: en la web no se
 elige la base de uno tuyo, el chat tampoco la pasa, y el rótulo del tope dice «toda la estancia».
 
-**La revisión del bloque 15, hecha (15.10); sus arreglos, en obra (1-dic).** Cuatro adversarios: los tres del bloque
-15 y uno de seguridad sobre compartir un viaje, ya arreglado. Un bloqueante: el viaje compartido de varias bases no
-repartía los días como el dueño. Juntos (batería, 1.395) los arreglos de rehacer y lo tuyo: los sitios por base
-guardan con qué bases se trajeron y se vuelven a pedir si la ruta cambió; cada tuyo va a la base que le toca por dónde
-está, o se queda fuera y se dice (`losTuyosPorBase`); tu vuelo de ida se hereda si casa con una punta; la otra punta va
-con su ida o, si no la hay, con su media como cuenta y un aviso; y una captura sin código lleva el aeropuerto que la
-casa conoce, o no entra. Sus pruebas, en `tests/code/rehacer_por_base.test.ts`. En obra, tres ramas:
-`claude/eldorado-15-arreglos-totales` (una sola regla para los traslados, la media de los vuelos fuera del total, el
-tope de bases, el nombre de las bases y la búsqueda guardada base a base), `claude/eldorado-15-arreglos-web` (el
-bloqueante, el viaje compartido con lo elegido y sus cuentas, el enlace de cada traslado y los textos) y
-`claude/eldorado-15-arreglos-conductor` (el conductor con bases y la base de uno tuyo en la web). Después: el informe
-en `revisiones/bloque-15.md` y la hoja al día con el bloque 15 y el 11.5. Del PM: cuántos
-minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
+**La revisión del bloque 15, hecha y arreglada (15.10, 1-dic)** (batería, 1.427). Cuatro adversarios: los tres del
+bloque 15 y uno de seguridad sobre compartir un viaje. Un bloqueante, arreglado: el viaje compartido de varias bases
+no repartía los días como el dueño. El informe, en [revisiones/bloque-15.md](revisiones/bloque-15.md). Lo que cambió y
+hay que saber: los sitios por base guardan con qué bases se trajeron y se vuelven a pedir si la ruta cambió; cada tuyo
+va a la base que le toca por dónde está (`losTuyosPorBase`); tu vuelo de ida se hereda si casa con una punta; una sola
+regla para los traslados, `cuentaDeLosTraslados` en `agent/output/bases.ts` (lo que se sabe suma, y las partes llevan
+`trasladosSinSumar`); la media de un vuelo entre bases va en `ModoMedido.media` y no suma; `BASES_COMO_MUCHO` (6) en
+`agent/data/bases.ts`, con su rojo en la puerta 3; el ferri que llega tarde pasa a ser el modo de la manera
+(`modosConLaTabla`); el conductor ve `bases.json` y sus acciones de una base llevan `base` (`deUnaBase`, y
+`base_needed` si falta); la foto compartida lleva `deLaCasa`; el traslado se pinta con `web/src/piezas/Traslado.tsx`,
+y lo elegido, con `conLoTuyo` en `web/src/lib/lo_tuyo.ts`. Sus pruebas: `rehacer_por_base`, `traslados_que_suman`,
+`conductor_de_bases` y las de compartir. Lo siguiente: la hoja al día con el bloque 15 y el 11.5 (rama
+`claude/eldorado-15-biblias`), y la tanda 11, que gasta y espera el sí del PM.
 
 **Compartir un viaje (11.5), junto (1-dic)** (batería, 1.357). En la casa: `agent/launcher/compartir.ts` (crear, ver,
 quitar y abrir; en la mesa, solo la huella del secreto: `compartidos/<huella>.json` y `compartido.json` de cada viaje),

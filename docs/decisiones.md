@@ -1101,6 +1101,16 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   va de una base a otra, pero no el presupuesto entero ni «Allí». Del PM: todo ello, y si el coche, que no lleva
   precio, fija cuánto día queda en un traslado.
 
+- **Los arreglos del bloque 15, juntos; el bloque 15 y compartir un viaje, revisados y arreglados** (1-dic). Entero,
+  con lo sabido sin arreglar y lo que es del PM, en `revisiones/bloque-15.md`. Lo que decidieron sus sesiones, a la
+  vista del PM: la media de un vuelo va en su campo y nunca como precio; el ferri que llega tarde pasa a ser el modo
+  de la manera donde no había ninguno, igual en todas, y el total de una manera es siempre la suma de sus partes; un
+  coste en otra moneda no suma; la búsqueda por base se guarda base a base, y si una no casa se buscan también las de
+  detrás; el conductor recibe las bases en lo que ve del viaje, sin base no lanza nada y pregunta, y «en todas las
+  bases» solo va con las palabras del viajero y solo para mínimos o gustos; en el viaje compartido, el coche y el
+  transporte llevan el enlace a Google Maps que arma la foto, y el avión y el ferri van sin enlace; y las palancas
+  nuevas solo salen cuando ahorran, porque la forma del viaje no guarda una palanca sin ahorro. Del PM: todo ello.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
