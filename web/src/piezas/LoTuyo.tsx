@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { CAPTURA } from "../../../agent/data/tuyo.ts";
 import type { Alojamiento, MediaDelTransporte } from "../../../agent/output/viaje.ts";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
-import { cuerpoDeLaLectura } from "../lib/chat.ts";
+import { comoQuedaLaLectura, cuerpoDeLaLectura, type LecturaEnLaWeb } from "../lib/chat.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
 import { diaCorto, dinero, gastoDeIA } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
@@ -206,12 +206,7 @@ export function Comprueba({
   );
 }
 
-type Lectura = {
-  screenshot: number;
-  state: "uploaded" | "working" | "stopped" | "no_fit" | "in_trip";
-  read: { text_asks_something: boolean } | null;
-  why_not: string[];
-};
+type Lectura = LecturaEnLaWeb;
 
 /** Lee un archivo como el texto que lleva dentro, sin su cabecera: lo que la casa recibe. */
 const enTexto = (archivo: File): Promise<string> =>
@@ -285,7 +280,24 @@ export function TuCaptura({
   const [cadaLectura, setCadaLectura] = useState<number | null>(null);
   const [estado, setEstado] = useState<"nada" | "subiendo" | "mandando" | "leyendo">("nada");
   const [lectura, setLectura] = useState<Lectura | null>(null);
+  // Si lo que se ve es lo que había al abrir (una lectura de antes) o lo que acaba de pasar.
+  const [alAbrir, setAlAbrir] = useState(true);
   const [fallo, setFallo] = useState<string | null>(null);
+
+  // Al abrir, lo que aún te toca de tu última captura: si se está leyendo, se sigue; si se paró o no entró, se dice,
+  // también tras un reinicio, con su botón de pedirla otra vez si se puede.
+  useEffect(() => {
+    let vivo = true;
+    void pideALaCasa("GET", `viajes/${id}/transporte/tuyo`).then((g) => {
+      const l = (g.cuerpo.reading ?? null) as Lectura | null;
+      if (!vivo || g.estado !== 200 || comoQuedaLaLectura(l, true).frase === null) return;
+      setLectura(l);
+      if (l?.state === "working") setEstado("leyendo");
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [id]);
 
   // Mientras se lee, se pregunta cómo va.
   useEffect(() => {
@@ -295,6 +307,7 @@ export function TuCaptura({
         const l = g.cuerpo.reading as Lectura | null;
         if (g.estado !== 200 || l === null || l.state === "working") return;
         setLectura(l);
+        setAlAbrir(false);
         setEstado("nada");
         if (l.state === "in_trip") window.setTimeout(() => window.location.reload(), 1500);
       });
@@ -314,7 +327,11 @@ export function TuCaptura({
     });
     setEstado("nada");
     if (r.estado !== 201) return setFallo(error(r));
-    setN(r.cuerpo.screenshot as number);
+    await verLoQueCuesta(r.cuerpo.screenshot as number);
+  };
+  /** Lo que costaría leer la captura `m`: lo que cambia y cada lectura, antes de tu botón. */
+  const verLoQueCuesta = async (m: number): Promise<void> => {
+    setN(m);
     const [imp, cada] = await Promise.all([
       pideALaCasa("POST", `viajes/${id}/impacto`, { changes: ["flight"] }),
       pideALaCasa("GET", `viajes/${id}/transporte/tuyo`),
@@ -328,11 +345,14 @@ export function TuCaptura({
     const r = await pideALaCasa("POST", `viajes/${id}/transporte/tuyo`, cuerpoDeLaLectura(n, paraCuantos));
     if (r.estado === 202) {
       setImpacto(null);
+      setLectura(null);
       return setEstado("leyendo");
     }
     setEstado("nada");
     setFallo(error(r));
   };
+
+  const queda = comoQuedaLaLectura(lectura, alAbrir);
 
   return (
     <div className="tuyo tuyo--captura" data-corta={corta}>
@@ -375,8 +395,8 @@ export function TuCaptura({
         </>
       )}
       {estado === "leyendo" && <p className="dato">{x.leyendo}</p>}
-      {lectura?.state === "in_trip" && <p className="dato">{x.leida}</p>}
-      {lectura?.state === "no_fit" && (
+      {queda.frase === "leida" && <p className="dato">{x.leida}</p>}
+      {lectura !== null && queda.frase === "no_casa" && (
         <>
           <p className="aviso">{x.noCasa}</p>
           <ul className="tuyo__lista">
@@ -388,8 +408,22 @@ export function TuCaptura({
           </ul>
         </>
       )}
-      {lectura?.state === "stopped" && <p className="aviso">{x.paro}</p>}
-      {lectura?.read?.text_asks_something === true && <p className="aviso">{x.preguntaAlgo}</p>}
+      {queda.frase === "no_entro" && (
+        <>
+          <p className="aviso">{x.noEntro}</p>
+          <p className="dato">{x.porQueNoEntro[queda.noEntro ?? "house"] ?? x.porQueNoEntro.house}</p>
+        </>
+      )}
+      {queda.frase === "paro" && <p className="aviso">{queda.otraVez ? x.paroOtraVez : x.paro}</p>}
+      {lectura !== null && queda.otraVez && impacto === null && estado === "nada" && (
+        <div className="pie-columna">
+          <button type="button" className="boton boton--chico" onClick={() => void verLoQueCuesta(lectura.screenshot)}>
+            {x.otraVez}
+          </button>
+          <span className="dato">{x.otraVezGasta}</span>
+        </div>
+      )}
+      {queda.frase !== null && lectura?.read?.text_asks_something === true && <p className="aviso">{x.preguntaAlgo}</p>}
       {fallo !== null && <p className="aviso">{x.fallo(fallo)}</p>}
     </div>
   );
