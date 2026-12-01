@@ -27,6 +27,8 @@ export type Investigacion = {
     resumes?: boolean;
     /** Si se paró porque el viaje pide varias bases: dónde dormiría en cada una, en su orden. */
     bases?: string[] | null;
+    /** Las veces que el conductor ya intentó arreglar este paso antes de pararse (16.7), si lo intentó. */
+    conductor_tries?: number;
   } | null;
   told: number;
   /** Si la investigación rehace una versión por un cambio: de cuál parte, su run y las clases del cambio. */

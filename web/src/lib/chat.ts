@@ -4,55 +4,19 @@
 //
 // La casa del chat (16.3) contesta con esta forma:
 // - `POST /chat` con `{ trip, screen: { at, ref }, said }`: 202 con `{ n }`, o un error con su clave.
-// - `GET /chat?trip=<id>` (sin `trip`, lo hablado sin viaje): `{ messages, working, spent }`.
-// - `POST /chat/botones/<id>` con `{ ceiling }`: pulsa tu botón. 202, o un error con su clave.
+// - `GET /chat?trip=<id>` (sin `trip`, lo hablado sin viaje): `{ messages, working, spent, each }`, con `each` lo que
+//   costó de media un mensaje tuyo (`{ usd, from }`, `usd` null si aún no se sabe).
+// - `POST /chat/botones/<id>` con `{ ceiling }`: pulsa tu botón. 202 con `{ key, response }`, o un error con su clave.
 
 import { ACCIONES } from "../../../agent/data/acciones.ts";
+import { CHAT, PANTALLAS_DEL_CHAT } from "../../../agent/data/chat.ts";
 
 /**
  * Las claves de las pantallas, en un solo sitio: es lo que la web le dice al conductor de lo que tienes delante
- * (`screen.at`). Con una pieza abierta, va también su `ref`: el día (desde 1), la parada o el alojamiento, por su id.
+ * (`screen.at`). Viven con los datos del chat (`agent/data/chat.ts`), porque la casa le da al conductor lo que quiere
+ * decir cada una.
  */
-export const PANTALLAS = {
-  /** El mapa del mundo, con el buscador: aún no hay viaje. */
-  world: "the world map, with the search bar: no trip yet",
-  /** Empezar: las preguntas con toques y el primer vistazo de un viaje nuevo. */
-  start: "starting a trip: the questions and the first look",
-  /** El primer vistazo del viaje de ejemplo. */
-  first_look: "the first look of the destination",
-  /** La investigación, en vivo. */
-  research: "the research, live",
-  /** Tu viaje en el mapa, con la pestaña de los días y ningún día abierto. */
-  trip: "the trip on the map, all its days",
-  /** Un día de tu viaje: `ref` es el día, desde 1. */
-  day: "one day of the trip; ref is the day, from 1",
-  /** Una parada abierta: `ref` es su id. */
-  stop: "one stop of the trip; ref is its id",
-  /** La pestaña de dónde dormir. */
-  stay: "where to sleep, with the three ways",
-  /** La ficha de un alojamiento: `ref` es su id. */
-  lodging: "the card of one lodging; ref is its id",
-  /** La pestaña de tus cuentas, con las palancas. */
-  money: "the trip's money, with its levers",
-  /** La pestaña de allí: moverte y lo que conviene saber. */
-  there: "getting there and around, and what to know",
-  /** La pestaña de los avisos. */
-  notes: "the trip's notes",
-  /** Cerrar: la pestaña de reservar de un viaje cerrado. */
-  closing: "closing the trip: today's prices and where to book",
-  /** El transporte de tu viaje. */
-  transport: "the trip's transport and its options",
-  /** Cambiar lo que pediste. */
-  change: "changing what was asked for",
-  /** Tu guía. */
-  guide: "the traveller's guide",
-  /** Tu panel: tus viajes. */
-  trips: "the traveller's trips",
-  /** Tu clave de IA y lo gastado. */
-  key: "the AI key and what was spent",
-  /** Tu cuenta. */
-  account: "the account",
-} as const;
+export const PANTALLAS = PANTALLAS_DEL_CHAT;
 export type ClaveDePantalla = keyof typeof PANTALLAS;
 export const CLAVES_DE_PANTALLA = Object.keys(PANTALLAS) as ClaveDePantalla[];
 
@@ -112,7 +76,14 @@ export type Mensaje = {
   keys: string[];
   actions: AccionDelChat[];
 };
-export type LoHablado = { messages: Mensaje[]; working: boolean; spent: { usd: number; known: boolean } };
+/** Lo que costó de media un mensaje tuyo, de cuántos; `usd` null si aún no se sabe. */
+export type CadaMensaje = { usd: number | null; from: number };
+export type LoHablado = {
+  messages: Mensaje[];
+  working: boolean;
+  spent: { usd: number; known: boolean };
+  each: CadaMensaje;
+};
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const texto = (x: unknown): x is string => typeof x === "string";
@@ -154,7 +125,15 @@ export function loHabladoQueVale(cuerpo: unknown): LoHablado | null {
     .sort((a, b) => a.n - b.n);
   const s = objeto(cuerpo.spent) ? cuerpo.spent : {};
   const usd = typeof s.usd === "number" && Number.isFinite(s.usd) && s.usd >= 0 ? s.usd : 0;
-  return { messages, working: cuerpo.working === true, spent: { usd, known: s.known !== false } };
+  const e = objeto(cuerpo.each) ? cuerpo.each : {};
+  const cada = typeof e.usd === "number" && Number.isFinite(e.usd) && e.usd >= 0 ? e.usd : null;
+  const de = typeof e.from === "number" && Number.isInteger(e.from) && e.from > 0 ? e.from : 0;
+  return {
+    messages,
+    working: cuerpo.working === true,
+    spent: { usd, known: s.known !== false },
+    each: { usd: de > 0 ? cada : null, from: de > 0 && cada !== null ? de : 0 },
+  };
 }
 
 /** Si una acción cambia tu viaje: las que no solo leen. Una clave que no está en la lista, por si acaso, también. */
@@ -213,8 +192,15 @@ export function dondeSeVe(clave: string, trip: string | null, lang: string | nul
   return conIdioma(`/plan?trip=${trip}&at=trip`);
 }
 
-/** Lo más largo que se manda en un mensaje: lo demás se corta en la caja. */
-export const LETRAS_DE_UN_MENSAJE = 2000;
+/** Lo más largo que se manda en un mensaje, lo mismo que admite la casa: lo demás se corta en la caja. */
+export const LETRAS_DE_UN_MENSAJE = CHAT.letrasDeLoDicho;
+
+/**
+ * Lo que la casa no admite en lo que escribes (`bad_said`): lo que no es letra ni frase, como un tabulador pegado o un
+ * carácter invisible. El salto de línea sí vale. El tabulador se manda como un espacio; lo demás, no se manda.
+ */
+const DE_CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu;
+export const limpio = (said: string): string => said.replace(/\t/g, " ").replace(DE_CONTROL, "");
 
 /** Lo que se le manda a la casa con tu mensaje. */
 export function loQueMandas(
@@ -224,10 +210,47 @@ export function loQueMandas(
   return {
     trip: delante?.trip ?? null,
     screen: delante === null ? null : { at: delante.at, ref: delante.ref },
-    said: said.trim().slice(0, LETRAS_DE_UN_MENSAJE),
+    said: limpio(said).trim().slice(0, LETRAS_DE_UN_MENSAJE).trim(),
   };
 }
 
 /** La ruta de lo hablado en la casa: con tu viaje, o sin él. */
 export const rutaDeLoHablado = (trip: string | null): string =>
   trip === null ? "chat" : `chat?trip=${encodeURIComponent(trip)}`;
+
+// ---------- lo que costaría lo que espera tu botón
+
+/**
+ * Lo que costaría lo que espera tu botón, leído del impacto que deja la casa (`acciones.ts`, en `impacto` de la
+ * puerta), que lleva siempre `action`, `spends` y `cost_from`, y encima lo de cada acción:
+ * - un cambio (`change_request`, `choose_transport`, `other_lodging`, `day_message`, `look_tickets`): `impact`, con
+ *   lo que se rehace y lo que costaría; `day_message` añade lo que se buscará (`look_for`);
+ * - un asiento (`close`, `close_go_on`, `guide`, `check_requirements`): `seat`, con `{ usd, from }`;
+ * - cada pregunta (`ask_lodging`): `each_usd`;
+ * - seguir la investigación (`confirm_understood`, `papers_go_on`, `retry_step`): `spent` y `ceiling`;
+ * - empezar (`start`): `{ usd, from }`, lo que costó de media una investigación.
+ */
+export type CosteDelBoton =
+  | { como: "cambio"; impacto: Record<string, unknown>; buscara: string[] }
+  | { como: "asiento"; usd: number | null }
+  | { como: "cada_pregunta"; usd: number | null }
+  | { como: "sigue" }
+  | { como: "suelto"; usd: number | null };
+
+const usdQueVale = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null);
+const esImpacto = (x: unknown): x is Record<string, unknown> =>
+  objeto(x) && Array.isArray(x.redo) && typeof x.spends === "boolean";
+
+export function costeDelBoton(impacto: Record<string, unknown>): CosteDelBoton {
+  const dentro = esImpacto(impacto.impact) ? impacto.impact : esImpacto(impacto) ? impacto : null;
+  if (dentro !== null)
+    return {
+      como: "cambio",
+      impacto: dentro,
+      buscara: Array.isArray(impacto.look_for) ? impacto.look_for.filter(texto) : [],
+    };
+  if (objeto(impacto.seat)) return { como: "asiento", usd: usdQueVale(impacto.seat.usd) };
+  if ("each_usd" in impacto) return { como: "cada_pregunta", usd: usdQueVale(impacto.each_usd) };
+  if ("spent" in impacto || "ceiling" in impacto) return { como: "sigue" };
+  return { como: "suelto", usd: usdQueVale(impacto.usd) };
+}

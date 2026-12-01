@@ -183,7 +183,7 @@ test("entiende y pide una acción que no gasta: la casa la hace; sin viaje, abre
     // Lo que vio: lo que dijo el viajero como dato, la pantalla, la lista de acciones, y nada de su cuenta.
     const visto = conductor.visto[0];
     assert.equal(visto.said, "Quiero ir a Villa");
-    assert.deepEqual(visto.screen, { at: "home", ref: null });
+    assert.deepEqual(visto.screen, { at: "home", ref: null, means: null });
     assert.ok(visto.piezas.includes("actions.json") && visto.piezas.includes("limits.json"));
     assert.ok(!visto.piezas.includes("trip.json"), "sin viaje, no hay viaje que ver");
     assert.ok(!visto.texto.includes(CORREO), "no ve el correo");
