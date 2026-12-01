@@ -97,6 +97,23 @@ test("trampa: más bases que el tope, y la ruta vuelve a su asiento para que qui
   assert.match(empezar, /variasBasesCuestan\(BASES_COMO_MUCHO\)/);
 });
 
+test("trampa: el nombre de una base o de una zona con un dominio, un teléfono, un correo o marcas de dirección", () => {
+  const malos = ["pueblo-inventado.example", "+34 600 123 456", "ana@inventado.example", "Pueblo\u202eInventado"];
+  for (const malo of malos) {
+    const deLaBase = rojosDe((e) => (e.bases[0].name = malo));
+    assert.equal(deLaBase.length, 1, malo);
+    assert.match(deLaBase[0], /^bases\[0\]: su nombre /, malo);
+    const deLaZona = rojosDe((e) => (e.bases[0].zones[0].name = malo));
+    assert.equal(deLaZona.length, 1, malo);
+    assert.match(deLaZona[0], /^bases\[0\]\.zones\[0\]: su nombre /, malo);
+  }
+  // Un nombre de verdad, con su número corto, sigue pasando.
+  assert.deepEqual(
+    rojosDe((e) => (e.bases[0].name = "Barrio 2 de Mayo")),
+    [],
+  );
+});
+
 test("las normas del asiento de la ruta van de la RU1 a la RU9, y el contrato dice lo que no ve", () => {
   const codigos = [...leer("RULES.md").matchAll(/^- \*\*(RU\d+)\./gm)].map((m) => m[1]);
   assert.deepEqual(codigos, ["RU1", "RU2", "RU3", "RU4", "RU5", "RU6", "RU7", "RU8", "RU9"]);
