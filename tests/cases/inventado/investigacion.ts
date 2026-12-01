@@ -401,8 +401,12 @@ export function entregaDeCruce(t: Tabla): EntregaDeCruce {
       r.id !== barata.id &&
       r.id !== mejor.id,
   );
-  const deOtraZona = valen.find((r) => r.zone !== mejor.zone);
-  const otra = deOtraZona ?? valen[0] ?? null;
+  // Con varias bases (15.6), la distinta es la que marcó el código con una base cambiada, o ninguna.
+  const porBases = t.by_bases !== undefined;
+  const deOtraZona = porBases ? undefined : valen.find((r) => r.zone !== mejor.zone);
+  const otra = porBases
+    ? (t.rows.find((r) => r.marks.includes("one_base_changed")) ?? null)
+    : (deOtraZona ?? valen[0] ?? null);
   const deLaLista = (lever: string): string[] => t.levers.filter((l) => l.lever === lever).map((l) => l.id);
   // Una palanca se da por probada si la tabla trae filas suyas; si no trae ninguna, no se pudo probar.
   const probada = (lever: string, reason: string): EntregaDeCruce["levers"][number] =>
@@ -422,16 +426,27 @@ export function entregaDeCruce(t: Tabla): EntregaDeCruce {
     .slice(0, 2);
   return {
     seat: "trip-crosser",
-    levers: [
-      probada("shift_dates", "leaving a day earlier is the change of dates that saves the most"),
-      probada("nights", "one night less saves, and the traveller loses a day"),
-      probada("other_lodging", "the other lodgings of the table are priced"),
-      probada("other_zone", "the port zone has its own lodgings"),
-      espera("other_airport"),
-      espera("open_jaw"),
-      espera("route_order"),
-      espera("train_for_flight"),
-    ],
+    levers: porBases
+      ? [
+          probada("shift_dates", "the dates of every base cannot be moved at once"),
+          probada("nights", "the nights of every base cannot be changed at once"),
+          probada("other_lodging", "the other lodgings of each base are priced"),
+          probada("other_zone", "a base has lodgings in another zone"),
+          espera("other_airport"),
+          probada("open_jaw", "the house priced other airports at each end"),
+          probada("route_order", "the house priced the route the other way round"),
+          espera("train_for_flight"),
+        ]
+      : [
+          probada("shift_dates", "leaving a day earlier is the change of dates that saves the most"),
+          probada("nights", "one night less saves, and the traveller loses a day"),
+          probada("other_lodging", "the other lodgings of the table are priced"),
+          probada("other_zone", "the port zone has its own lodgings"),
+          espera("other_airport"),
+          espera("open_jaw"),
+          espera("route_order"),
+          espera("train_for_flight"),
+        ],
     ways: {
       cheapest: { row: barata.id, total: barata.total },
       best_value: { row: mejor.id, total: mejor.total },
@@ -442,7 +457,9 @@ export function entregaDeCruce(t: Tabla): EntregaDeCruce {
               row: otra.id,
               total: otra.total,
               lever: deOtraZona === undefined ? "other_lodging" : "other_zone",
-              why: "the only way that sleeps by the port",
+              why: porBases
+                ? "one base sleeps in a better place for a little more"
+                : "the only way that sleeps by the port",
             },
     },
     tell: ahorra.map((l) => ({ lever_row: l.id, saves: l.saves as number, why: "a real saving for the same trip" })),

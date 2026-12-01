@@ -247,7 +247,7 @@ test("cambiar la ruta: tu cita le llega al de la ruta, y a nadie más, con la ru
   );
 });
 
-test("lo que pide más de una base se para tras la ruta, con la parada de siempre", async () => {
+test("lo que pide más de una base ya no se para tras la ruta: sigue por los pasos de varias bases", async () => {
   // Cuatro noches: con lo que dijiste, el de la ruta de mentira duerme dos en la ciudad y dos junto al faro.
   const entendido: Entendido = {
     ...ENTENDIDO,
@@ -276,17 +276,15 @@ test("lo que pide más de una base se para tras la ruta, con la parada de siempr
       assert.equal(r.estado, 202);
       await c.puerta.esperar();
       const v = c.viaje(id);
-      // El viaje sigue como su versión; el cambio, parado tras la ruta, con un solo asiento lanzado.
+      // El cambio pasa de la ruta (15.6) y sigue a la búsqueda por base, que aquí, con la fuente de mentira de una
+      // ciudad, se para: sin versión nueva. El viaje sigue como su versión.
       assert.equal(v.ficha.estado, "on_map");
       assert.equal(v.ficha.version, 1);
       const run = runDe(v, 2);
       assert.deepEqual(asientosDe(c, run), ["route-planner"]);
       const parada = paradaDeCara(run)!;
-      assert.equal(parada.at, "route");
-      assert.deepEqual(parada.bases, ["Villa Inventada", "Junto al faro"]);
-      // La web lo cuenta con su salida de siempre: lo que se paró, y sus bases.
+      assert.equal(parada.at, "search");
       const estado = (await c.pide("GET", `/viajes/${id}`, ana)).cuerpo;
-      assert.deepEqual(estado.research.stopped.bases, ["Villa Inventada", "Junto al faro"]);
       assert.deepEqual(estado.research.change.changes, ["route"]);
     },
     { alDeLaRuta, entendido },

@@ -58,8 +58,20 @@ enganchado en el paso de la ruta: `agent/scripts/traslados.ts` (`medirTraslados`
 la ruta (RU9) saben de medio día (`MEDIO_DIA_DE_TRASLADO`). Para el 15.6: el coste del coche y del transporte es
 null, así que el total de una manera que los elija no los suma y lo dice aparte. Junto el 15.8 (batería, 1.321): la web de
 varias bases, en `web/src/lib/bases.ts` (`repartirPorBases`, `cuentasPorBase`, `trasladoDelDia`), la página del
-plan, `Mapa.tsx` (la capa de los traslados) y `Pantallas.tsx`; sus pruebas, en `tests/code/bases_web.test.ts`. En
-obra, el 15.6 (`claude/eldorado-15-6-las-tres-maneras`), que engancha todo y quita la parada; detrás, el 15.7. Del PM: cuántos
+plan, `Mapa.tsx` (la capa de los traslados) y `Pantallas.tsx`; sus pruebas, en `tests/code/bases_web.test.ts`. El 15.6 ya los engancha.
+
+**El 15.6, junto (1-dic): un viaje de varias bases ya no se para** (batería, 1.339). El recorrido de varias bases vive
+en `agent/launcher/varias_bases.ts` (`hastaLaBusqueda`, `losDiasPorBase`, `porBasesDelRun`, `montarLaTablaPorBases`,
+`conTuVuelo`), y `investigar.ts` solo lo llama con más de una base; la tabla, en `agent/scripts/tabla_por_bases.ts`;
+las puertas 6 y la del que explica, y sus contratos (CR11, EX11), saben de bases; `palancasDelViaje` en
+`agent/data/palancas.ts`; la captura casa con una punta (`casaConUnaPunta`). Sus pruebas, en
+`tests/code/varias_bases.test.ts`, con `tests/cases/inventado/varias_bases.ts`. Para el 15.7, que es lo que queda del
+bloque: el presupuesto con varias bases deja «no se sabe» en llegar a donde duermes y en moverte allí, y los traslados
+no suman; cerrar está bloqueado (`not_now`) y la guía con él; faltan los alojamientos tuyos, lo pedido desde la ficha,
+reusar las miradas y ampliar los sitios, por base; cambiar el alojamiento o el billete de una base lo rehace todo; y la
+web reparte todavía los días ella sola: lo que cabe en el día del traslado está en `dias.json` del run
+(`porBase.topes`), no en la forma del viaje. Después, sus tres adversarios (sobre `git diff cbc3b42..HEAD`, sin lo del
+bloque 17). Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en

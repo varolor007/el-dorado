@@ -282,6 +282,65 @@ export type FilaDelCruce = {
   marks: string[];
   /** Si una criba lo descarta, por qué. Vacío si sigue. */
   discarded: string;
+  /**
+   * Solo en un viaje de varias bases (15.6): la fila es una manera entera, con un alojamiento por base, en su orden.
+   * `lodging` es entonces el de la primera base; `score`, la media de las de sus bases por sus noches; y
+   * `minutes_to_sights`, el de la base que queda más lejos de lo suyo.
+   */
+  bases?: BaseDeLaFila[];
+  /** Solo en un viaje de varias bases: de qué se compone su `total`. Lo que no se sabe va en «unknown» y no suma. */
+  parts?: PartesDeLaFila;
+};
+
+/** El alojamiento de una base en una fila de un viaje de varias bases, con sus fechas y lo suyo de la tabla. */
+export type BaseDeLaFila = {
+  base: string;
+  base_name: string;
+  lodging: string;
+  lodging_label: string;
+  zone: string | null;
+  check_in: string;
+  check_out: string;
+  nights: number;
+  lodging_total: number;
+  score: number | string;
+  minutes_to_sights: number | string;
+  cancellable: boolean | string;
+};
+
+/** Las partes del total de una fila de varias bases: dormir en cada base, llegar, volver y los traslados. */
+export type PartesDeLaFila = {
+  lodging: { base: string; total: number }[];
+  getting_there: number | string;
+  getting_back: number | string;
+  transfers: number | string;
+};
+
+/** Lo de varias bases de la tabla (15.6): las bases, cómo se va de una a otra, los billetes y cada alojamiento. */
+export type TablaPorBases = {
+  bases: { id: string; name: string; nights: number; check_in: string; check_out: string }[];
+  /** Cada traslado con el modo que cuenta: el más rápido que se sabe, con lo que tarda y lo que cuesta, o «unknown». */
+  transfers: {
+    id: string;
+    from: string;
+    to: string;
+    date: string;
+    mode: string;
+    minutes: number | string;
+    cost: number | string;
+  }[];
+  /** Los billetes de llegar y volver: su id, de dónde a dónde, el día y lo que cuesta para todos; o null. */
+  getting_there: { ticket: string; from: string; to: string; date: string; total: number } | null;
+  getting_back: { ticket: string; from: string; to: string; date: string; total: number } | null;
+  /** Cada alojamiento finalista, con su base, su nota y si una criba lo descarta: uno nunca vale para otra base. */
+  lodgings: {
+    lodging: string;
+    base: string;
+    lodging_label: string;
+    lodging_total: number;
+    score: number | string;
+    discarded: string;
+  }[];
 };
 
 export const ESTADOS_DE_PALANCA = ["priced", "no_price", "not_asked"] as const;
@@ -314,6 +373,8 @@ export type Tabla = {
   levers: FilaDePalanca[];
   /** Lo que el código no pudo pedir, con su motivo. */
   notes: string[];
+  /** Solo en un viaje de varias bases (15.6): cada fila es entonces una manera con un alojamiento por base. */
+  by_bases?: TablaPorBases;
 };
 
 // 7. Las tres maneras: lo que entrega el que cruza, y lo que escribe el que explica.

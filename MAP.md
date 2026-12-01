@@ -185,8 +185,8 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
 - **Dónde dormir, por base (15.4)**: la búsqueda de cada base, con sus fechas, sus zonas y su puerta 4, lo que deja en
   el run (`dormir_por_base.json` y `mirados_por_base.json`) y preparar al que mira solo a los que caben en los topes,
   en `agent/launcher/dormir_por_base.ts` (con su receta en la cabecera); las cuentas (quién se mira, la nota de la zona
-  con las paradas de cada base y juntar las búsquedas en una), en `agent/scripts/dormir_por_base.ts`. Todavía fuera
-  del recorrido de la investigación: lo engancha el 15.6. Sus pruebas, en `tests/code/dormir_por_base.test.ts`.
+  con las paradas de cada base y juntar las búsquedas en una), en `agent/scripts/dormir_por_base.ts`. Lo engancha
+  en el recorrido de la investigación el 15.6. Sus pruebas, en `tests/code/dormir_por_base.test.ts`.
 - **Qué ver y tus días, por base (15.5)**: los sitios alrededor de cada base, sin repetir y con la base de la que
   queda más cerca cada uno, y cuántos se dan a elegir de cada una, en `agent/scripts/sitios_por_base.ts`
   (`cajaAlrededor`, con su tope, `juntarPorBase`, `cuantosPorBase` y `sitiosParaElegirPorBase`); el reparto de los
@@ -194,7 +194,7 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   `topeDelDiaDeTraslado`, sobre `repartir` de `ritmo.ts`, que acepta un tope por día); su radio de partida y su tope,
   en `agent/data/dias.ts`; la puerta 9 con las bases, en `agent/gates/puerta_dias.ts`; y los pasos en el run (traer
   los sitios por base, lo que se le da al del día a día y los días con su puerta), en `agent/launcher/dias_por_base.ts`,
-  todavía sin enganchar en la investigación. Sus pruebas, en `tests/code/dias_por_base.test.ts`.
+  enganchados en la investigación por el 15.6. Sus pruebas, en `tests/code/dias_por_base.test.ts`.
 - **Los traslados (15.2)**: el paso de código que mide cada traslado entre dos bases seguidas, en coche, en
   transporte, en avión y en ferri (`agent/scripts/traslados.ts`: `medirTraslados`, `elMasRapido`, `cabeEnMedioDia` y
   `conLosFerris`, que pone el ferri de la página del de moverse); su sitio en la investigación, que mide la ruta
@@ -203,6 +203,16 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   lo del avión, en `agent/data/bases.ts`; y la puerta 3, con los traslados medidos (`agent/gates/puerta_ruta.ts`). El
   transporte público suelto de la fuente de rutas, `camino` de `FuenteDeRutas` (`agent/scripts/caminos.ts`). Sus
   fuentes de mentira, en `tests/cases/inventado/traslados.ts`; sus pruebas, en `tests/code/traslados.test.ts`.
+- **Las tres maneras con varias bases (15.6)**: el recorrido de un viaje de varias bases en la investigación, de la
+  ruta al viaje montado, en `agent/launcher/varias_bases.ts` (llegar y volver, con tu vuelo de una captura en su
+  punta; los sitios y la búsqueda por base; los días por base; `por_bases.json`, con los traslados, el ferri y los
+  billetes; y la tabla), que `investigar.ts` llama solo con más de una base; la tabla, con un alojamiento por base en
+  cada fila y su total por partes, y la regla de las tres maneras, en `agent/scripts/tabla_por_bases.ts`; el viaje
+  montado con `porBases`, en `agent/scripts/monta_viaje.ts`; la puerta 6 con las bases (`agent/gates/puerta_cruce.ts`)
+  y lo que se le da al que explica (`agent/scripts/explica.ts`); las palancas que dejan de esperar
+  (`palancasDelViaje`, en `agent/data/palancas.ts`); y tu captura en una punta (`casaConUnaPunta`, en
+  `agent/gates/puerta_captura.ts`). Sus fuentes y asientos de mentira, en `tests/cases/inventado/varias_bases.ts`;
+  sus pruebas, en `tests/code/varias_bases.test.ts`.
 
 ## Lo que aún no existe
 

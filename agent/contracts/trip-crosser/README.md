@@ -37,6 +37,14 @@ them and you decide.
     and how the minutes to what they will see (`minutes_change`) and the score change. Moved dates carry their
     weekdays. `status` is `priced` or `no_price`.
   - `minimum_score`, `currency`, `round` (1 or 2) and `notes`: what the house could not ask for, and why.
+- In a trip that sleeps in several bases, `table.json` also has `by_bases`: the bases in their order, each transfer
+  between two of them with its fastest known mode, its minutes and its cost (or `unknown`), the two tickets (getting
+  there to the first base and getting back from the last) and every lodging with its base, its score and, if a sieve
+  discarded it, why. Then every row is a whole way, made by the house, with one lodging per base (`bases`, in their
+  order) and what its total is made of (`parts`: lodging in each base, getting there, getting back and the
+  transfers; a part that is `unknown` is in no total). `lodging` is that of the first base, `score` is the score of
+  its bases weighed by their nights and `minutes_to_sights` that of the base farthest from what it will see. The
+  house also marks the different way: the row marked `one_base_changed`. See CR11.
 - `levers.json`: the fixed list of levers, each with what it is and whether the house can price it today
   (`priced_by_house`) or what it waits for (`waits_for`).
 - `lodgings.json`: what each lodging of the table is like, from the seat that looked at it: its levels, its best and
