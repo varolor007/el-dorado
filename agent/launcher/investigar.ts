@@ -115,6 +115,8 @@ import {
 } from "./papeles.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
 import { loPedidoDe, rehechoDe, tirarLoConservado } from "./rehacer.ts";
+import { pedidoALaRuta, tusSitiosDelRun } from "./ruta_y_sitios.ts";
+import { paradaTuya } from "../scripts/ruta_y_sitios.ts";
 import { entradasQueSeMiran } from "../scripts/impacto.ts";
 import { esUnPedidoDeEntradas } from "../scripts/dia_a_dia.ts";
 import { acaboSinEntregar, trabajosDe } from "./trabajos.ts";
@@ -158,6 +160,8 @@ export type Fuentes = {
   sitios: (viaje: Entendido) => Promise<Sitio[]>;
   /** Los sitios de unas clases nuestras, para lo que pidió el viajero en un mensaje y no estaba (8.6). */
   sitiosDeClases?: (viaje: Entendido, clases: string[]) => Promise<Sitio[]>;
+  /** Los sitios que se llaman así cerca del destino, para un sitio que añades por su nombre (16.6). */
+  sitiosPorNombre?: (viaje: Entendido, nombre: string) => Promise<Sitio[]>;
   resumenes: (sitios: Sitio[]) => Promise<Map<string, string>>;
   fotos: (archivos: string[]) => Promise<Map<string, Foto>>;
   /** Una curiosidad de los sitios más conocidos, en el idioma del viajero, para el carrusel. Sin ella, solo fotos. */
@@ -360,12 +364,15 @@ async function traerSitios(run: string, viaje: Entendido, f: Fuentes): Promise<v
 
 function piezasDeLaRuta(run: string, viaje: Entendido): Pieza[] {
   const { sitios } = leer<DeLosSitios>(run, "sitios.json");
+  // Lo que dijiste de la ruta (16.6), con tu cita y la ruta que tenías: solo al de la ruta, y como un dato.
+  const pedido = pedidoALaRuta(run);
   return [
     { ruta: "trip.json", contenido: json(viaje) },
     { ruta: "days.json", contenido: json(diasDe(viaje.dates.check_in, viaje.dates.check_out)) },
     { ruta: "places.json", contenido: json(lugaresParaLaRuta(sitios)) },
     { ruta: "warnings.json", contenido: "[]" },
     { ruta: "transfers.json", contenido: "[]" },
+    ...(pedido === null ? [] : [{ ruta: "request.json", contenido: json(pedido) }]),
   ];
 }
 
@@ -511,7 +518,11 @@ function miradosDe(run: string): Record<string, EntregaDeMirar | null> {
   return mirados;
 }
 
-type DeLosDias = { entrega: EntregaDeSitios; paradas: Parada[] };
+/** Lo que guarda `dias.json`; `tuyas`, las paradas que añadiste tú y no eligió el del día a día (16.6). */
+type DeLosDias = { entrega: EntregaDeSitios; paradas: Parada[]; tuyas?: string[] };
+
+/** Las paradas que cuentan en la nota de cada alojamiento: las que eligió el del día a día, no las tuyas (16.6). */
+const paradasDeLaNota = (d: DeLosDias): Parada[] => d.paradas.filter((p) => !(d.tuyas ?? []).includes(p.id));
 
 /**
  * La tabla de caminos del viaje: cuando ya se saben los sitios elegidos y dónde se puede dormir, se le pide a la fuente
@@ -555,7 +566,11 @@ function caminosDelRun(run: string): TablaDeCaminos | null {
 async function repartirLosDias(run: string, viaje: Entendido, entrega: EntregaDeSitios, f: Fuentes): Promise<Rojo[]> {
   const { sitios } = leer<DeLosSitios>(run, "sitios.json");
   const elegidos = new Set(entrega.go.map((x) => x.id));
-  const archivos = sitios.flatMap((s) => (elegidos.has(s.id) && s.archivo !== null ? [s.archivo] : []));
+  // Tus sitios (16.6): los que añadiste y no eligió el del día a día entran también, como paradas tuyas.
+  const tuyos = tusSitiosDelRun(run).filter((s) => !elegidos.has(s.id));
+  const archivos = [...sitios.filter((s) => elegidos.has(s.id)), ...tuyos].flatMap((s) =>
+    s.archivo !== null ? [s.archivo] : [],
+  );
   let fotos = new Map<string, Foto>();
   const avisos: string[] = [];
   try {
@@ -563,13 +578,16 @@ async function repartirLosDias(run: string, viaje: Entendido, entrega: EntregaDe
   } catch (error) {
     avisos.push(`sin fotos de los sitios: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const paradas = paradasDe(entrega, sitios, fotos);
+  const paradas = [
+    ...paradasDe(entrega, sitios, fotos),
+    ...tuyos.map((s) => paradaTuya(s, viaje.language, s.archivo === null ? null : (fotos.get(s.archivo) ?? null))),
+  ];
   const fechas = fechasDe(viaje.dates.check_in, viaje.dates.check_out);
   const caminos = caminosDelRun(run);
   // Lo que se sabe que cierra cada sitio, de sus entradas (14.4): el ritmo no lo pone ese día, y la puerta 9 lo mira.
   const cierra = cierraEnElRun(run, fechas);
   const reparto = repartir(paradas, fechas, viaje.pace, viaje.destination.centre, {}, caminos, cierra);
-  const dados = sitiosQueSeDan(run, viaje).map((s) => s.id);
+  const dados = [...sitiosQueSeDan(run, viaje).map((s) => s.id), ...tuyos.map((s) => s.id)];
   const puerta = puertaDias({
     paradas,
     dias: reparto.dias,
@@ -579,7 +597,7 @@ async function repartirLosDias(run: string, viaje: Entendido, entrega: EntregaDe
     caminos,
     cierra,
   });
-  guardar(run, "dias.json", { entrega, paradas, reparto, puerta, avisos });
+  guardar(run, "dias.json", { entrega, paradas, tuyas: tuyos.map((s) => s.id), reparto, puerta, avisos });
   return puerta.rojos;
 }
 
@@ -605,7 +623,7 @@ function alojamientosParaCruzar(b: Busqueda, mirados: Record<string, EntregaDeMi
 async function montarLaTabla(run: string, viaje: Entendido, f: Fuentes, ronda: number): Promise<Tabla> {
   const { busqueda } = leer<{ busqueda: Busqueda }>(run, "busqueda.json");
   const { zonas } = leer<DeLaRuta>(run, "ruta.json");
-  const { paradas } = leer<DeLosDias>(run, "dias.json");
+  const paradas = paradasDeLaNota(leer<DeLosDias>(run, "dias.json"));
   const transporte = transporteDe(run);
   const e = estanciaDe(viaje);
   const parrilla = leer<DeLaBusqueda>(run, "busqueda.json").transporte ?? null;
@@ -715,6 +733,7 @@ function paraLaCuenta(run: string, viaje: Entendido, tabla: Tabla): ParaLaCuenta
     zonas: leer<DeLaRuta>(run, "ruta.json").zonas,
     mirados: miradosDe(run),
     paradas: leer<DeLosDias>(run, "dias.json").paradas,
+    tuyas: leer<DeLosDias>(run, "dias.json").tuyas ?? [],
     tabla,
     transporte: transporteDe(run),
     alLado: alLadoDe(run),
@@ -782,8 +801,8 @@ function montarElViaje(run: string, viaje: Entendido, explica: EntregaDeExplicar
   const hecho = conLasCapas(run, montado);
   const sucesos = sucesosDe(busqueda, hecho);
   // Los días que se entregan salen del alojamiento donde se duerme, no del centro del destino: pasan la puerta 9
-  // otra vez, porque los que la pasaron al repartir no son estos.
-  const dados = sitiosQueSeDan(run, viaje).map((s) => s.id);
+  // otra vez, porque los que la pasaron al repartir no son estos. Tus sitios (16.6) también son de los datos.
+  const dados = [...sitiosQueSeDan(run, viaje).map((s) => s.id), ...tusSitiosDelRun(run).map((s) => s.id)];
   const deLosDias = puertaDias({
     paradas: hecho.paradas,
     dias: hecho.dias,

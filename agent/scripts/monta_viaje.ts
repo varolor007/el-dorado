@@ -355,6 +355,11 @@ export type Hecho = {
   mirados: Record<string, EntregaDeMirar | null>;
   /** Las paradas elegidas, por orden de importancia. */
   paradas: Parada[];
+  /**
+   * Las paradas que añadiste tú y no eligió el del día a día (16.6): están en tus días, pero no cuentan en la nota de
+   * cada alojamiento, que es la de la tabla con la que cerró el que cruza.
+   */
+  tuyas?: readonly string[];
   /** La tabla con la que cerró el que cruza. */
   tabla: Tabla;
   cruce: EntregaDeCruce;
@@ -430,7 +435,7 @@ export function montarViajeHecho(h: Hecho): Viaje {
   const candidatos = h.busqueda.finalistas.map((ficha) => ({ ficha, mirado: h.mirados[ficha.alojamiento.id] ?? null }));
   const cribados = cribar(candidatos, {
     gustos: h.viaje.tastes,
-    paradas: h.paradas.map((p) => p.punto),
+    paradas: h.paradas.filter((p) => !(h.tuyas ?? []).includes(p.id)).map((p) => p.punto),
     caminos: h.caminos,
   });
   const deCadaAlojamiento: NonNullable<Decidido["deCadaAlojamiento"]> = {};

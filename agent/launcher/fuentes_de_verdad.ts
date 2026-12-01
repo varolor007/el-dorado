@@ -13,7 +13,8 @@ import { liteapi } from "../tools/fuentes/liteapi.ts";
 import { ofertasDeZona } from "../tools/fuentes/parallel.ts";
 import { SITIOS_DE_UNA_CLASE } from "../data/dia_a_dia.ts";
 import { raicesDeLasClases } from "../scripts/dia_a_dia.ts";
-import { conMargen, fotosDe, resumenesDe, sitiosConEscalera, sitiosDe } from "../tools/sitios.ts";
+import { conMargen, fotosDe, resumenesDe, sitiosConEscalera, sitiosDe, sitiosPorNombre } from "../tools/sitios.ts";
+import { SITIOS_PARA_ELEGIR_UNO } from "../data/ruta_y_sitios.ts";
 import type { Entendido } from "../scripts/formas.ts";
 import type { Fuentes } from "./investigar.ts";
 import { carpetaDeLaMesa } from "./mesa.ts";
@@ -46,6 +47,17 @@ export function fuentesDeVerdad(hoy: Date = new Date()): Fuentes {
         idioma: viaje.language,
         cuantos: SITIOS_DE_UNA_CLASE,
         raices,
+        minimoDeEnlaces: 1,
+        ...soloDelPais(viaje),
+      });
+    },
+    // Un sitio que añade el viajero por su nombre (16.6): lo que se llama así en la misma caja, sin pedir fama.
+    sitiosPorNombre: (viaje, nombre) => {
+      const c = viaje.destination.box;
+      const caja = { oeste: c.west, sur: c.south, este: c.east, norte: c.north };
+      return sitiosPorNombre(conMargen(caja, MARGEN), nombre, {
+        idioma: viaje.language,
+        cuantos: SITIOS_PARA_ELEGIR_UNO,
         minimoDeEnlaces: 1,
         ...soloDelPais(viaje),
       });

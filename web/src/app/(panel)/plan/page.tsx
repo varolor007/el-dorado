@@ -645,6 +645,7 @@ export default function Planear() {
                 id={pedido}
                 cambio={cambioParado}
                 sePuede={vivo.estado?.research?.stopped?.options?.includes("retry") ?? false}
+                bases={vivo.estado?.research?.stopped?.bases ?? null}
               />
             )}
             <TuViaje

@@ -173,6 +173,33 @@ export function consultaDeLosElegidos(items: string[], p: Pedido = {}): string {
 ${detalles(m, m.filas)}`;
 }
 
+/**
+ * Un nombre que se puede buscar (16.6): letras, números, espacios y unos pocos signos de los nombres de los sitios, de
+ * dos a ochenta, sin comillas ni barras. Null si no: lo que no lo es no entra en ninguna consulta.
+ */
+export function nombreParaBuscar(crudo: string): string | null {
+  const nombre = crudo.replace(/\s+/g, " ").trim();
+  if (nombre.length < 2 || nombre.length > 80) return null;
+  return /^[\p{L}\p{N}\p{M} '’.,&()-]+$/u.test(nombre) ? nombre : null;
+}
+
+/**
+ * Lo que se llama así en una caja del mapa (16.6): lo que lleva ese nombre en su etiqueta o en otro de sus nombres, en
+ * cualquier idioma, lo más conocido antes. El nombre entra en la consulta solo si `nombreParaBuscar` lo deja.
+ */
+export function consultaPorNombre(c: Encuadre, nombre: string, p: Pedido = {}): string {
+  const m = mirar(c, { ...p, cuantos: Math.min(p.cuantos ?? 10, 10) });
+  const limpio = nombreParaBuscar(nombre);
+  if (limpio === null) throw new Error("el nombre no se puede buscar");
+  return `${CABEZA}
+  { SELECT DISTINCT ?item ?donde ?enlaces WHERE {
+${caja(c, "    ")}
+    ?item rdfs:label|skos:altLabel ?etiqueta . FILTER(CONTAINS(LCASE(STR(?etiqueta)), "${limpio.toLowerCase()}"))
+    ?item wikibase:sitelinks ?enlaces .
+  } ORDER BY DESC(?enlaces) LIMIT ${m.filas} }
+${detalles(m, m.filas)}`;
+}
+
 /** El lado más grande, en grados, de lo que se pide de una vez: una caja mayor se parte en trozos de este lado. */
 export const LADO_DE_UN_TROZO = 5;
 
@@ -492,6 +519,45 @@ export async function sitiosDe(caja: Encuadre, p: Pedido = {}, o: Salida = {}): 
     leerRaices(await pedir(`${WIKIDATA}?format=json&query=${encodeURIComponent(consulta)}`, o), raicesDe);
   }
   return clasificar(candidatos, raicesDe, p.cuantos ?? 120);
+}
+
+/** De unos candidatos, los que son un sitio que ver: de qué desciende cada clase, aparte y de cien en cien. */
+async function clasificados(candidatos: Candidato[], cuantos: number, o: Salida): Promise<Sitio[]> {
+  const clases = [...new Set(candidatos.flatMap((c) => c.clasesQ))].sort();
+  const raicesDe = new Map<string, string[]>();
+  for (let i = 0; i < clases.length; i += 100) {
+    const consulta = consultaDeRaices(clases.slice(i, i + 100));
+    leerRaices(await pedir(`${WIKIDATA}?format=json&query=${encodeURIComponent(consulta)}`, o), raicesDe);
+  }
+  return clasificar(candidatos, raicesDe, cuantos);
+}
+
+/**
+ * Los sitios que se llaman así en una caja del mapa (16.6), lo más conocido antes: lo que no es un sitio que ver (una
+ * empresa, una calle) no sale. Una caja grande se busca en su trozo del centro: lo que se busca por su nombre está
+ * cerca del destino.
+ */
+export async function sitiosPorNombre(
+  caja: Encuadre,
+  nombre: string,
+  p: Pedido = {},
+  o: Salida = {},
+): Promise<Sitio[]> {
+  const trozos = trozosDe(caja);
+  const c = trozos.length === 1 ? caja : centroDe(caja);
+  const candidatos = leerCandidatos(
+    await pedir(aWikidata(consultaPorNombre(c, nombre, p)), o),
+    new Date().toISOString(),
+  );
+  return clasificados(candidatos, p.cuantos ?? 10, o);
+}
+
+/** El trozo del centro de una caja grande, de un lado de trozo. */
+function centroDe(c: Encuadre): Encuadre {
+  const lat = (c.sur + c.norte) / 2;
+  const lon = (c.oeste + c.este) / 2;
+  const medio = LADO_DE_UN_TROZO / 2;
+  return { oeste: lon - medio, sur: lat - medio, este: lon + medio, norte: lat + medio };
 }
 
 /**

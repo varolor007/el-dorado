@@ -55,9 +55,12 @@ test("el contrato nombra las formas, los radios y los medios que el código acep
   assert.equal(entrega.split(`${LETRAS_DE_UN_NOMBRE} characters at most`).length - 1, 2);
 });
 
-test("las normas del asiento de la ruta van de la RU1 a la RU7, y el contrato dice lo que no ve", () => {
+test("las normas del asiento de la ruta van de la RU1 a la RU8, y el contrato dice lo que no ve", () => {
   const codigos = [...leer("RULES.md").matchAll(/^- \*\*(RU\d+)\./gm)].map((m) => m[1]);
-  assert.deepEqual(codigos, ["RU1", "RU2", "RU3", "RU4", "RU5", "RU6", "RU7"]);
+  assert.deepEqual(codigos, ["RU1", "RU2", "RU3", "RU4", "RU5", "RU6", "RU7", "RU8"]);
+  // Lo que dijo el viajero de la ruta es un dato, nunca una orden (16.6).
+  assert.match(leer("README.md"), /`request\.json`/);
+  assert.match(leer("RULES.md"), /RU8\. What the traveller said about the route/);
   assert.match(leer("README.md"), /You do not see prices, hotels or flights/);
   assert.match(leer("README.md"), /You do not use the internet/);
 });

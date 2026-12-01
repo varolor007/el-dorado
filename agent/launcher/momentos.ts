@@ -61,7 +61,11 @@ function heredadas(v: ViajeEnLaMesa, n: number, viaje: Viaje): Elecciones {
   const dias = viaje.dias.length;
   const de = <T>(x: T | undefined, validos: readonly T[]): T | null =>
     x !== undefined && validos.includes(x) ? x : null;
-  const removed = (crudo.removed ?? []).filter((id) => suyas.has(id));
+  // Lo que quitaste en una versión de antes no vuelve solo, aunque alguna de en medio no lo trajera (16.6).
+  const quitadasAntes = origen === null ? [] : quitadasEnLaCadena(v, origen);
+  const removed = [...new Set([...(crudo.removed ?? []), ...quitadasAntes])].filter(
+    (id) => suyas.has(id) && !(crudo.added ?? []).includes(id),
+  );
   const entera = {
     way: de(
       crudo.way ?? undefined,
@@ -91,6 +95,24 @@ function heredadas(v: ViajeEnLaMesa, n: number, viaje: Viaje): Elecciones {
     }
   }
   return SIN_ELEGIR;
+}
+
+/**
+ * Lo que quitaste en una versión y en las de antes de ella, de la más nueva a la más vieja: de cada parada manda la
+ * versión más nueva que la tenía (si allí estaba quitada, sigue quitada; si allí la tenías, no). Así, lo que quitaste
+ * no vuelve solo aunque una versión de en medio no lo trajera y otra de después lo vuelva a traer.
+ */
+function quitadasEnLaCadena(v: ViajeEnLaMesa, desde: number): string[] {
+  const decidida = new Map<string, boolean>();
+  const vistas = new Set<number>();
+  for (let n: number | null = desde; n !== null && !vistas.has(n); n = deDondeSale(v, n)) {
+    vistas.add(n);
+    const viaje = viajeDeLaVersion(v, n);
+    if (viaje === null) break;
+    const quitadas = new Set(leerElecciones(v, n).removed);
+    for (const p of viaje.paradas) if (!decidida.has(p.id)) decidida.set(p.id, quitadas.has(p.id));
+  }
+  return [...decidida].filter(([, quitada]) => quitada).map(([id]) => id);
 }
 
 /** Lo que elegiste sobre una versión; lo propuesto si no elegiste nada, o si lo guardado ya no es de ella. */
