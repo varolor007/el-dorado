@@ -8,9 +8,11 @@ import { entrar, registrarse, salir, useCuenta, type Fallo } from "../../../lib/
 import { TEXTOS } from "../../../lib/textos.ts";
 import { tuIa } from "../../../lib/tuIa.ts";
 import { useIdioma } from "../../../lib/usar.ts";
+import { usePantalla } from "../../../lib/usarChat.ts";
 
 export default function MiCuenta() {
   const t = TEXTOS[useIdioma()];
+  usePantalla(null, "account");
   const cuenta = useCuenta();
   const [nueva, setNueva] = useState(true);
   const [correo, setCorreo] = useState("");

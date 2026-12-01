@@ -3,7 +3,7 @@
 // Tu cuenta, vista desde el navegador: quién eres, y registrarte, entrar, salir y poner tu clave de IA. Todo pasa
 // por la web hasta la casa; aquí no se guarda nada, y la sesión va en una cookie que este código no puede leer.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { grabadoQueVale } from "./grabado.ts";
 import type { Grabado } from "./usar.ts";
 
@@ -124,10 +124,13 @@ export function useMisViajes(): ResumenDeViaje[] | undefined {
  * Un viaje tuyo que ya está en el mapa, traído de la casa, con la misma forma que el grabado: las pantallas no
  * distinguen uno de otro. `undefined` mientras llega; `null` si no lo hay, no es tuyo o no tiene la forma de hoy.
  */
-export function useViajeDeLaCasa(id: string | null): Grabado | null | undefined {
+export function useViajeDeLaCasa(id: string | null, version: number | null = null): Grabado | null | undefined {
   const [viaje, setViaje] = useState<Grabado | null | undefined>(undefined);
+  // Con otra versión (una acción del chat la cambió), se pide otra vez sin quitar la de antes mientras llega.
+  const antes = useRef(id);
   useEffect(() => {
-    setViaje(undefined);
+    if (antes.current !== id) setViaje(undefined);
+    antes.current = id;
     if (id === null) return;
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return setViaje(null);
     let vivo = true;
@@ -137,7 +140,7 @@ export function useViajeDeLaCasa(id: string | null): Grabado | null | undefined 
     return () => {
       vivo = false;
     };
-  }, [id]);
+  }, [id, version]);
   return viaje;
 }
 
