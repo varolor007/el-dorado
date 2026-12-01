@@ -8,8 +8,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CAPTURA } from "../../../agent/data/tuyo.ts";
-import type { Alojamiento, MediaDelTransporte } from "../../../agent/output/viaje.ts";
+import type { Alojamiento, MediaDelTransporte, Viaje } from "../../../agent/output/viaje.ts";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
+import { esDeVariasBases, porBasesDe } from "../lib/bases.ts";
 import { comoQuedaLaLectura, cuerpoDeLaLectura, type LecturaEnLaWeb } from "../lib/chat.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
 import { diaCorto, dinero, gastoDeIA } from "../lib/formato.ts";
@@ -47,9 +48,17 @@ export function MarcaTuya({ t, idioma, a }: Comun & { a: Alojamiento }) {
 
 type Candidato = { id: string; name: string; stars: number | null; score: number | null; km: number };
 
-/** Añadir uno que has encontrado: lo buscas por su nombre o su enlace, eliges, ves lo que cuesta y das tu botón. */
-export function UnoTuyo({ t, idioma, id }: Comun & { id: string }) {
+/**
+ * Añadir uno que has encontrado: lo buscas por su nombre o su enlace, eliges, ves lo que cuesta y das tu botón. Con
+ * varias bases (15.7), dices en qué base va: de partida, la más cercana a donde está, que elige la casa al añadirlo;
+ * si eliges otra, se busca alrededor de esa y entra en ella. Las demás bases no se tocan.
+ */
+export function UnoTuyo({ t, idioma, id, viaje }: Comun & { id: string; viaje?: Viaje }) {
   const x = t.tuyo;
+  const bases = viaje !== undefined && esDeVariasBases(viaje) ? porBasesDe(viaje).bases : [];
+  // La base que dices; null: la más cercana a donde está.
+  const [base, setBase] = useState<string | null>(null);
+  const conSuBase = base === null ? {} : { base };
   const [texto, setTexto] = useState("");
   const [buscado, setBuscado] = useState<string | null>(null);
   const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
@@ -64,7 +73,7 @@ export function UnoTuyo({ t, idioma, id }: Comun & { id: string }) {
     setCandidatos(null);
     setElegido(null);
     setImpacto(null);
-    const r = await pideALaCasa("POST", `viajes/${id}/alojamiento/encontrar`, { lodging: texto });
+    const r = await pideALaCasa("POST", `viajes/${id}/alojamiento/encontrar`, { lodging: texto, ...conSuBase });
     setEstado("nada");
     if (r.estado !== 200) return setFallo(error(r));
     const lista = r.cuerpo.candidates as Candidato[];
@@ -80,7 +89,11 @@ export function UnoTuyo({ t, idioma, id }: Comun & { id: string }) {
   };
   const anadir = async (): Promise<void> => {
     setEstado("mandando");
-    const r = await pideALaCasa("POST", `viajes/${id}/alojamiento/tuyo`, { lodging: texto, choice: elegido });
+    const r = await pideALaCasa("POST", `viajes/${id}/alojamiento/tuyo`, {
+      lodging: texto,
+      choice: elegido,
+      ...conSuBase,
+    });
     if (r.estado === 202) {
       setEstado("hecho");
       setImpacto(null);
@@ -94,6 +107,30 @@ export function UnoTuyo({ t, idioma, id }: Comun & { id: string }) {
     <div className="grupo">
       <h2 className="titulo">{x.alojamientoTitulo}</h2>
       <p className="suave">{x.alojamientoSub}</p>
+      {bases.length > 1 && (
+        <label className="buscar__campo buscar__campo--ancho">
+          <span className="rotulo">{x.enQueBase}</span>
+          <select
+            className="toque"
+            value={base ?? ""}
+            onChange={(e) => {
+              // Otra base es otra búsqueda: lo de antes se olvida.
+              setBase(e.target.value === "" ? null : e.target.value);
+              setCandidatos(null);
+              setElegido(null);
+              setImpacto(null);
+            }}
+          >
+            <option value="">{x.porDondeEsta}</option>
+            {bases.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.nombre}
+              </option>
+            ))}
+          </select>
+          <span className="dato">{x.lasDemas}</span>
+        </label>
+      )}
       <form
         className="tuyo__busca"
         onSubmit={(e) => {

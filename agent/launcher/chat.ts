@@ -281,8 +281,14 @@ async function materialDelChat(
     if (typeof idioma === "string" && /^[a-z]{2}$/.test(idioma)) idiomaDelViaje = idioma;
     piezas.push(pieza("trip.json", { id: p.viaje, ...(estado ?? {}) }));
     piezas.push(pieza("waiting.json", await leido(acciones, "waiting_for_you", quien, p.viaje)));
-    const piezasDelViaje = await leido(acciones, "pieces", quien, p.viaje);
-    if (piezasDelViaje !== null) piezas.push(pieza("pieces.json", piezasDelViaje));
+    const piezasDelViaje = (await leido(acciones, "pieces", quien, p.viaje)) as Record<string, unknown> | null;
+    if (piezasDelViaje !== null) {
+      // Con varias bases, cada base en su archivo, en datos (arreglo del bloque 15): su id, su nombre, sus fechas y
+      // su alojamiento. Con una base, como siempre.
+      const { bases, ...lasPiezas } = piezasDelViaje;
+      piezas.push(pieza("pieces.json", lasPiezas));
+      if (Array.isArray(bases) && bases.length > 1) piezas.push(pieza("bases.json", { bases }));
+    }
   }
   // El idioma de lo que escribió antes en este chat, si se ve: la cuenta no guarda ninguno.
   const antes = turnosDe(chat)
@@ -402,6 +408,7 @@ const DE_LOS_DATOS = new Set([
   "trip.json",
   "waiting.json",
   "pieces.json",
+  "bases.json",
 ]);
 
 /** Las monedas de unos datos, por su código: las de sus campos de moneda, y el dólar si hay un gasto en «usd». */

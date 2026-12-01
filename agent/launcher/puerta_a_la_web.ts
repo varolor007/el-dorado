@@ -110,8 +110,10 @@ import {
   guardarElecciones,
   huellaDelViaje,
   leerElecciones,
+  basesParaElConductor,
   nombresDelViaje,
   versionesDe,
+  viajeDeLaVersion,
 } from "./momentos.ts";
 import { CLASES_DE_CAMBIO, type ClaseDeCambio } from "../data/momentos.ts";
 import { EleccionQueNoVale, paraElCierre } from "../scripts/elecciones.ts";
@@ -168,6 +170,7 @@ import { CAMBIOS_DE_ALOJAMIENTO, PREGUNTA } from "../data/alojamiento.ts";
 import {
   comprobarGustos,
   comprobarPedido,
+  comprobarPedidoEnTodas,
   conLoPedidoDeAntes,
   conTuAlojamiento,
   PedidoQueNoVale,
@@ -207,7 +210,8 @@ import { cartasDelViaje } from "./carrusel.ts";
 import { guardarJson } from "./mesa.ts";
 import { cerrarLoCortadoDeLaMesa, gastoDe, trabajosDe } from "./trabajos.ts";
 import { leerVivo } from "./vivo.ts";
-import { ACCIONES, LETRAS_DEL_NOMBRE_DEL_SITIO, MOTORES, type Accion } from "../data/acciones.ts";
+import { ACCIONES, LETRAS_DEL_NOMBRE_DEL_SITIO, MOTORES, TODAS_LAS_BASES, type Accion } from "../data/acciones.ts";
+import { MIRADOS_EN_EL_VIAJE, MIRADOS_POR_BASE } from "../data/bases.ts";
 import { ALOJAMIENTOS_TUYOS, BUSQUEDAS_DE_LO_TUYO, CAPTURA, PESO_DE_LA_CAPTURA } from "../data/tuyo.ts";
 import { abrirConElTuyo, buscarElTuyo, FalloDeLoTuyo, impactoDeUnTuyo, prepararElTuyo } from "./tuyo.ts";
 import {
@@ -1500,9 +1504,22 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const viaje = leerVersion(v)?.viaje as Viaje | undefined;
     if (viaje === undefined) throw NO_HAY();
     const dado = objeto(cuerpo) ? cuerpo : {};
+    const { bases } = porBasesDe(viaje);
     try {
-      // Con varias bases (15.7), lo que se busca otra vez es de una base: la que dice la web.
-      return { pedido: comprobarPedido(dado.search, viaje.destino.punto, porBasesDe(viaje).bases), dado };
+      // Con varias bases (15.7), lo que se busca otra vez es de una base: la que dice la web, dentro de lo que se
+      // busca, o el conductor, al lado (arreglo del bloque 15); si van las dos, la misma.
+      let search = dado.search;
+      if (dado.base !== undefined && dado.base !== null) {
+        if (!objeto(search)) throw new PedidoQueNoVale("search");
+        if (search.base != null && search.base !== dado.base) throw new PedidoQueNoVale("base");
+        search = { ...search, base: dado.base };
+      }
+      // En todas a la vez, solo con las palabras del viajero que lo piden: así lo deja el conductor, con su cita.
+      if (bases.length > 1 && objeto(search) && search.base === TODAS_LAS_BASES) {
+        if (typeof dado.said !== "string" || dado.said.trim() === "") throw new PedidoQueNoVale("said");
+        return { pedido: comprobarPedidoEnTodas(search), dado, bases };
+      }
+      return { pedido: comprobarPedido(search, viaje.destino.punto, bases), dado, bases };
     } catch (error) {
       if (error instanceof PedidoQueNoVale) throw new Fallo(400, "bad_search", { field: error.message });
       throw error;
@@ -1534,9 +1551,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       // Con varias bases, lo pedido para esta base se junta con lo pedido antes para las demás (15.7).
       const deLaVersion = leerVersion(v)?.viaje as Viaje | undefined;
       const varias = deLaVersion !== undefined && porBasesDe(deLaVersion).bases.length > 1;
+      const ids = porBasesDe(deLaVersion ?? ({} as Viaje)).bases.map((b) => b.id);
       hecho = rehacer(v, {
         clases,
-        pedido: { [DEL_ALOJAMIENTO]: conLoPedidoDeAntes(pedido, pedidoDeLaVersion(v), varias) },
+        pedido: { [DEL_ALOJAMIENTO]: conLoPedidoDeAntes(pedido, pedidoDeLaVersion(v), varias, ids) },
         cuando: hoy(),
       });
     } catch (error) {
@@ -2453,7 +2471,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       const v = suViaje(p);
       const piezas = estadoDelViaje(v, hoy());
       if (piezas === null) throw NO_HAY();
-      return { estado: 200, cuerpo: { version: v.ficha.version, pieces: piezas } };
+      // Con varias bases, cada una en datos: para que el conductor sepa de qué base le hablan (arreglo del bloque 15).
+      const bases = basesParaElConductor(v);
+      return {
+        estado: 200,
+        cuerpo: { version: v.ficha.version, pieces: piezas, ...(bases.length > 0 ? { bases } : {}) },
+      };
     },
     impact: elImpacto,
     change_form: paraCambiar,
@@ -2509,12 +2532,15 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     },
     other_lodging: (p) => {
       const v = suViaje(p);
-      const { pedido } = elPedidoDelAlojamiento(v, p.cuerpo);
+      const { pedido, bases } = elPedidoDelAlojamiento(v, p.cuerpo);
+      // Lo que costaría mirar: en una base, los nuevos de esa base; en todas, los de cada una, con el tope del viaje.
+      const nuevos = pedido.todas === true ? Math.min(bases.length * MIRADOS_POR_BASE, MIRADOS_EN_EL_VIAJE) : undefined;
       const imp = impactoDelAlojamiento(
         pedido,
         gastoPorAsiento(p.dueno, o.mesa),
         gastoDeUnaMirada(p.dueno, o.mesa),
         tusGustosDePartida(v),
+        nuevos,
       );
       return { gasta: true, impacto: { ...imp } };
     },
@@ -2683,6 +2709,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     huellaDe: (p) => {
       const v = elViajeDeLaAccion(p);
       return v === null ? null : huellaDelViaje(v);
+    },
+    bases: (p) => {
+      if (p.partes[0] !== "viajes") return [];
+      const viaje = viajeDeLaVersion(suViaje(p));
+      const bases = viaje === null ? [] : porBasesDe(viaje).bases;
+      return bases.length > 1 ? bases.map((b) => ({ id: b.id, nombre: b.nombre })) : [];
     },
     nombres: (p) => {
       const v = elViajeDeLaAccion(p);

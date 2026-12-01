@@ -18,6 +18,8 @@ export type LoQueVe = {
   waiting: Objeto | null;
   returned: Objeto | null;
   done: Objeto[] | null;
+  /** Las bases de un viaje de varias bases (arreglo del bloque 15), o null. */
+  bases: Objeto | null;
   /** Los archivos de lo alto de `in/`. */
   piezas: string[];
   /** Todo su material, tal cual. */
@@ -60,6 +62,7 @@ export function conductorDeMentira(
       waiting: lee(dentro, "waiting.json"),
       returned: lee(dentro, "returned.json"),
       done: lee(dentro, "done.json"),
+      bases: lee(dentro, "bases.json"),
       piezas,
       texto,
     };

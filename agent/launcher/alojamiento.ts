@@ -357,6 +357,7 @@ export function impactoDelAlojamiento(
   estimado: EstimadoPorAsiento,
   porMirada: number | null,
   dePartida: GustoMarcado[] = [],
+  nuevos = NUEVOS_QUE_SE_MIRAN,
 ): ImpactoDelAlojamiento {
   const clases = clasesDelPedido(p, dePartida);
   const busca = clases.includes("lodging");
@@ -364,12 +365,12 @@ export function impactoDelAlojamiento(
   delete conMiradas[ASIENTO];
   if (porMirada !== null)
     conMiradas[ASIENTO] = {
-      usd: porMirada * NUEVOS_QUE_SE_MIRAN,
+      usd: porMirada * nuevos,
       de: estimado[ASIENTO]?.de ?? 1,
     };
   return {
     impact: impactoDe(clases, conMiradas),
-    looks: { at_most: busca ? NUEVOS_QUE_SE_MIRAN : 0, each_usd: porMirada },
+    looks: { at_most: busca ? nuevos : 0, each_usd: porMirada },
   };
 }
 
