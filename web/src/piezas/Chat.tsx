@@ -12,10 +12,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
 import {
+  clavesDeCara,
   comoEstaElBoton,
   conMapa,
   costeDelBoton,
   dondeSeVe,
+  esperaTuBoton,
   LETRAS_DE_UN_MENSAJE,
   type AccionDelChat,
   type LineaPedida,
@@ -65,6 +67,7 @@ function LoQueCostaria({ t, idioma, impacto }: Comun & { impacto: Record<string,
 /** Un valor de lo pedido, en palabras: su nombre si la casa lo sabe; una lista, separada por comas. */
 const valorDe = (l: LineaPedida, c: Textos["chat"]): string =>
   l.name ??
+  (l.field === "screenshot" && typeof l.value === "number" ? c.laCaptura(l.value) : null) ??
   (Array.isArray(l.value)
     ? l.value.map((v) => String(v)).join(", ")
     : typeof l.value === "boolean"
@@ -186,10 +189,11 @@ function LaAccion({
         <span>{nombre}</span>
       </span>
       {b !== null && <LoPedido c={c} asked={b.asked} />}
-      {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
+      {/* Para cuántos es el precio va con lo que va a hacer, antes de lo que cuesta. */}
       {b !== null && como === "vale" && a.key === "add_own_flight" && trip !== null && (
         <ParaCuantos t={t} idioma={idioma} id={trip} valor={paraCuantos} alCambiar={setParaCuantos} />
       )}
+      {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
       {como === "pulsado" ? (
         <p className="dato chat__pulsado">{c.pulsado}</p>
       ) : como === "usado" ? (
@@ -234,11 +238,13 @@ function ElMensaje({
   alPulsar: (boton: string, mas?: { price_for: number | null }) => void;
 }) {
   const c = t.chat;
-  // Si el texto no llega, la web lo dice con sus palabras, por sus claves.
+  // Si el texto no llega, la web lo dice con sus palabras, por sus claves: si alguna acción espera tu botón, que lo
+  // necesita, que es lo normal; que lo escrito no pasó su comprobación, solo si no (`clavesDeCara`).
+  const claves = clavesDeCara(m);
   const dicho =
     m.text ??
-    (m.keys.length > 0
-      ? m.keys.map((k) => c.claves[k] ?? c.sinPalabras).filter((x, i, xs) => xs.indexOf(x) === i)
+    (claves.length > 0
+      ? claves.map((k) => c.claves[k] ?? c.sinPalabras).filter((x, i, xs) => xs.indexOf(x) === i)
       : [c.sinPalabras]
     ).join(" ");
   return (
@@ -295,10 +301,12 @@ export function Chat() {
     return () => clearInterval(r);
   }, [abierto]);
   const cuantos = chat.hablado?.messages.length ?? 0;
+  // Si tu botón espera, o pasas tu captura: en el móvil, la hoja crece mientras tanto (`esperaTuBoton`).
+  const conBoton = conIa && esperaTuBoton(chat.hablado, ahora, pulsados);
   useEffect(() => {
     const l = lista.current;
     if (l !== null) l.scrollTop = l.scrollHeight;
-  }, [cuantos, chat.trabajando, abierto]);
+  }, [cuantos, chat.trabajando, abierto, conBoton]);
   // En una pantalla ancha, al abrir, se puede escribir ya; en el móvil no, que el teclado taparía lo que miras.
   useEffect(() => {
     if (abierto && conIa && window.matchMedia("(min-width: 861px)").matches)
@@ -355,7 +363,12 @@ export function Chat() {
     );
 
   return (
-    <div className="chat" data-abierto="true" data-mapa={conMapa(delante?.at ?? null)}>
+    <div
+      className="chat"
+      data-abierto="true"
+      data-mapa={conMapa(delante?.at ?? null)}
+      data-crece={conBoton || (trip !== null && conCaptura)}
+    >
       <section id="el-chat" className="chat__hoja" aria-label={c.abrir}>
         <header className="chat__cabecera">
           <span className="marca__sol" aria-hidden="true" />

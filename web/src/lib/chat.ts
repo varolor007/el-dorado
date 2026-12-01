@@ -354,3 +354,80 @@ export function cuerpoDeLaLectura(
 ): { screenshot: number; price_for: number | null } {
   return { screenshot, price_for: paraCuantos };
 }
+
+/**
+ * Las claves de un mensaje sin texto, como se dicen (16.4, 1-dic). Desde el arreglo de las palabras, la frase que el
+ * conductor escribió antes de hacer sus acciones no se enseña si alguna no quedó hecha, y la casa manda
+ * `words_not_shown`: eso pasa en casi cada mensaje que gasta o que cambia tu viaje, y es lo normal. La web lo
+ * distingue por el estado de las acciones del mensaje: si alguna espera tu botón, que lo necesita (`needs_button`);
+ * si ninguna lo espera y alguna no se hizo, que no se hizo y por qué (`refused`); y solo sin ninguna de las dos, que lo
+ * escrito no pasó su comprobación. Las demás claves, tal cual.
+ */
+export function clavesDeCara(m: Pick<Mensaje, "text" | "keys" | "actions">): string[] {
+  if (m.text !== null) return [];
+  const espera = m.actions.some((a) => a.state === "your_button");
+  const rechazada = m.actions.some((a) => a.state === "refused");
+  const claves = m.keys.map((k) =>
+    k !== "words_not_shown" ? k : espera ? "needs_button" : rechazada ? "refused" : "words_not_shown",
+  );
+  return claves.filter((k, i) => claves.indexOf(k) === i);
+}
+
+/** Por qué una captura leída y que casaba no entró en tu viaje (`not_in`, de la casa). */
+export const NO_ENTRO_EN_LA_WEB = [
+  "trip_changed",
+  "not_on_map",
+  "too_many_versions",
+  "nothing_to_redo",
+  "unclear",
+  "house",
+] as const;
+
+/** Lo que la web lee de la última captura de tu vuelo (`GET viajes/<id>/transporte/tuyo`, su `reading`). */
+export type LecturaEnLaWeb = {
+  screenshot: number;
+  state: "uploaded" | "working" | "stopped" | "no_fit" | "in_trip" | "not_in_trip";
+  read: { text_asks_something: boolean } | null;
+  why_not: string[];
+  not_in?: string | null;
+  can_ask_again?: boolean;
+};
+
+/**
+ * Qué se enseña de la lectura de tu captura (16.5): su frase, por su estado (y, si casó y no entró, por su `not_in`), y
+ * si va el botón de pedirla otra vez, que solo va cuando la casa dice que se puede (`can_ask_again`). Al abrir la
+ * pieza (`alAbrir`), solo lo que aún te toca: lo que se está leyendo, lo que se paró y lo que no entró; lo que entró ya
+ * está en tu viaje, y lo que no casaba se dijo al leerlo.
+ */
+export function comoQuedaLaLectura(
+  l: LecturaEnLaWeb | null,
+  alAbrir: boolean,
+): { frase: "leida" | "no_casa" | "paro" | "no_entro" | "leyendo" | null; noEntro: string | null; otraVez: boolean } {
+  const nada = { frase: null, noEntro: null, otraVez: false } as const;
+  if (l === null || l.state === "uploaded") return nada;
+  if (alAbrir && (l.state === "in_trip" || l.state === "no_fit")) return nada;
+  const otraVez = l.can_ask_again === true;
+  if (l.state === "working") return { frase: "leyendo", noEntro: null, otraVez: false };
+  if (l.state === "in_trip") return { frase: "leida", noEntro: null, otraVez: false };
+  if (l.state === "no_fit") return { frase: "no_casa", noEntro: null, otraVez };
+  if (l.state === "not_in_trip") return { frase: "no_entro", noEntro: l.not_in ?? "house", otraVez };
+  return { frase: "paro", noEntro: null, otraVez };
+}
+
+/**
+ * Si el último mensaje de El Dorado tiene un botón tuyo que aún vale (16.4, 1-dic). En el móvil, mientras espera, la
+ * hoja del chat crece hasta abajo: el mensaje y su botón caben sin buscarlos; al pulsarlo o caducar, vuelve a su sitio.
+ */
+export function esperaTuBoton(
+  h: Pick<LoHablado, "messages" | "alive"> | null | undefined,
+  ahora: number,
+  pulsados: ReadonlySet<string>,
+): boolean {
+  const ultimo = h?.messages.at(-1);
+  if (ultimo === undefined || ultimo.who !== "dorado") return false;
+  return ultimo.actions.some(
+    (a) =>
+      a.state === "your_button" &&
+      comoEstaElBoton(a.button, ahora, h?.alive ?? null, a.button !== null && pulsados.has(a.button.id)) === "vale",
+  );
+}

@@ -3378,6 +3378,14 @@ select.toque {
     bottom: calc(50dvh + 8px);
     height: auto;
   }
+  /* Con un botón tuyo esperando, o tu captura abierta, la hoja crece hasta abajo y tapa un rato la del viaje: el
+     mensaje y su botón caben sin buscarlos. Al pulsarlo, al caducar o al cerrar la captura, vuelve a su sitio. */
+  .chat[data-crece="true"] .chat__hoja,
+  .chat[data-mapa="true"][data-crece="true"] .chat__hoja {
+    top: max(8px, env(safe-area-inset-top, 0px));
+    bottom: 8px;
+    height: auto;
+  }
   .chat__cabecera {
     padding: 10px 10px 8px 16px;
   }

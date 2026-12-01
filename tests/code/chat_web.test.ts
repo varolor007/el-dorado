@@ -5,19 +5,26 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACCIONES } from "../../agent/data/acciones.ts";
 import { CLAVES_DEL_CHAT } from "../../agent/data/chat.ts";
+import { NO_ENTRO } from "../../agent/launcher/captura.ts";
 import {
   caducado,
+  clavesDeCara,
+  comoQuedaLaLectura,
   cambiaElViaje,
   CLAVES_DE_PANTALLA,
   conMapa,
   dondeSeVe,
+  esperaTuBoton,
   hechasQueCambian,
   LETRAS_DE_UN_MENSAJE,
   loHabladoQueVale,
   loQueMandas,
+  NO_ENTRO_EN_LA_WEB,
   pantallaDelPlan,
   rutaDeLoHablado,
   type EnElPlan,
+  type LecturaEnLaWeb,
+  type Mensaje,
 } from "../../web/src/lib/chat.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
 
@@ -198,4 +205,87 @@ test("cada clave que manda la casa del chat tiene su frase en la web, en cada id
   for (const idioma of IDIOMAS)
     for (const clave of CLAVES_DEL_CHAT)
       assert.ok((TEXTOS[idioma].chat.claves[clave] ?? "").length > 0, `falta la frase de «${clave}» en ${idioma}`);
+});
+
+// ---------- los flecos de la web del bloque 16 (1-dic)
+
+test("un mensaje sin texto con un botón esperando dice que lo necesita, no que lo escrito no pasó", () => {
+  const boton = { key: "change_dates", state: "your_button" as const, why: null, button: null };
+  const rechazada = { key: "add_sight", state: "refused" as const, why: "not_now", button: null };
+  const hecha = { key: "trip_state", state: "done" as const, why: null, button: null };
+  const sin = (actions: Mensaje["actions"], keys = ["words_not_shown"]) => ({ text: null, keys, actions });
+  assert.deepEqual(clavesDeCara(sin([boton])), ["needs_button"]);
+  assert.deepEqual(clavesDeCara(sin([hecha, boton, rechazada])), ["needs_button"]);
+  assert.deepEqual(clavesDeCara(sin([rechazada])), ["refused"]);
+  // Solo sin nada esperando ni rechazado, lo escrito no pasó su comprobación.
+  assert.deepEqual(clavesDeCara(sin([hecha])), ["words_not_shown"]);
+  assert.deepEqual(clavesDeCara(sin([])), ["words_not_shown"]);
+  // Las demás claves, tal cual; con texto, ninguna.
+  assert.deepEqual(clavesDeCara(sin([boton], ["no_answer"])), ["no_answer"]);
+  assert.deepEqual(clavesDeCara({ text: "Hola.", keys: [], actions: [boton] }), []);
+  for (const idioma of IDIOMAS) {
+    const c = TEXTOS[idioma].chat.claves;
+    assert.notEqual(c.needs_button, c.words_not_shown);
+    assert.ok(!/comprobaci|check/i.test(c.needs_button), "la del botón no habla de un fallo");
+  }
+});
+
+test("una captura leída que no entró dice por qué, por cada motivo de la casa y en cada idioma", () => {
+  assert.deepEqual([...NO_ENTRO_EN_LA_WEB], [...NO_ENTRO]);
+  for (const idioma of IDIOMAS) {
+    const x = TEXTOS[idioma].tuyo;
+    const frases = NO_ENTRO.map((k) => x.porQueNoEntro[k] ?? "");
+    for (const [i, f] of frases.entries()) assert.ok(f.length > 0, `falta «${NO_ENTRO[i]}» en ${idioma}`);
+    assert.equal(new Set(frases).size, frases.length, "una frase por motivo");
+    assert.ok(x.otraVez.length > 0 && x.otraVezGasta.length > 0);
+    for (const f of [...frases, x.noEntro, x.paroOtraVez, x.otraVez, x.otraVezGasta])
+      assert.ok(!/\bla casa\b|\bthe house\b|[\u2014\u00b7\u2026]/i.test(f), f);
+  }
+  const l = (o: Partial<LecturaEnLaWeb>): LecturaEnLaWeb => ({
+    screenshot: 2,
+    state: "not_in_trip",
+    read: null,
+    why_not: [],
+    not_in: "trip_changed",
+    can_ask_again: false,
+    ...o,
+  });
+  assert.deepEqual(comoQuedaLaLectura(l({}), true), { frase: "no_entro", noEntro: "trip_changed", otraVez: false });
+  assert.equal(comoQuedaLaLectura(l({ not_in: null }), false).noEntro, "house");
+  // El botón de pedirla otra vez, solo cuando la casa dice que se puede.
+  assert.deepEqual(comoQuedaLaLectura(l({ state: "stopped", can_ask_again: true }), true), {
+    frase: "paro",
+    noEntro: null,
+    otraVez: true,
+  });
+  assert.equal(comoQuedaLaLectura(l({ state: "stopped" }), false).otraVez, false);
+  assert.equal(comoQuedaLaLectura(l({ state: "working", can_ask_again: true }), true).otraVez, false);
+  // Al abrir, lo que ya entró o no casaba no se repite; al leerla, sí.
+  assert.equal(comoQuedaLaLectura(l({ state: "in_trip" }), true).frase, null);
+  assert.equal(comoQuedaLaLectura(l({ state: "no_fit" }), true).frase, null);
+  assert.equal(comoQuedaLaLectura(l({ state: "in_trip" }), false).frase, "leida");
+  assert.equal(comoQuedaLaLectura(l({ state: "uploaded" }), false).frase, null);
+  assert.equal(comoQuedaLaLectura(null, false).frase, null);
+});
+
+test("con un botón tuyo que aún vale en el último mensaje, la hoja del chat crece; pulsado o caducado, no", () => {
+  const ahora = Date.parse("2031-01-02T10:00:00Z");
+  const boton = { id: "b-1", expires: "2031-01-02T11:00:00Z", impact: {}, asked: [] };
+  const conBoton = (who: "you" | "dorado" = "dorado"): Mensaje => ({
+    n: 2,
+    who,
+    at: "2031-01-02T10:00:00Z",
+    text: null,
+    keys: ["words_not_shown"],
+    actions: [{ key: "add_own_flight", state: "your_button", why: null, button: boton as never }],
+  });
+  const h = (m: Mensaje[], alive: ReadonlySet<string> | null = null) => ({ messages: m, alive });
+  assert.equal(esperaTuBoton(h([conBoton()]), ahora, new Set()), true);
+  assert.equal(esperaTuBoton(h([conBoton()]), ahora, new Set(["b-1"])), false, "pulsado");
+  assert.equal(esperaTuBoton(h([conBoton()], new Set()), ahora, new Set()), false, "usado");
+  assert.equal(esperaTuBoton(h([conBoton()]), Date.parse("2031-01-02T12:00:00Z"), new Set()), false, "caducado");
+  assert.equal(esperaTuBoton(h([conBoton(), { ...conBoton("you"), actions: [] }]), ahora, new Set()), false);
+  assert.equal(esperaTuBoton(null, ahora, new Set()), false);
+  // Cuál de tus capturas lee el botón se dice por su número, no como una cifra suelta.
+  for (const idioma of IDIOMAS) assert.match(TEXTOS[idioma].chat.laCaptura(3), /3/);
 });

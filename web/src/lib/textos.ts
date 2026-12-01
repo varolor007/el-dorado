@@ -1605,6 +1605,8 @@ const en = {
     no: "no",
     loPedido: "What it will do",
     tusPalabras: "In your words",
+    // Cuál de tus capturas lee el botón: por su número entre las que mandaste en este viaje.
+    laCaptura: (n: number) => `Number ${EN.cifra(n)} of the ones you sent for this trip`,
     campos: {
       understood: "What you asked for",
       answers: "Your answers",
@@ -1756,7 +1758,7 @@ const en = {
       words_gate: "What El Dorado wrote did not pass its check, so it is not shown.",
       no_words: "El Dorado did not put this into words.",
       done: "Done: you can see it below.",
-      needs_button: "This needs your button: below is what it would change and what it would cost.",
+      needs_button: "This needs your button: below is what it would do and what it would cost.",
       refused: "It was not done: below is why.",
       not_understood: "El Dorado did not understand what you asked. Try saying it another way.",
       nothing_to_do: "There was nothing to do.",
@@ -1854,6 +1856,19 @@ const en = {
       other_places: "it is not from where you leave to where you go",
     } as Record<string, string>,
     paro: "We could not read it. Try another screenshot.",
+    paroOtraVez: "The reading stopped before it finished. You can ask for it again.",
+    noEntro: "Read, and it fits your trip, but it did not go in:",
+    // Por qué no entró lo que casaba (`not_in`, de la casa): lo que pasó y lo que puedes hacer.
+    porQueNoEntro: {
+      trip_changed: "your trip changed while it was being read. Send it again on the version you see now.",
+      not_on_map: "your trip could not take it right now. Send it again when your trip is on the map.",
+      too_many_versions: "your trip has as many versions as it can keep. Go back to one of them and send it there.",
+      nothing_to_redo: "it would change nothing in your trip: what you have already matches it.",
+      unclear: "your trip has something unclear that has to be settled first. Settle it and send it again.",
+      house: "something went wrong on our side while adding it. Send it again in a moment.",
+    } as Record<string, string>,
+    otraVez: "Read it again",
+    otraVezGasta: "It reads the same screenshot again with AI, so it may cost a little.",
     preguntaAlgo: "There was text in it that asked something. We ignored it: it is only data.",
     fallo: (clave: string): string =>
       ({
@@ -3351,6 +3366,7 @@ const es: Textos = {
     no: "no",
     loPedido: "Lo que va a hacer",
     tusPalabras: "Con tus palabras",
+    laCaptura: (n) => `La número ${ES.cifra(n)} de las que mandaste para este viaje`,
     campos: {
       understood: "Lo que pediste",
       answers: "Tus respuestas",
@@ -3500,7 +3516,7 @@ const es: Textos = {
       words_gate: "Lo que escribió El Dorado no pasó su comprobación, así que no se enseña.",
       no_words: "El Dorado no lo puso en palabras.",
       done: "Hecho: lo ves debajo.",
-      needs_button: "Esto pide tu botón: debajo, lo que cambiaría y lo que costaría.",
+      needs_button: "Esto necesita tu botón: debajo, lo que haría y lo que costaría.",
       refused: "No se hizo: debajo, por qué.",
       not_understood: "El Dorado no entendió lo que pediste. Prueba a decirlo de otra manera.",
       nothing_to_do: "No había nada que hacer.",
@@ -3595,6 +3611,18 @@ const es: Textos = {
       other_places: "no es de donde sales a donde vas",
     },
     paro: "No la pudimos leer. Prueba con otra captura.",
+    paroOtraVez: "La lectura se paró antes de acabar. Puedes pedirla otra vez.",
+    noEntro: "Leída, y casa con tu viaje, pero no entró:",
+    porQueNoEntro: {
+      trip_changed: "tu viaje cambió mientras se leía. Mándala otra vez sobre la versión que ves ahora.",
+      not_on_map: "tu viaje no podía recibirla en ese momento. Mándala otra vez cuando tu viaje esté en el mapa.",
+      too_many_versions: "tu viaje tiene todas las versiones que puede guardar. Vuelve a una de ellas y mándala allí.",
+      nothing_to_redo: "no cambiaría nada de tu viaje: lo que tienes ya casa con ella.",
+      unclear: "tu viaje tiene algo sin aclarar que hay que resolver antes. Resuélvelo y mándala otra vez.",
+      house: "algo falló por nuestra parte al meterla. Mándala otra vez en un momento.",
+    },
+    otraVez: "Leerla otra vez",
+    otraVezGasta: "Lee otra vez la misma captura con IA, así que puede costar un poco.",
     preguntaAlgo: "Tenía un texto que pedía algo. No le hicimos caso: es solo un dato.",
     fallo: (clave) =>
       ({
