@@ -22,13 +22,15 @@ Al juntar el alojamiento con las actividades, lo común ganó una sola manera de
 `mismoGrupo`); y el precio del alojamiento suelto se pide a cien como mucho (`ALOJAMIENTO_SUELTO.precios`). Sabido:
 «suele costar» enseña lo más que puede costar; las tandas de entradas a la vez no se ven con el caso inventado; el
 alojamiento mira de uno en uno. Del PM: si los gustos del alojamiento cuentan para pasar a un viaje. Lo siguiente: sus
-tres adversarios (sobre `git diff 627ac92..HEAD`) ya han mirado, sin bloqueantes (17.5). Sus arreglos, en obra en tres
-ramas: `claude/eldorado-17-arreglos-casa` (lo común, el techo con tandas a la vez, la caja sin tope, lo que costaría),
-`claude/eldorado-17-arreglos-web` (el carrusel en la espera de qué ver, los gustos al viaje, las claves sin frase) y
-`claude/eldorado-17-arreglos-conductor` (el sitio por su nombre con el buscador de lugares, las citas, la huella de un
-botón). Después: una pasada corta de la web con los campos nuevos de la casa (los dos números de lo que costaría, los
-que se quedan fuera con precio y el porqué de una parada), la hoja al día con el bloque 17, y el informe en
-`revisiones/bloque-17.md`.
+tres adversarios (sobre `git diff 627ac92..HEAD`) ya han mirado, sin bloqueantes (17.5), y sus arreglos están juntos
+(batería, 1.333): el informe, en [revisiones/bloque-17.md](revisiones/bloque-17.md). Lo que cambió y hay que saber: una
+consulta corta a los que trabajan al llegar al techo, como un viaje (`llevarConsulta`, en `motor.ts`); el tope de la
+caja de un sitio, `TROZOS_DE_UNA_CAJA`, en `agent/data/sitios.ts`; cada motor da `llamadas` y `llamadasComoMucho`, y
+de cara van `seat` y `seat_at_most`; una parada lleva `stop_reason`, de la lista cerrada `CLAVES_DE_PARADA`; la espera
+lleva `step` y, en qué ver, `cards` (el hueco `mientras` del motor); el conductor da `place_name` y el sitio lo pone
+la web con el buscador de lugares (`conElSitioElegido`, en la puerta); sus pruebas, en
+`tests/code/motores_arreglos.test.ts`, `motores_del_conductor.test.ts` y `motores_web.test.ts`. Falta poner la hoja al
+día con el bloque 17 (rama `claude/eldorado-17-biblias`).
 
 **La tanda 10, los viajes de varias bases (bloque 15), empezada (1-dic).** Hecho y junto su suelo (15.1), con la
 batería en 1.249: la forma, en `agent/output/bases.ts` (con la receta de los puntos 15.2 a 15.8 en su cabecera;

@@ -1040,6 +1040,15 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   se aplica todavía tu otro alojamiento ni tu otro billete, que dejarían mal las partes (15.7); y la cifra de arriba
   dice de qué se compone. Del PM: el trazado del camino, y los precios en el mapa con todos los días.
 
+- **Los arreglos del bloque 17, juntos** (1-dic): los de la casa de los motores, los del conductor y los de su web.
+  Entero, con lo sabido sin arreglar y lo que es del PM, en `revisiones/bloque-17.md`. Lo que decidieron sus sesiones,
+  a la vista del PM: el tope de la caja de un sitio son 500 trozos a los datos abiertos; una consulta cortada por el
+  techo se para y lo dice, no da un resultado a medias; la media de una llamada sale solo de las que entregaron; el
+  botón del chat busca el sitio por su nombre y enseña hasta cinco, con el primero marcado; lo que buscas, pedido por
+  el conductor, solo de la lista cerrada de toques; los gustos de una búsqueda no se llevan al viaje entero, porque un
+  gusto de un viaje lleva las palabras del viajero, y el botón lo dice; y el carrusel de la espera, solo en «solo qué
+  ver».
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
