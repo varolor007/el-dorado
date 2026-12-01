@@ -17,7 +17,7 @@ import { SITIOS_DE_UNA_CLASE } from "../data/dia_a_dia.ts";
 import { ALREDEDOR_DE_UNA_BASE } from "../data/dias.ts";
 import { puertaDias, type MaterialDeSitios } from "../gates/puerta_dias.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
-import { idDelTraslado, type BaseDelViaje, type Encuadre, type Foto } from "../output/viaje.ts";
+import { idDelTraslado, type BaseDelViaje, type Encuadre, type Foto, type Punto } from "../output/viaje.ts";
 import { basesDeLaRuta } from "../scripts/bases.ts";
 import { paradasDe } from "../scripts/dias.ts";
 import type { Entendido, EntregaDeSitios, Ruta } from "../scripts/formas.ts";
@@ -44,6 +44,12 @@ import { tusSitiosDelRun } from "./ruta_y_sitios.ts";
 export type SitiosDeLasBases = {
   radio: number;
   cajas: { base: string; caja: Encuadre }[];
+  /**
+   * Con qué bases se trajeron (15.7): su id y su punto. Un cambio que rehace la ruta conserva los sitios, y con ellos
+   * esto: si no casa con las bases de la ruta de ahora, se vuelven a traer. Un run de antes no lo lleva: entonces
+   * casan si casan sus cajas.
+   */
+  bases?: { id: string; punto: Punto }[];
   deQueBase: Record<string, string>;
   lejos: string[];
 };
@@ -94,19 +100,31 @@ export async function traerSitiosPorBase(
   const { ruta, bases } = basesDelRun(run, viaje);
   if (bases.length <= 1) return [];
   const d = leer<DeLosSitiosPorBase>(run, "sitios.json");
-  if (d.porBase !== undefined) return [];
-  const avisos: string[] = [];
   const cajas = bases.map((b) => ({ base: b.id, caja: cajaAlrededor(b, ruta.zonas, radio) }));
+  const deLasBases = bases.map((b) => ({ id: b.id, punto: b.punto }));
+  const antes = d.porBase;
+  if (antes !== undefined && casanLasBases(antes, { radio, cajas, bases: deLasBases })) return [];
+  const avisos: string[] = [];
   const traidos: { base: string; sitios: Sitio[] }[] = [];
-  // De una en una: los datos abiertos son de todos, y no se les pide a la vez.
+  // De una en una: los datos abiertos son de todos, y no se les pide a la vez. Si los sitios son de otra ruta (un
+  // cambio que la rehace los conserva, 15.7), la base que está donde estaba una de antes, con la misma caja, se queda
+  // con los suyos sin volver a pedirlos; las demás se piden.
   for (const [i, { base, caja }] of cajas.entries()) {
+    const yaTraida = antes === undefined ? undefined : laMismaDeAntes(antes, caja, bases[i].punto);
+    if (yaTraida !== undefined) {
+      traidos.push({ base, sitios: d.sitios.filter((s) => dentro(s.punto, yaTraida)) });
+      continue;
+    }
     try {
       traidos.push({ base, sitios: await f.sitios(conLaCaja(viaje, caja)) });
     } catch (error) {
       avisos.push(`sin los sitios de alrededor de ${bases[i].nombre}: ${fallo(error)}`);
     }
   }
-  const juntos = juntarPorBase(d.sitios, traidos, bases, ruta.zonas, radio);
+  // Los de la caja del destino: todos, si es la primera vez; si son de otra ruta, los que caen en ella, sin los de
+  // alrededor de una base que ya no está.
+  const delDestino = antes === undefined ? d.sitios : d.sitios.filter((s) => dentro(s.punto, cajaDelDestino(viaje)));
+  const juntos = juntarPorBase(delDestino, traidos, bases, ruta.zonas, radio);
   let resumenes = { ...d.resumenes };
   const dados = sitiosParaElegirPorBase(juntos, bases, new Map(Object.entries(resumenes)), d.anadidos ?? []);
   const sinResumen = juntos.sitios.filter((s) => dados.some((x) => x.id === s.id) && resumenes[s.id] === undefined);
@@ -120,9 +138,50 @@ export async function traerSitiosPorBase(
     sitios: juntos.sitios,
     resumenes,
     avisos: [...new Set([...(d.avisos ?? []), ...avisos])],
-    porBase: { radio, cajas, deQueBase: juntos.deQueBase, lejos: juntos.lejos },
+    porBase: { radio, cajas, bases: deLasBases, deQueBase: juntos.deQueBase, lejos: juntos.lejos },
   } satisfies DeLosSitiosPorBase);
   return avisos;
+}
+
+/** Si un punto cae en una caja. */
+const dentro = (p: Punto, c: Encuadre): boolean =>
+  p.lat >= c.sur && p.lat <= c.norte && p.lon >= c.oeste && p.lon <= c.este;
+
+const mismaCaja = (a: Encuadre, b: Encuadre): boolean =>
+  a.oeste === b.oeste && a.sur === b.sur && a.este === b.este && a.norte === b.norte;
+const mismoPunto = (a: Punto, b: Punto): boolean => a.lat === b.lat && a.lon === b.lon;
+
+/** La caja del destino de lo entendido, como un encuadre. */
+function cajaDelDestino(viaje: Entendido): Encuadre {
+  const b = viaje.destination.box;
+  return { oeste: b.west, sur: b.south, este: b.east, norte: b.north };
+}
+
+/**
+ * Si los sitios por base se trajeron con las bases de ahora (15.7): las mismas, en el mismo orden, con el mismo punto
+ * y la misma caja, y con el mismo radio. Un run de antes, sin sus bases guardadas, casa si casan sus cajas.
+ */
+function casanLasBases(antes: SitiosDeLasBases, ahora: Required<Pick<SitiosDeLasBases, "radio" | "cajas" | "bases">>) {
+  if (antes.radio !== ahora.radio || antes.cajas.length !== ahora.cajas.length) return false;
+  const cajas = ahora.cajas.every((c, i) => c.base === antes.cajas[i].base && mismaCaja(c.caja, antes.cajas[i].caja));
+  if (!cajas) return false;
+  if (antes.bases === undefined) return true;
+  return (
+    antes.bases.length === ahora.bases.length &&
+    ahora.bases.every((b, i) => b.id === antes.bases![i].id && mismoPunto(b.punto, antes.bases![i].punto))
+  );
+}
+
+/**
+ * La caja de una base de antes que está donde está una de ahora: la misma caja y, si se guardó, el mismo punto, sea
+ * cual sea su id (al quitar una base, las de detrás cambian de número). Undefined si ninguna.
+ */
+function laMismaDeAntes(antes: SitiosDeLasBases, caja: Encuadre, punto: Punto): Encuadre | undefined {
+  return antes.cajas.find(
+    (c) =>
+      mismaCaja(c.caja, caja) &&
+      (antes.bases === undefined || antes.bases.some((b) => b.id === c.base && mismoPunto(b.punto, punto))),
+  )?.caja;
 }
 
 /**

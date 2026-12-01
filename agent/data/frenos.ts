@@ -3,7 +3,8 @@
 // vistazo va aparte, en `vistazo.ts`.
 //
 // Un cliente es quien pide, como lo dice la web: un resumen de su dirección, nunca la dirección. Si la web no lo
-// dice, solo cuentan el freno de cada cuenta y el de toda la casa.
+// dice, solo cuentan el freno de cada cuenta y el de toda la casa; al abrir un viaje compartido, que no tiene cuenta,
+// cuenta como un cliente sin nombre, con el mismo freno que cualquiera.
 
 export const FRENOS_DE_LA_PUERTA = {
   /**
@@ -44,9 +45,12 @@ export const FRENOS_DE_LA_PUERTA = {
   claves: { minutos: 60, porCuenta: 10, porCliente: 20 },
   /**
    * Abrir un viaje compartido (11.5), lo único de un viaje que se pide sin sesión: cada cliente, en su ventana, abre
-   * unos pocos, y falla menos; y toda la casa junta, su tope. Contra quien pruebe enlaces, aunque no se adivinen.
+   * unos pocos, y falla menos; y toda la casa junta, su tope de fallos, que no frena a un enlace que abre. Contra
+   * quien pruebe enlaces, aunque no se adivinen. Un cliente es una dirección, y detrás de una wifi puede haber una
+   * familia entera, o un hotel: 600 aperturas en 15 minutos son 40 por minuto, holgadas para que los que viajan
+   * juntos abran y recarguen el suyo; los fallos, que son lo que frena a quien prueba, siguen en 10.
    */
-  compartidos: { minutos: 15, porCliente: 60, fallosPorCliente: 10, enLaCasa: 3000 },
+  compartidos: { minutos: 15, porCliente: 600, fallosPorCliente: 10, enLaCasa: 3000 },
   /** Cuántas cuentas distintas recuerda cada freno en la memoria, como mucho. */
   enMemoria: 10_000,
 };

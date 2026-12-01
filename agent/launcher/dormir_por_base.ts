@@ -60,7 +60,8 @@ import { estanciaDe, sinAlojamiento, type Fuentes } from "./investigar.ts";
 import { guardarJson } from "./mesa.ts";
 import { prepararMirar, type Preparado } from "./mirar.ts";
 import { rehechoDe } from "./rehacer.ts";
-import { conLosTuyos, tuyosDe } from "./tuyo.ts";
+import { conLosTuyos, loQueNoCumple, losTuyosPorBase, tuyosDe } from "./tuyo.ts";
+import { completo } from "../scripts/finalistas.ts";
 import { contar } from "./vivo.ts";
 
 /** Lo de fuera que usa la búsqueda por base: la fuente de alojamiento y, si la hay, la de otras ofertas. */
@@ -134,11 +135,24 @@ export async function buscarEnLaBase(
     },
   );
   const avisos: string[] = [];
+  // Lo que no cumple cada tuyo, con lo de esta base (15.7): sus mínimos, sus zonas y lo pedido para ella.
+  const susZonas = ruta.zonas.filter((z) => base.zonas.includes(z.id));
+  const conLoDeEstaBase = (t: Ficha): Ficha =>
+    t.tuyo === undefined
+      ? t
+      : {
+          ...t,
+          tuyo: {
+            ...t.tuyo,
+            noCumple: loQueNoCumple(t.alojamiento, completo(t.precio), busqueda, {
+              tastes: viaje.tastes,
+              tope: p?.max_price ?? null,
+              zonas: susZonas,
+            }),
+          },
+        };
   avisos.push(
-    ...conLosTuyos(
-      busqueda,
-      (con.tuyos ?? []).filter((t) => !yaEstan.has(t.alojamiento.id)),
-    ),
+    ...conLosTuyos(busqueda, (con.tuyos ?? []).filter((t) => !yaEstan.has(t.alojamiento.id)).map(conLoDeEstaBase)),
   );
   const repetidos = busqueda.finalistas.filter((x) => yaEstan.has(x.alojamiento.id));
   if (repetidos.length > 0) {
@@ -255,9 +269,12 @@ export function busquedasQueSiguen(run: string, porBases: Pick<PorBases, "bases"
   return sigue;
 }
 
-/** Los tuyos de un run que van en una base (16.5 y 15.7): los que se pusieron en ella. */
-export function tuyosDeLaBase(run: string, base: string): Ficha[] {
-  return tuyosDe(run).filter((f) => f.tuyo?.base === base);
+/**
+ * Los tuyos de un run que van en una base (16.5 y 15.7): los que le tocan con la ruta de ahora (`losTuyosPorBase`), que
+ * no son siempre los que se pusieron en la base de su mismo id: si la ruta cambió, esa puede ser ya otra ciudad.
+ */
+export function tuyosDeLaBase(run: string, base: string, porBases: Pick<PorBases, "bases">, ruta: Ruta): Ficha[] {
+  return losTuyosPorBase(tuyosDe(run), porBases.bases, ruta.zonas).deLaBase[base] ?? [];
 }
 
 /** Los rojos de la puerta 4 de todas las bases, cada uno con la base de la que es. Vacío si todas pasan. */
@@ -291,7 +308,10 @@ export async function dormirPorBase(
 ): Promise<DeDormir> {
   if (!existsSync(join(run, DORMIR_POR_BASE))) {
     // Con lo pedido para una base, solo esa se busca otra vez; las demás, como estaban (15.7).
-    const con = (base: string): ConLoTuyo => ({ pedido: loPedidoDeLaBase(run, base), tuyos: tuyosDeLaBase(run, base) });
+    const con = (base: string): ConLoTuyo => ({
+      pedido: loPedidoDeLaBase(run, base),
+      tuyos: tuyosDeLaBase(run, base, porBases, ruta),
+    });
     // Si la fuente falló a mitad la vez de antes, las bases que ya se acabaron no se buscan otra vez.
     const deAntes = new Map([...busquedasQueSiguen(run, porBases), ...loBuscadoAMedias(run, ruta, porBases, con)]);
     const alAcabar = (hechas: BusquedaDeUnaBase[]): void =>

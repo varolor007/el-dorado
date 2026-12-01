@@ -1081,6 +1081,26 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   vuelta no se parte. Al juntar las dos mitades, la guía lista ya los ocho días del viaje inventado, cada uno con su
   base. Del PM: elegir varios alojamientos a la vez, uno por base, y el radio de uno tuyo.
 
+- **Los arreglos de compartir un viaje (11.5), juntos** (1-dic), tras su adversario de seguridad, que no encontró nada
+  grave. Lo que decidió su sesión, a la vista del PM: el freno por cliente pasa de 60 a 600 aperturas buenas en 15
+  minutos, porque detrás de una wifi puede haber una familia o un hotel, y los fallos siguen en 10; el secreto se
+  guarda en la memoria de la pestaña y se quita de la dirección, y recargar sigue abriendo; un dato que no tiene su
+  forma sale vacío, no se quita la pieza; y un alojamiento o un vuelo tuyos salen si son lo elegido, sin la marca de
+  tuyo ni la captura. Sabido: el navegador de quien abre el enlace guarda en su historial la primera visita con el
+  enlace entero. Del PM: ese rastro, los 600, y si sale de dónde sale el vuelo, que dice dónde vive el dueño.
+
+- **La revisión del bloque 15, hecha; los arreglos de rehacer y lo tuyo, juntos** (1-dic). Tres adversarios sobre las
+  varias bases y uno de seguridad sobre compartir un viaje; un bloqueante, del viaje compartido con varias bases, en
+  arreglo. Lo que decidió la sesión de rehacer y lo tuyo, a la vista del PM: de un alojamiento tuyo se mira dónde está
+  el hotel, y va a la base que le toca o se queda fuera, y se dice; una ida y vuelta tuya solo entra si su vuelta cae
+  el día de volver; con tu vuelo en una punta, la otra va con su ida vista o, si no la hay, con su media como cuenta y
+  un aviso; y una captura sin código de aeropuerto lleva el que la casa conoce para esa punta, o no entra. Decidido por
+  quien orquesta, con lo más prudente: una sola regla para los traslados en todos los totales (lo que se sabe suma, y
+  se dice cuántos faltan); la media de un vuelo no suma en ningún total; seis bases como mucho, de partida; el
+  conductor no busca en todas las bases si no se le dice cuál; y en un viaje compartido de varias bases se ve cómo se
+  va de una base a otra, pero no el presupuesto entero ni «Allí». Del PM: todo ello, y si el coche, que no lleva
+  precio, fija cuánto día queda en un traslado.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

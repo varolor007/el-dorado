@@ -26,6 +26,24 @@ export function secretoDe(fragmento: string): string | null {
   return FORMA_DEL_SECRETO.test(s) ? s : null;
 }
 
+/**
+ * Al llegar a la página, o al recargarla: qué secreto abrir, si se guarda en la pestaña y si se quita de la
+ * dirección. Con el secreto detrás de «#», ese, que se guarda y se quita, para que no se quede en el historial del
+ * navegador ni a la vista; sin nada detrás, el que se guardó en esta pestaña, para que recargar siga abriendo. Lo que
+ * no tiene la forma de un secreto no vale, y no se guarda.
+ */
+export function alLlegar(
+  fragmento: string,
+  guardado: string | null,
+): { secreto: string | null; guardar: string | null; quitar: boolean } {
+  if (fragmento.replace(/^#/, "").trim() !== "") {
+    const secreto = secretoDe(fragmento);
+    return secreto === null ? { secreto, guardar: null, quitar: false } : { secreto, guardar: secreto, quitar: true };
+  }
+  const deLaPestana = guardado === null ? null : secretoDe(guardado);
+  return { secreto: deLaPestana, guardar: null, quitar: false };
+}
+
 /** Lo que se ve al abrir un enlace: mientras llega, el viaje, o que no vale (sin decir por qué), o que no se pudo. */
 export type AlAbrir =
   | { como: "llegando" }

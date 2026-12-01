@@ -91,7 +91,20 @@ que la web reparte como la casa (`repartirElViaje`, en `agent/scripts/ritmo_por_
 `tests/code/cambiar_una_base.test.ts`. Lo siguiente: los tres adversarios del bloque 15 (sobre
 `git diff cbc3b42..HEAD`, sin lo de los motores sueltos), con el de la seguridad de compartir un viaje ya en marcha;
 sus arreglos; `revisiones/bloque-15.md`; y la hoja al día con el bloque 15 y el 11.5. Queda sabido: en la web no se
-elige la base de uno tuyo, el chat tampoco la pasa, y el rótulo del tope dice «toda la estancia». Del PM: cuántos
+elige la base de uno tuyo, el chat tampoco la pasa, y el rótulo del tope dice «toda la estancia».
+
+**La revisión del bloque 15, hecha (15.10); sus arreglos, en obra (1-dic).** Cuatro adversarios: los tres del bloque
+15 y uno de seguridad sobre compartir un viaje, ya arreglado. Un bloqueante: el viaje compartido de varias bases no
+repartía los días como el dueño. Juntos (batería, 1.395) los arreglos de rehacer y lo tuyo: los sitios por base
+guardan con qué bases se trajeron y se vuelven a pedir si la ruta cambió; cada tuyo va a la base que le toca por dónde
+está, o se queda fuera y se dice (`losTuyosPorBase`); tu vuelo de ida se hereda si casa con una punta; la otra punta va
+con su ida o, si no la hay, con su media como cuenta y un aviso; y una captura sin código lleva el aeropuerto que la
+casa conoce, o no entra. Sus pruebas, en `tests/code/rehacer_por_base.test.ts`. En obra, tres ramas:
+`claude/eldorado-15-arreglos-totales` (una sola regla para los traslados, la media de los vuelos fuera del total, el
+tope de bases, el nombre de las bases y la búsqueda guardada base a base), `claude/eldorado-15-arreglos-web` (el
+bloqueante, el viaje compartido con lo elegido y sus cuentas, el enlace de cada traslado y los textos) y
+`claude/eldorado-15-arreglos-conductor` (el conductor con bases y la base de uno tuyo en la web). Después: el informe
+en `revisiones/bloque-15.md` y la hoja al día con el bloque 15 y el 11.5. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Compartir un viaje (11.5), junto (1-dic)** (batería, 1.357). En la casa: `agent/launcher/compartir.ts` (crear, ver,
@@ -100,8 +113,11 @@ quitar y abrir; en la mesa, solo la huella del secreto: `compartidos/<huella>.js
 30 días y las listas de lo que sale y lo que no) y el freno `compartidos` de `agent/data/frenos.ts`; sus rutas, en un
 bloque propio de la puerta: `POST /compartido`, antes de mirar ninguna sesión, y `/viajes/<id>/compartir`. En la web:
 `web/src/piezas/Compartir.tsx`, `ViajeCompartido.tsx` y `web/src/app/shared/` (el secreto va detrás de la almohadilla).
-Sus pruebas, en `tests/code/compartir.test.ts` y `compartir_web.test.ts`. Es la primera ruta de un viaje que se abre
-sin sesión: la miran los adversarios con el bloque 15.
+Sus pruebas, en `tests/code/compartir.test.ts` y `compartir_web.test.ts`. Revisado por un adversario de seguridad y arreglado (batería, 1.386):
+el tope de la casa cuenta solo los fallos, y un secreto que abre se sirve siempre; sin cliente cuenta como `anonimo`;
+cada hoja de la foto pasa por `texto` o `numero`; la página guarda el secreto en la memoria de la pestaña y lo quita
+de la dirección; `/shared` lleva sus cabeceras en `web/next.config.mjs`; y el freno por cliente deja 600 aperturas
+buenas en 15 minutos, con 10 fallos.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con
