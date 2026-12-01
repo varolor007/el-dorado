@@ -1947,9 +1947,10 @@ const en = {
       activities: "Find what to see",
     } as Record<string, string>,
     gasta: "It spends your AI. Nothing starts without this button.",
-    // Con las llamadas que puede hacer el motor, a lo que costó de media cada una: ni lo típico ni un máximo.
-    costaria: (dinero: string) =>
-      `About ${dinero} of your AI if it makes every call it may need, at what each call has cost you on average.`,
+    // Lo que suele costar (las llamadas de siempre) y lo más que puede costar (con sus otras llamadas y sus vueltas),
+    // cada llamada a lo que te costó de media: no es un tope que se cumpla.
+    costaria: (dinero: string) => `It usually costs about ${dinero} of your AI.`,
+    comoMucho: (dinero: string) => `At most about ${dinero}, if it has to ask again.`,
     noSeSabe: "What it costs is not known yet: it will be after your first one.",
     trabaja: {
       requirements: "Reading the official sources",
@@ -1967,6 +1968,30 @@ const en = {
       house: "It stopped before finishing. Ask again if you still want it.",
       cut: "It was cut halfway. Ask again if you still want it.",
     } as Record<string, string>,
+    // Cuando la para la casa, qué pasó y qué puedes hacer, por su clave (`CLAVES_DE_PARADA`).
+    paradaPor: {
+      currency_not_offered: "The source has no prices in that currency here. Ask again in another currency.",
+      lodging_search_rejected:
+        "The search for places to stay did not pass its check. Ask again, or try other dates or a nearby place.",
+      source_down: "A source of data did not answer. Ask again in a while.",
+      asked_missing: "Part of what you asked for was missing. Ask again from this screen.",
+      no_place: "It had no place to look in. Search a place on the map and ask again.",
+      seat_failed: "The AI did not hand in its work. Ask again if you still want it.",
+      pick_rejected:
+        "What it chose did not pass its checks, even after correcting it. Ask again, or say what you look for in other words.",
+      days_rejected: "Your days could not be spread to pass their check. Ask again with another pace or other dates.",
+      too_many_steps: "It took too many steps without finishing. Ask again.",
+    } as Record<string, string>,
+    // Por dónde va mientras trabaja: el paso de ahora, por el asiento que trabaja, y sus llamadas a la IA.
+    ahora: {
+      papers: "Now: reading the official sources",
+      "lodging-viewer": "Now: looking closely at each place",
+      "sights-picker": "Now: choosing what to see",
+      tickets: "Now: reading tickets and opening hours",
+      fuera: "Now: bringing data from the sources, without AI",
+    } as Record<string, string>,
+    paso: (ahora: string, hechas: number, comoMucho: number) =>
+      `${ahora}. Calls to the AI: ${EN.cifra(hechas)} done, ${EN.cifra(comoMucho)} at most.`,
     gastado: (dinero: string, sabido: boolean) => (sabido ? `AI spent: ${dinero}.` : `AI spent: at least ${dinero}.`),
     otraVez: "Ask again",
     hacerEntero: "Make the whole trip with this",
@@ -2062,6 +2087,13 @@ const en = {
           must: `does not say it has ${dato}`,
         })[por] ?? "other",
       yMas: (n: number) => `And ${EN.cifra(n)} more.`,
+      sinMirarTotal: (n: number) => `${EN.cifra(n)} with a price ${n === 1 ? "was" : "were"} not looked at closely`,
+      sinMirarPor: (por: string, n: number, tope: number): string =>
+        ({
+          finalists_cap: `${EN.cifra(n)}: only up to ${EN.cifra(tope)} finalists are looked at closely.`,
+          above_median: `${EN.cifra(n)}: they cost more than half of the others, behind the cheapest and the best value.`,
+          no_valid_price: `${EN.cifra(n)}: their price is not a clear amount.`,
+        })[por] ?? `${EN.cifra(n)}`,
       sinSaber: (cosas: string) => `Not known: ${cosas}.`,
       verFicha: "See it",
       aLaLista: "Back to the list",
@@ -2098,7 +2130,7 @@ const en = {
         bad_dates: "Say valid dates, from today on.",
         bad_place: "The place you picked is not valid. Search it again.",
         bad_where: "The place you picked is not valid. Search it again.",
-        too_wide: "That is too wide to sleep in: pick a city or a smaller place.",
+        too_wide: "That place is too big to look in: pick a city or a smaller place.",
         bad_who: "Say who travels.",
         bad_rooms: "Say up to one room for each adult.",
         bad_passport: "Say the passport of the travellers.",
@@ -3923,8 +3955,8 @@ const es: Textos = {
       activities: "Buscar qué ver",
     } as Record<string, string>,
     gasta: "Gasta de tu IA. Nada empieza sin este botón.",
-    costaria: (dinero: string) =>
-      `Unos ${dinero} de tu IA si hace todas las llamadas que puede necesitar, a lo que te ha costado de media cada una.`,
+    costaria: (dinero: string) => `Suele costar unos ${dinero} de tu IA.`,
+    comoMucho: (dinero: string) => `Como mucho unos ${dinero}, si tiene que volver a pedir.`,
     noSeSabe: "Aún no se sabe lo que cuesta: se sabrá después de la primera.",
     trabaja: {
       requirements: "Leyendo las fuentes oficiales",
@@ -3942,6 +3974,29 @@ const es: Textos = {
       house: "Se paró antes de acabar. Pídela otra vez si aún la quieres.",
       cut: "Se cortó a medias. Pídela otra vez si aún la quieres.",
     } as Record<string, string>,
+    paradaPor: {
+      currency_not_offered: "La fuente no da precios en esa moneda aquí. Pídela otra vez en otra moneda.",
+      lodging_search_rejected:
+        "La búsqueda de alojamiento no pasó su comprobación. Pídela otra vez, o prueba otras fechas o un sitio cercano.",
+      source_down: "Una fuente de datos no contestó. Pídela otra vez dentro de un rato.",
+      asked_missing: "Faltaba algo de lo que pediste. Pídela otra vez desde esta pantalla.",
+      no_place: "No tenía un sitio donde mirar. Busca un sitio en el mapa y pídela otra vez.",
+      seat_failed: "La IA no entregó su trabajo. Pídela otra vez si aún la quieres.",
+      pick_rejected:
+        "Lo que eligió no pasó sus comprobaciones, ni después de corregirlo. Pídela otra vez, o di lo que buscas con otras palabras.",
+      days_rejected:
+        "Tus días no se pudieron repartir para pasar su comprobación. Pídela otra vez con otro ritmo u otras fechas.",
+      too_many_steps: "Dio demasiados pasos sin acabar. Pídela otra vez.",
+    } as Record<string, string>,
+    ahora: {
+      papers: "Ahora: leyendo las fuentes oficiales",
+      "lodging-viewer": "Ahora: mirando de cerca cada alojamiento",
+      "sights-picker": "Ahora: eligiendo qué ver",
+      tickets: "Ahora: leyendo entradas y horarios",
+      fuera: "Ahora: trayendo datos de las fuentes, sin IA",
+    } as Record<string, string>,
+    paso: (ahora: string, hechas: number, comoMucho: number) =>
+      `${ahora}. Llamadas a la IA: ${ES.cifra(hechas)} hechas, ${ES.cifra(comoMucho)} como mucho.`,
     gastado: (dinero: string, sabido: boolean) =>
       sabido ? `IA gastada: ${dinero}.` : `IA gastada: al menos ${dinero}.`,
     otraVez: "Pedirla otra vez",
@@ -4035,6 +4090,13 @@ const es: Textos = {
           must: `no dice que tenga ${dato}`,
         })[por] ?? "otro",
       yMas: (n: number) => `Y ${ES.cifra(n)} más.`,
+      sinMirarTotal: (n: number) => `${ES.cifra(n)} con precio no se ${n === 1 ? "miró" : "miraron"} de cerca`,
+      sinMirarPor: (por: string, n: number, tope: number): string =>
+        ({
+          finalists_cap: `${ES.cifra(n)}: solo se miran de cerca hasta ${ES.cifra(tope)} finalistas.`,
+          above_median: `${ES.cifra(n)}: cuestan más que la mitad de los otros, detrás de los más baratos y los de mejor nota por lo que cuestan.`,
+          no_valid_price: `${ES.cifra(n)}: su precio no es un importe claro.`,
+        })[por] ?? `${ES.cifra(n)}`,
       sinSaber: (cosas: string) => `No se sabe: ${cosas}.`,
       verFicha: "Verlo",
       aLaLista: "Volver a la lista",
@@ -4072,7 +4134,7 @@ const es: Textos = {
         bad_dates: "Di unas fechas que valgan, de hoy en adelante.",
         bad_place: "El sitio que elegiste no vale. Búscalo otra vez.",
         bad_where: "El sitio que elegiste no vale. Búscalo otra vez.",
-        too_wide: "Es demasiado ancho para dormir: elige una ciudad o un sitio más pequeño.",
+        too_wide: "Ese sitio es demasiado grande para mirarlo: elige una ciudad o un sitio más pequeño.",
         bad_who: "Di quiénes viajan.",
         bad_rooms: "Di como mucho una habitación por adulto.",
         bad_passport: "Di el pasaporte de los viajeros.",

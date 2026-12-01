@@ -53,6 +53,8 @@ import { enLineaRecta } from "../tools/distancias.ts";
 import type { Sitio } from "../tools/sitios.ts";
 import { ABIERTOS, ENTRADAS, ENTRADAS_DE_UNA_CONSULTA, traerLosAbiertos } from "./capa_entradas.ts";
 import { capaDelRun } from "./capas.ts";
+import { CARRUSEL, prepararElCarrusel } from "./carrusel.ts";
+import { cartasQueValen, type Carta } from "../scripts/carrusel.ts";
 import { sitiosQueSeDan } from "./dia_a_dia.ts";
 import {
   fotosDeLosDias,
@@ -398,7 +400,7 @@ function resultadoDe(
  */
 export async function traerLoQueFalta(
   carpeta: string,
-  f: Pick<Fuentes, "sitios" | "resumenes" | "fotos" | "abiertos">,
+  f: Pick<Fuentes, "sitios" | "resumenes" | "fotos" | "abiertos" | "curiosidades">,
 ): Promise<void> {
   const pedida = leer<ConsultaPedida>(carpeta, "pedida.json");
   if (pedida === null || pedida.lugar == null || existsSync(join(carpeta, ACTIVIDADES))) return;
@@ -411,6 +413,9 @@ export async function traerLoQueFalta(
       void error;
       guardarJson(join(carpeta, "sitios.json"), { sitios: [], resumenes: {}, avisos: ["sin datos abiertos"] });
     }
+    // Las cartas para mirar mientras trabaja, como en un viaje: fotos y curiosidades de los sitios ya traídos, sin IA y
+    // con su tope. Va en la misma traída que los sitios, y nunca falla: lo que no llega, no sale.
+    await prepararElCarrusel(carpeta, viaje, f);
   }
   const eleccion = leer<{ entrega: EntregaDeSitios }>(carpeta, ELECCION)?.entrega ?? null;
   if (eleccion === null) return;
@@ -423,6 +428,9 @@ export async function traerLoQueFalta(
 
 /** Cuántas veces como mucho hay que traer algo de fuera: los sitios, los datos abiertos y las fotos. */
 const TRAIDAS = 3;
+
+/** Las cartas de su espera, como las de un viaje (`carrusel.ts`): solo las que tienen su forma; si no hay, ninguna. */
+const cartasDeLaEspera = (carpeta: string): Carta[] => cartasQueValen(leer<unknown>(carpeta, CARRUSEL));
 
 /** El resultado de una consulta, como lo enseña la web; null si aún no está. */
 const resultadoDeCara = (carpeta: string): DeLasActividades | null => leer<DeLasActividades>(carpeta, ACTIVIDADES);
@@ -505,6 +513,7 @@ export const MOTOR_DE_LAS_ACTIVIDADES: MotorSuelto<PedidoDeActividades> = {
   // El del día a día y cada tanda de las entradas, cada uno con su vuelta y sus dos de vuelta, y uno más para recoger.
   pasos: (VUELTAS + 1) * (1 + TANDAS) + 1,
   conLasFuentes: { traer: traerLoQueFalta, veces: TRAIDAS },
+  mientras: cartasDeLaEspera,
   pideLoMismo,
   alViaje: (carpeta, pedida, run, viaje) => llevarAlRun(carpeta, pedida, run, viaje),
 };

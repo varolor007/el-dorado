@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ALOJAMIENTO_SUELTO } from "../../../agent/data/acciones.ts";
 import { FINALISTAS } from "../../../agent/data/cribas.ts";
 import { MONEDA_DE } from "../../../agent/data/monedas.ts";
-import type { DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
+import { SIN_MIRAR_POR, type DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
 import type { GustoMarcado } from "../../../agent/scripts/alojamiento.ts";
 import type { Respuestas } from "../../../agent/scripts/empezar.ts";
 import { pedidoDelAlojamiento, type PedidoDelAlojamiento } from "../lib/alojamiento_suelto.ts";
@@ -183,6 +183,18 @@ function LoQueSale({
             ))}
           </ul>
           {fuera.total > fuera.some.length && <p className="dato">{x.yMas(fuera.total - fuera.some.length)}</p>}
+        </details>
+      )}
+      {(d.priced_not_looked?.total ?? 0) > 0 && (
+        <details className="grupo dormir-suelto__fuera">
+          <summary className="rotulo">{x.sinMirarTotal(d.priced_not_looked.total)}</summary>
+          <ul>
+            {SIN_MIRAR_POR.filter((k) => (d.priced_not_looked.by[k] ?? 0) > 0).map((k) => (
+              <li key={k} className="dato">
+                {x.sinMirarPor(k, d.priced_not_looked.by[k] ?? 0, FINALISTAS)}
+              </li>
+            ))}
+          </ul>
         </details>
       )}
     </>

@@ -52,11 +52,21 @@ export function ElegirQue({ t, alElegir }: { t: Textos; alElegir: (motor: ClaveD
   );
 }
 
-/** Lo que costaría una consulta, con lo que costó de media una llamada de cada asiento del motor en tu cuenta. */
+/**
+ * Lo que costaría una consulta, con lo que costó de media una llamada de cada asiento del motor en tu cuenta: lo que
+ * suele costar y, al lado y más discreto, lo más que puede costar, si es más.
+ */
 export function LoQueCostaria({ t, idioma, coste }: Comun & { coste: CosteDeUnMotor | undefined }) {
   const x = t.motores;
   const usd = loQueCostariaUnaConsulta(coste);
-  return <span className="dato">{usd === null ? x.noSeSabe : x.costaria(gastoDeIA(usd, idioma))}</span>;
+  const mas = loQueCostariaUnaConsulta(coste, "calls_at_most");
+  if (usd === null) return <span className="dato">{x.noSeSabe}</span>;
+  return (
+    <span className="dato">
+      {x.costaria(gastoDeIA(usd, idioma))}
+      {mas !== null && mas > usd && <span className="suave"> {x.comoMucho(gastoDeIA(mas, idioma))}</span>}
+    </span>
+  );
 }
 
 type Props = Comun & {
@@ -121,11 +131,18 @@ export function PantallaDeLaConsulta(p: Props) {
             que={x.trabaja[clave] ?? null}
             desde={Date.parse(c.when)}
           />
+          {c.step !== null && (
+            <p className="dato">
+              {x.paso(x.ahora[c.step.seat ?? "fuera"] ?? x.ahora.fuera, c.step.calls_done, c.step.calls_at_most)}
+            </p>
+          )}
           <p className="dato">{x.tarda[clave]}</p>
         </div>
       ) : c.state === "stopped" ? (
         <div className="grupo">
-          <p className="aviso">{x.parada[c.why ?? "house"]}</p>
+          <p className="aviso">
+            {c.why === "house" && c.stop_reason !== null ? x.paradaPor[c.stop_reason] : x.parada[c.why ?? "house"]}
+          </p>
           <button type="button" className="boton boton--hueco" onClick={p.alOtraVez}>
             {x.otraVez}
           </button>

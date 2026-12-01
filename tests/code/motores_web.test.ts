@@ -8,8 +8,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MOTORES } from "../../agent/data/acciones.ts";
+import { CLAVES_DE_PARADA, loQueCostaria } from "../../agent/launcher/motor.ts";
+import { SIN_MIRAR_POR } from "../../agent/output/alojamiento_suelto.ts";
 import { respuestasDe } from "../../agent/scripts/empezar.ts";
 import { pedidoDeLasActividades, respuestasDeLaConsulta } from "../../web/src/lib/actividades.ts";
+import { consultaQueVale, loQueCostariaUnaConsulta, PARADAS_EN_LA_WEB } from "../../web/src/lib/motores.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
@@ -73,12 +76,27 @@ test("el tope de consultas se dice como es: tantas de cada motor en unas horas c
   }
 });
 
-test("lo que costaría no promete un máximo, ni lo dice como lo típico", () => {
+test("lo que costaría: lo que suele costar y lo más que puede costar, sumados como en la casa", () => {
+  const coste = [
+    { seat: "sights-picker", usd: 0.4, from: 3, calls: 1, calls_at_most: 6 },
+    { seat: "tickets", usd: 0.25, from: 2, calls: 4, calls_at_most: 24 },
+  ];
+  const porAsiento = (a: string) => {
+    const c = coste.find((x) => x.seat === a)!;
+    return { usd: c.usd, from: c.from };
+  };
+  const de = (campo: "calls" | "calls_at_most") => Object.fromEntries(coste.map((c) => [c.seat, c[campo]]));
+  assert.equal(loQueCostariaUnaConsulta(coste), loQueCostaria(de("calls"), porAsiento).usd);
+  assert.equal(loQueCostariaUnaConsulta(coste, "calls_at_most"), loQueCostaria(de("calls_at_most"), porAsiento).usd);
+  // Sin saber lo que costó un asiento que llama, no se sabe; y una casa de antes, sin `calls_at_most`, no da el más.
+  assert.equal(loQueCostariaUnaConsulta([{ ...coste[0], usd: null }]), null);
+  assert.equal(loQueCostariaUnaConsulta([{ seat: "papers", usd: 0.3, from: 1, calls: 2 }], "calls_at_most"), 0);
   for (const idioma of IDIOMAS) {
-    const f = TEXTOS[idioma].motores.costaria("$1.20");
-    assert.ok(f.includes("$1.20"));
-    assert.doesNotMatch(f, /usually|suele|at most|como mucho|máximo|maximum|no more than|no pasa/i, idioma);
+    const x = TEXTOS[idioma].motores;
+    assert.match(x.costaria("$1.20"), idioma === "en" ? /usually costs about \$1\.20/ : /Suele costar unos \$1\.20/);
+    assert.match(x.comoMucho("$3.40"), idioma === "en" ? /At most about \$3\.40/ : /Como mucho unos \$3\.40/);
   }
+  assert.ok(fuente("web/src/piezas/MotorSuelto.tsx").includes('loQueCostariaUnaConsulta(coste, "calls_at_most")'));
 });
 
 test("el viaje entero desde unas actividades va en el idioma de la consulta, no en el de la web de ahora", () => {
@@ -136,4 +154,53 @@ test("la espera de una consulta enseña las cartas de la casa, miradas como en u
   assert.deepEqual(consultaQueVale({ ...base, state: "ready", cards: [carta] })?.cards, []);
   assert.deepEqual(consultaQueVale({ ...base, state: "working" })?.cards, []);
   assert.ok(fuente("web/src/piezas/MotorSuelto.tsx").includes("cartas={c.cards}"));
+});
+
+test("una consulta parada por la casa dice qué pasó, por cada clave de la casa y en cada idioma", () => {
+  assert.deepEqual([...PARADAS_EN_LA_WEB], [...CLAVES_DE_PARADA]);
+  for (const idioma of IDIOMAS) {
+    const x = TEXTOS[idioma].motores;
+    const frases = CLAVES_DE_PARADA.map((k) => x.paradaPor[k] ?? "");
+    for (const [i, f] of frases.entries()) assert.ok(f.length > 0, `falta «${CLAVES_DE_PARADA[i]}» en ${idioma}`);
+    assert.equal(new Set(frases).size, frases.length, "una frase por clave");
+    assert.match(x.paradaPor.currency_not_offered, idioma === "en" ? /another currency/ : /otra moneda/);
+    for (const f of frases) assert.doesNotMatch(f, /\bthe house\b|\bla casa\b|[\u2014\u00b7\u2026]/i, f);
+  }
+  const base = { engine: "lodging", n: 1, when: "2027-01-10T09:00:00Z", asked: {}, place: null };
+  const parada = (stop_reason: unknown) => consultaQueVale({ ...base, state: "stopped", why: "house", stop_reason });
+  assert.equal(parada("currency_not_offered")?.stop_reason, "currency_not_offered");
+  // Una clave que no es de la lista no se enseña: sale la frase de siempre.
+  assert.equal(parada("<b>hola</b>")?.stop_reason, null);
+  assert.equal(parada(undefined)?.stop_reason, null);
+  assert.ok(fuente("web/src/piezas/MotorSuelto.tsx").includes("x.paradaPor[c.stop_reason]"));
+});
+
+test("mientras trabaja, la espera dice el paso de ahora y sus llamadas, solo con claves de la casa", () => {
+  const base = { engine: "lodging", n: 1, when: "2027-01-10T09:00:00Z", asked: {}, place: null };
+  const paso = { seat: "lodging-viewer", calls_done: 2, calls_at_most: 7 };
+  assert.deepEqual(consultaQueVale({ ...base, state: "working", step: paso })?.step, paso);
+  assert.equal(consultaQueVale({ ...base, state: "ready", step: paso })?.step, null);
+  assert.equal(consultaQueVale({ ...base, state: "working", step: { ...paso, calls_done: -1 } })?.step, null);
+  assert.equal(
+    consultaQueVale({ ...base, state: "working", step: { ...paso, seat: "Hola, soy un texto" } })?.step?.seat,
+    null,
+  );
+  for (const idioma of IDIOMAS) {
+    const x = TEXTOS[idioma].motores;
+    for (const m of MOTORES) for (const a of m.asientos) assert.ok(x.ahora[a], `falta el paso de «${a}» en ${idioma}`);
+    assert.ok(x.ahora.fuera);
+    assert.match(x.paso(x.ahora.papers, 2, 7), /2.*7/);
+  }
+});
+
+test("dónde dormir dice cuántos con precio no se miraron de cerca y por qué, por cada clave de la casa", () => {
+  for (const idioma of IDIOMAS) {
+    const x = TEXTOS[idioma].motores.alojamiento;
+    const frases = SIN_MIRAR_POR.map((k) => x.sinMirarPor(k, 3, 5));
+    assert.equal(new Set(frases).size, frases.length);
+    for (const f of frases) assert.notEqual(f, "3", `${idioma}: falta una frase`);
+    assert.match(x.sinMirarTotal(4), /4/);
+    assert.match(TEXTOS[idioma].motores.fallo("too_wide"), idioma === "en" ? /too big/ : /demasiado grande/);
+  }
+  assert.ok(fuente("web/src/piezas/DondeDormir.tsx").includes("d.priced_not_looked"));
 });
