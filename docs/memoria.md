@@ -3,32 +3,98 @@
 Al día el 1-dic-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
 [decisiones.md](decisiones.md).
 
-**Estamos aquí (26-nov): las capas del destino (bloque 14) están construidas, revisadas y arregladas, en la tanda 6
-bis, con 1.035 pruebas en verde aquí y en GitHub. Lo siguiente es el ensayo (tanda 7), y el PM ha decidido hacerlo
-él, con una prueba de verdad. La sesión que orquestó las tandas 4 a 6 bis se cerró ese día: se sigue en otra, con
-esta memoria** (el estado, punto a punto, en [plan.md](plan.md)).
+**Estamos aquí (1-dic): el conductor (bloque 16) está construido, revisado por tres adversarios y arreglado, con
+1.175 pruebas en verde.** Es la tanda 8, y con ella la 7 (que no se pare, 16.1). Nada del bloque 16 se ha visto
+todavía con IA de verdad ni está en el servidor del PM. Lo siguiente es la tanda 9, los motores sueltos (bloque 17). El
+estado, punto a punto, en [plan.md](plan.md), en su «Estamos aquí».
 
-**El diagnóstico de por qué se para el viaje de punta a punta (30-nov).** El PM lo pidió («se para cada dos por tres»),
-y después repasar los asientos uno a uno. Su página, con la cadena paso a paso y una ficha por asiento:
-https://claude.ai/artifact/NsKWcJau49wnexuymXpaBq. Y el mapa de lo construido, que pidió después (las piezas, un
-run con cada asiento en su sitio, un asiento por dentro y los momentos de después):
-https://claude.ai/artifact/GdJqeGJi16BkF1MfBePcaR. No se ha tocado código. Lo comprobado, leyendo la casa (`casa.ts`,
-`investigar.ts`, `conductor.ts`) y con una casa de mentira a la que se le mete un solo fallo pasajero en cada sitio:
-**(1) un asiento que no entrega una vez para el run entero**, porque un puesto se lanza una sola vez: el que escucha, el
-de la ruta, el que elige los sitios, el que cruza y el que explica; el de los papeles pasa el turno al viajero; los
-demás (calendario, las tres capas, los que miran) dejan salir el viaje sin lo suyo. **(2) El conductor es la única red**
-y casi nunca reintenta: su guía se lo deja solo a un rojo de forma con arreglo claro, y el 24-nov, con un asiento que no
-contestó por el filtro del modelo, eligió parar. **(3) Tres fuentes rompen la casa si fallan una vez** (los sitios, la
-lista de alojamientos y sus precios): solo se repiten con un 429 o un 503 (los sitios, también con 502 y 504). **(4) Las
-paradas hechas a propósito**: varias bases (cualquier país o región sin «dormir en un solo sitio») y más de la mitad de
-lo elegido lejos de la base. **(5) Sin comprobar, del servidor**: la casa tiene 3 GB sin reserva y 2 núcleos, y en el
-momento de más trabajo lanza hasta 9 procesos de Claude Code a la vez (6 en primera fila, y los de detrás no cuentan en
-ese tope); cada uno pide más de 200 MB al arrancar. Desde las sesiones no se llega al servidor (el SSH está cerrado y la
-llave de la web no está en el entorno): al PM se le dieron dos órdenes que solo leen, una para ver si la casa se
-reinició o se quedó sin memoria y otra que lista cada run con dónde paró y sus rojos; lo que pegue en la conversación
-dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: una segunda oportunidad automática para el
-asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
-15.
+**Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
+`docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con
+lo construido el 1-dic. La hoja ya no va por momentos: sus once columnas son lo que haces en El Dorado (la portada y tu
+panel, el conductor, empezar, el viaje entero, el alojamiento, las actividades, los requisitos, los vuelos, cambios,
+cerrar y la guía). El Dorado es el mapa y el conductor, con tres motores que se usan sueltos o juntos (los requisitos,
+el alojamiento y las actividades); los vuelos son un dato que verificas tú. Lo de abajo de esta memoria habla a veces
+de «momentos» y de tandas con su número de antes: vale como historia.
+
+**Cómo se lleva la obra** ([obra.md](obra.md)). Desde el 30-nov, con independencia para la obra firmada: una sesión
+orquesta desde la rama de todos, `claude/wonderful-ritchie-z6h38r`; cada punto lo hace una sesión de obra en su rama
+(`claude/eldorado-<punto>-<nombre>`), que sale de la de todos y se junta en ella; al cerrar cada bloque, tres
+adversarios que no lo hicieron (la mecánica, la seguridad y las biblias), y sus arreglos, en sesiones de obra
+repartidas por archivos. Lo que gasta de la cuenta de Claude de la casa sigue pidiendo el sí del PM. La regla de la
+lista: con una tanda en marcha no entra nada nuevo; va a «La lista» del registro. Los commits, desde el 1-dic, sin
+nombre de modelo en su línea de autoría.
+
+**El bloque 16, pieza a pieza.** Su revisión, entera, en [revisiones/bloque-16.md](revisiones/bloque-16.md).
+
+- **Que no se pare (16.1)**: la segunda llamada a un asiento, en `agent/launcher/llamadas.ts` (la clase del fallo la
+  dice quien lanza: `asiento.ts`, `ia.ts` e `ia_de_claude_code.ts`); las fuentes, otra vez, en
+  `agent/tools/fuentes/http.ts` y `agent/tools/sitios.ts`, con sus números en `agent/data/fuentes.ts`
+  (`POST_QUE_SE_REPITEN`: solo se repite lo que solo pregunta); seis asientos a la vez, `LANZAMIENTOS_A_LA_VEZ` en
+  `agent/data/pasos.ts`; y lo cortado a medias se cierra al arrancar la casa (`cerrarLoCortadoDeLaMesa`, en
+  `agent/launcher/trabajos.ts`). Pruebas: `volver_a_llamar.test.ts` y `lo_que_corre_y_lo_gastado.test.ts`.
+- **Las acciones de la casa (16.2)**: la lista, en `agent/data/acciones.ts`, cincuenta construidas y dos por construir
+  (las de los motores del alojamiento y de las actividades). `cambia` marca lo que, pedido por el conductor, espera el
+  botón del viajero, gaste o no; `soloWeb`, lo que solo pide la web (la captura); `MOTORES`, la forma de cada motor.
+  El camino único, en `agent/launcher/acciones.ts`, con su receta; los botones, en `botones/<dueño>/` de la mesa, con
+  lo pedido (`asked`) y la huella del viaje (`huellaDelViaje`, en `agent/launcher/momentos.ts`). El motor de los
+  requisitos suelto, en `agent/launcher/requisitos.ts` (`consultas/<dueño>/requisitos/<n>/`), sin pantalla y con su
+  ruta cerrada en el servidor. Pruebas: `acciones.test.ts` y `botones_del_chat.test.ts`.
+- **El conductor en el chat (16.3)**: `agent/launcher/chat.ts`, su puerta en `agent/gates/puerta_chat.ts` (la forma,
+  las palabras y el cruce con lo hecho), sus datos en `agent/data/chat.ts` (con `vueltaPorLoHecho`, apagado) y su
+  contrato en `agent/contracts/conductor-chat/`; lo hablado, en `chat/<dueño>/<viaje o _sin-viaje>/<turno>/` de la
+  mesa. Pruebas: `chat.test.ts` y `chat_palabras.test.ts`; de mentira, `tests/cases/inventado/chat.ts`.
+- **El chat en la web (16.4)**: `web/src/piezas/Chat.tsx`, `web/src/lib/chat.ts` (las claves de pantalla) y
+  `web/src/lib/usarChat.ts`. Pruebas: `chat_web.test.ts` y `chat_costuras.test.ts`, contra la casa de verdad.
+- **Lo tuyo y los vuelos (16.5 y 3.7)**: un alojamiento tuyo, en `agent/launcher/tuyo.ts`; tu captura, en
+  `agent/launcher/captura.ts` (en `capturas/<n>/` de la carpeta del viaje), con su puerta en
+  `agent/gates/puerta_captura.ts` y su asiento en `agent/contracts/flight-reader/`; sus números, en
+  `agent/data/tuyo.ts`; la media de los vuelos, `mediaDeAlrededor` en `agent/scripts/transporte.ts`, que no entra en
+  los totales (`agent/scripts/monta_viaje.ts`); en la web, `web/src/piezas/LoTuyo.tsx`. Pruebas: `lo_tuyo.test.ts`;
+  de mentira, `tests/cases/inventado/captura.ts`.
+- **La ruta y los sitios con un mensaje (16.6)**: `agent/launcher/ruta_y_sitios.ts`, `agent/scripts/ruta_y_sitios.ts`
+  y `agent/data/ruta_y_sitios.ts`; la norma RU8 del de la ruta. Pruebas: `ruta_y_sitios.test.ts`.
+- **Arreglar y el cuaderno (16.7)**: el conductor en cada parada, en `agent/launcher/conductor.ts` y
+  `agent/data/conductor.ts`; el cuaderno, en `agent/launcher/cuaderno.ts` (en `cuadernos/` de la mesa), con su lista
+  cerrada de reglas (`REGLAS`, en `agent/data/cuaderno.ts`, veinte de partida) y su puerta en
+  `agent/gates/puerta_cuaderno.ts`; la lista para el PM, con `node agent/launcher/cuaderno.ts lista`. Pruebas:
+  `cuaderno.test.ts`.
+- **El servidor**: `agent/arranque/Caddyfile` abre solo las rutas que usa la web (`ADMITIDO`, en `web/src/lib/casa.ts`),
+  y una prueba las compara (`arranque.test.ts`). Los requisitos sueltos, la ruta y los sitios quedan cerrados hasta que
+  la web los use.
+
+**Lo que cambió con la revisión, y hay que saber**: el cuaderno guarda reglas de una lista cerrada de la casa, nunca
+texto de una IA; todo lo que cambia el viaje espera el botón del viajero cuando lo pide el conductor, y el botón
+enseña lo pedido; la frase del conductor se cruza con lo hecho, y si algo no quedó hecho no se enseña; no habla de
+requisitos de entrada ni pide datos de pago; la cita para la ruta es la frase entera del viajero; y la captura solo se
+sube desde la web, y para cuántos es su precio lo dice el viajero.
+
+**Lo que falta.** Verlo todo con IA de verdad, que gasta y pide el sí del PM; ponerlo en su servidor (`casa.sh
+actualizar`, desde la rama de todos, que no es la que tiene clonada). De la web, dos flecos: decir por qué una captura
+leída no entró, con su botón de pedirla otra vez, y la frase de `words_not_shown`, que ahora sale en casi cada mensaje
+que gasta. Lo sabido y sin arreglar, en la revisión del bloque 16. Después, la tanda 9 (bloque 17: la pantalla del
+motor de los requisitos, que ya tiene su casa, y los motores del alojamiento y de las actividades), la 10 (varias
+bases), la 11 (en seco y su ensayo) y la 12 (compartir un viaje y enseñarlo).
+
+**Lo que espera del PM.** Su visto bueno a la hoja y al plan versión 3 ya escritos (0.9) y a la tanda 6 bis. Lo que
+está en violeta en la hoja, «Por decidir», y en «Pendientes» del registro. Lo más gordo: si la media de los vuelos
+entra en los totales (hoy no); confirmar que la captura la lee un asiento propio; qué acciones del conductor se hacen
+sin botón (hoy, ninguna que cambie el viaje); si cada mensaje con una acción sin hacer lleva una segunda vuelta de
+palabras; si el conductor puede hablar de papeles; si la lista del cuaderno crece con el uso; y si se reescribe la
+historia para quitar el nombre de modelo de los commits de antes. Y las dos órdenes que leen su servidor, para saber
+por qué se paraba su ensayo.
+
+**Lo siguiente, para la sesión que siga:**
+
+1. **Leer** el `CLAUDE.md`, este principio de la memoria (hasta «Lo de antes»), [obra.md](obra.md) y la revisión del
+   bloque 16. Después, `npm install`, `cd web && npm install` y la batería.
+2. **Si orquesta**: trabajar desde la rama de todos, `claude/wonderful-ritchie-z6h38r`, y repartir la tanda 9 en
+   sesiones de obra, con el encargo de `obra.md`, punto 2. Primero el suelo (17.1), después los motores.
+3. **Si es una sesión de obra**: su encargo manda; su rama sale de la de todos, y no toca las biblias, la memoria ni
+   el registro.
+4. **Nada que gaste** sin el sí del PM: ni verlo con IA de verdad, ni su ensayo. El ensayo lo hace el PM, con una prueba
+   suya (26-nov), en su servidor; lo que hay que mirar ahí, en `obra.md`, punto 6.
+
+**Lo de antes, con su fecha, de lo más nuevo a lo más viejo.**
 
 **El bloque 16, revisado y arreglado (1-dic).** Tres adversarios y cuatro sesiones de arreglos; su informe, en
 [revisiones/bloque-16.md](revisiones/bloque-16.md). La batería, en 1.175. Lo que cambió y hay que saber: el cuaderno
@@ -142,7 +208,34 @@ la hoja. Encaja con el conductor: al construir el 16.2, cada acción de la casa 
 pide, sin un viaje detrás. Ese día contestó además varias decisiones suyas (en el registro): afiliado, al comercializar;
 el viaje entero lo revisa él en el ensayo; vigilar el precio (8.7) y compartir un viaje (11.5), por añadir.
 
-**Lo siguiente, para la sesión que siga:**
+**El diagnóstico de por qué se para el viaje de punta a punta (30-nov).** El PM lo pidió («se para cada dos por tres»),
+y después repasar los asientos uno a uno. Su página, con la cadena paso a paso y una ficha por asiento:
+https://claude.ai/artifact/NsKWcJau49wnexuymXpaBq. Y el mapa de lo construido, que pidió después (las piezas, un
+run con cada asiento en su sitio, un asiento por dentro y los momentos de después):
+https://claude.ai/artifact/GdJqeGJi16BkF1MfBePcaR. No se ha tocado código. Lo comprobado, leyendo la casa (`casa.ts`,
+`investigar.ts`, `conductor.ts`) y con una casa de mentira a la que se le mete un solo fallo pasajero en cada sitio:
+**(1) un asiento que no entrega una vez para el run entero**, porque un puesto se lanza una sola vez: el que escucha, el
+de la ruta, el que elige los sitios, el que cruza y el que explica; el de los papeles pasa el turno al viajero; los
+demás (calendario, las tres capas, los que miran) dejan salir el viaje sin lo suyo. **(2) El conductor es la única red**
+y casi nunca reintenta: su guía se lo deja solo a un rojo de forma con arreglo claro, y el 24-nov, con un asiento que no
+contestó por el filtro del modelo, eligió parar. **(3) Tres fuentes rompen la casa si fallan una vez** (los sitios, la
+lista de alojamientos y sus precios): solo se repiten con un 429 o un 503 (los sitios, también con 502 y 504). **(4) Las
+paradas hechas a propósito**: varias bases (cualquier país o región sin «dormir en un solo sitio») y más de la mitad de
+lo elegido lejos de la base. **(5) Sin comprobar, del servidor**: la casa tiene 3 GB sin reserva y 2 núcleos, y en el
+momento de más trabajo lanza hasta 9 procesos de Claude Code a la vez (6 en primera fila, y los de detrás no cuentan en
+ese tope); cada uno pide más de 200 MB al arrancar. Desde las sesiones no se llega al servidor (el SSH está cerrado y la
+llave de la web no está en el entorno): al PM se le dieron dos órdenes que solo leen, una para ver si la casa se
+reinició o se quedó sin memoria y otra que lista cada run con dónde paró y sus rojos; lo que pegue en la conversación
+dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: una segunda oportunidad automática para el
+asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
+15.
+
+**Donde estábamos el 26-nov: las capas del destino (bloque 14) están construidas, revisadas y arregladas, en la tanda 6
+bis, con 1.035 pruebas en verde aquí y en GitHub. Lo siguiente es el ensayo (tanda 7), y el PM ha decidido hacerlo
+él, con una prueba de verdad. La sesión que orquestó las tandas 4 a 6 bis se cerró ese día: se sigue en otra, con
+esta memoria** (el estado, punto a punto, en [plan.md](plan.md)).
+
+**Lo siguiente, como se dejó el 26-nov:**
 
 1. **Leer** el `CLAUDE.md`, este principio de la memoria hasta «Lo de las capas, punto a punto», y
    [obra.md](obra.md), que dice cómo se lleva la obra: las sesiones de obra y su encargo, cómo se junta, los tres
@@ -216,7 +309,7 @@ en buscar otro alojamiento, en tus entradas y en los cambios la web sigue sin sa
 antes desaparece del mapa. El PM enseñó sus claves en una captura: hay que
 cambiarlas al acabar el ensayo (el token, en los dos `.env`).
 
-**Lo que no hay que rehacer.** Todas las ramas `claude/eldorado-...` del remoto están juntas en la de todos
+**Lo que no hay que rehacer (26-nov).** Todas las ramas `claude/eldorado-...` del remoto están juntas en la de todos
 (`claude/intelligent-cerf-76wwli`, que es también la de partida: el repositorio no tiene `main`). Las páginas de la
 hoja, del plan y de cada revisión están publicadas, y sus direcciones, más abajo. Lo que vivía solo en el borrador
 de la sesión que se cerró se ha perdido con ella: sus guiones de capturas (lo que importa de ellos está en
@@ -1302,15 +1395,17 @@ mapa: cada día en su capa, con sus paradas; dónde duermes y cómo llegas, de t
 cambio. Cada precio, con su enlace y su fecha; no reserva ni paga. Al cerrarlo, te llevas sus enlaces de reserva y
 una guía. Tiene su propia web, con su portada y su panel, y la IA la pone cada viajero, con su clave.
 
-Primero corre de una tirada, de punta a punta. Después, el viajero vuelve por momentos a cada vertical (el transporte,
-el alojamiento, el día a día) y la cambia, como en DaVi.
+Desde la versión 3 de la hoja (30-nov), El Dorado es el mapa y el conductor: un chat que va contigo en todas las
+pantallas y lanza lo que le pides con las acciones de la casa, al lado de los mandos de un toque. Por dentro, tres
+motores que se usan sueltos o juntos (los requisitos, el alojamiento y las actividades); el viaje entero es su suma.
+Los vuelos no son un motor: son un dato que verifica el viajero.
 
 ## 2. Las dos biblias
 
 | Biblia | Qué dice | Página publicada | En el repositorio |
 |---|---|---|---|
-| La hoja | Qué es El Dorado: sus nueve momentos en columnas, las mismas filas en todos, el flujo con una caja por paso, la casa, las puertas, los asientos, los datos y lo decidido. En violeta, lo que está por decidir; marcado, lo ya hecho | https://claude.ai/artifact/D67ow4BecJge9aiZYCSS73 | [hoja.md](hoja.md), de `paginas/hoja.datos.mjs` |
-| El plan | Cómo se construye: catorce bloques, cada punto con su estado, las ocho tandas (el orden y dónde va el visto bueno del PM) y cada caja de la hoja en su punto | https://claude.ai/artifact/UKjEhSMnxTU5bj9Eeddy6t | [plan.md](plan.md), de `paginas/plan.datos.mjs` |
+| La hoja | Qué es El Dorado: lo que haces en él, en once columnas, las mismas filas en todas, el flujo con una caja por paso, la casa, las puertas, el conductor y los tres motores, los viajes de varias bases, la web, los asientos, los datos, lo aparcado y lo decidido. En violeta, lo que está por decidir; marcado, lo ya hecho. Versión 3 | https://claude.ai/artifact/D67ow4BecJge9aiZYCSS73 | [hoja.md](hoja.md), de `paginas/hoja.datos.mjs` |
+| El plan | Cómo se construye: dieciocho bloques (del 0 al 17), cada punto con su estado, las tandas (el orden y dónde va el visto bueno del PM), su «Estamos aquí» y cada caja de la hoja en su punto | https://claude.ai/artifact/UKjEhSMnxTU5bj9Eeddy6t | [plan.md](plan.md), de `paginas/plan.datos.mjs` |
 
 Las dos se escriben en sus datos y se pintan con `node docs/paginas/pinta.mjs`: de ahí salen la página, que se publica
 en su misma dirección, y el texto. No se editan a mano, y la batería avisa si se quedan atrás. El formato
@@ -1350,9 +1445,10 @@ se adelantaron las bases a la hoja, por decisión del PM del 23-nov.
 ## 4. Cómo se retoma
 
 1. Leer el `CLAUDE.md`, esta memoria por su «Estamos aquí» y su «Lo siguiente», y [obra.md](obra.md).
-2. Trabajar en la rama de la sesión; mirar antes si otra rama `claude/...` va por delante (el 26-nov, ninguna:
-   todas están juntas en la de todos).
-3. `npm install` y la batería (`node tests/bateria.mjs`): tiene que salir en verde antes de tocar nada.
+2. Trabajar en la rama de la sesión, que sale de la de todos (`claude/wonderful-ritchie-z6h38r`, desde el 30-nov); mirar
+   antes si otra rama `claude/...` va por delante y está sin juntar.
+3. `npm install`, `cd web && npm install` y la batería (`node tests/bateria.mjs`): tiene que salir en verde antes de
+   tocar nada.
 4. Para ver una búsqueda de verdad: la orden del `README.md`, con `NODE_USE_ENV_PROXY=1` delante en la nube. Para
    mirar sus finalistas: `mirar.ts preparar`, lanzar cada asiento con su orden (un asiento por puesto, que lea su
    `contract/README.md` y escriba solo en su `out/`) y `mirar.ts recoger`.
