@@ -59,8 +59,8 @@ fallar antes de arreglar. La batería pasó de 1.378 a 1.427. Nada se ha visto t
 - Las dos palancas nuevas solo se ven cuando ahorran: una palanca de la que no se sabe lo que ahorra no llega al viaje.
 - El día del traslado reparte con lo que se midió antes de que llegara el ferri, y puede decir un tiempo mayor que el
   del ferri.
-- Un alojamiento tuyo pedido por el chat sin decir la base no se lanza: el conductor pregunta. Desde la web, va a la
-  base más cercana.
+- Un alojamiento tuyo pedido por el chat sin decir la base no se lanza: el conductor pregunta. En la web eliges la
+  base, y de partida va la más cercana a donde está.
 - La web no nombra todavía la base que se queda sin cama; lo dice la frase del conductor.
 
 ## Lo que es del PM

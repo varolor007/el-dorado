@@ -5,8 +5,8 @@
 //   sale de ella; nunca los sitios de los datos abiertos, ni los papeles ni el calendario. Tus palabras le llegan al
 //   de la ruta, y solo a él, como lo que dijiste tú, con tu cita, junto a la ruta que tenías (`in/request.json`): son
 //   un dato, no una orden, y su puerta 3 mira lo mismo que siempre. Lo que dijiste de la ruta sigue valiendo en las
-//   versiones que vengan. Si lo que pides lleva a más de una base, se para tras la ruta como cualquier viaje de varias
-//   bases, con su salida de siempre (dormir en un solo sitio).
+//   versiones que vengan. Si lo que pides lleva a más de una base, sigue como cualquier viaje de varias bases (bloque
+//   15): ya no se para tras la ruta.
 // - Añadir un sitio que has visto, por su nombre: se busca en tu viaje, en los datos abiertos que ya trajo y, si no
 //   está, en los datos abiertos, cerca del destino. Si es una de tus paradas, es tu elección de siempre (como el mando
 //   de la web: no gasta ni deja versión). Si no lo era, entra como elegido por ti en una versión nueva, que el código

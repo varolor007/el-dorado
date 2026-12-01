@@ -1111,6 +1111,12 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   transporte llevan el enlace a Google Maps que arma la foto, y el avión y el ferri van sin enlace; y las palancas
   nuevas solo salen cuando ahorran, porque la forma del viaje no guarda una palanca sin ahorro. Del PM: todo ello.
 
+- **La hoja, el plan y la memoria, al día con las varias bases y compartir** (1-dic). La hoja dice ya que un viaje de
+  varias bases no se para, cómo se comparte un viaje y que la casa tiene 58 acciones; en «Por decidir» van dos líneas
+  nuevas, una de varias bases y otra de compartir. Con esto está hecho todo lo que firmó el PM el 30-nov que no gasta:
+  los bloques 15, 16 y 17 y el 11.5, construidos, revisados por adversarios y arreglados. Queda la tanda 11, en seco y
+  su ensayo con IA de verdad, que gasta y espera su sí, y poner al día la rama de su servidor, que pide su permiso.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

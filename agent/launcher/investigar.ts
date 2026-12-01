@@ -1399,8 +1399,7 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
         donde: "dias",
         que:
           `${lejos} de los ${repartido.paradas.length} sitios elegidos quedan a más de lo que se puede ir y volver ` +
-          "en un día desde una sola base: este viaje pide dormir en más de un sitio, y El Dorado todavía no sabe " +
-          "planear uno de varias bases",
+          "en un día desde una sola base: este viaje pide dormir en más de un sitio, y la ruta lo dejó en uno",
       },
     ]);
 
