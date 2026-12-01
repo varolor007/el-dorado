@@ -23,9 +23,15 @@ import { viajeInventado } from "../cases/inventado/viaje.ts";
 import { viajeDeBasesConCapas } from "../cases/inventado/capas_por_base.ts";
 import { cuentasPorBase } from "../../web/src/lib/bases.ts";
 
-/** El viaje de tres bases con su primera manera en transporte (22) y en un ferri que no se sabe. */
+/** El viaje de tres bases, con su primera manera en transporte (22) y en un ferri sin su página, que no se sabe. */
 function conUnFerriSinSaber(): { v: Viaje; m: Manera } {
   const v = viajeDeBasesConCapas();
+  // El caso grabado ya trae el ferri con la página del de moverse: aquí, el del segundo traslado va sin ella, que es
+  // como queda cuando el de moverse no la da.
+  const segundo = v.porBases!.traslados.find((t) => t.id === "b2>b3")!;
+  segundo.modos = segundo.modos.map((x) =>
+    x.modo === "ferry" ? { modo: "ferry", minutos: null, coste: null, origen: null } : x,
+  );
   const m = v.maneras[0];
   const pb = m.porBases!;
   pb.traslados = [

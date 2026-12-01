@@ -18,6 +18,7 @@ import {
   camaDelDia,
   cuentasPorBase,
   esDeVariasBases,
+  loQueQuitaElTraslado,
   modoMasRapido,
   porBasesDe,
   repartirPorBases,
@@ -25,6 +26,7 @@ import {
   trasladosDeLaManera,
 } from "../../web/src/lib/bases.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
+import { PALANCAS_DE_LLEGAR_Y_VOLVER } from "../../agent/scripts/llegar_y_volver.ts";
 
 const manera = (v: ReturnType<typeof viajeDeBasesInventado>, id: string) => v.maneras.find((m) => m.id === id)!;
 
@@ -184,7 +186,8 @@ test("los textos de las bases, en los dos idiomas y sin rayas largas, puntos med
       b.deA("10 abr", "13 abr"),
       b.enElMapa("Sitio", b.noches(3)),
       b.traslado("A", "B"),
-      b.diaDeTraslado(4),
+      b.diaDeTraslado(4, null),
+      b.diaDeTraslado(4, "1 h 15 min"),
       b.masRapido(b.modo.car, "1 h"),
       b.sinSaber,
       b.unModo(b.modo.ferry, null, null),
@@ -202,5 +205,71 @@ test("los textos de las bases, en los dos idiomas y sin rayas largas, puntos med
     ];
     for (const f of frases) assert.doesNotMatch(f, new RegExp("[\\u2014\\u00b7\\u2026]"), f);
     for (const modo of ["car", "transit", "flight", "ferry"]) assert.ok(b.modo[modo], `${idioma}: ${modo}`);
+  }
+});
+
+test("el día del traslado dice lo que se pierde: lo que tarda el traslado si se sabe, y medio día si no", () => {
+  const v = viajeDeBasesInventado();
+  const { traslados } = porBasesDe(v);
+  // Lo que se le quita al día es lo que dice la casa (75 minutos), no medio día.
+  assert.equal(loQueQuitaElTraslado(v, traslados[0]), 75);
+  const sinLoDeLaCasa = { ...v, porBases: { ...v.porBases!, deLaCasa: undefined } };
+  assert.equal(loQueQuitaElTraslado(sinLoDeLaCasa, traslados[0]), null);
+  const conMedioDia = {
+    ...v,
+    porBases: { ...v.porBases!, deLaCasa: { ...v.porBases!.deLaCasa!, minutos: { "b1>b2": null } } },
+  };
+  assert.equal(loQueQuitaElTraslado(conMedioDia, traslados[0]), null);
+  for (const idioma of IDIOMAS) {
+    const b = TEXTOS[idioma].bases;
+    assert.match(b.diaDeTraslado(4, null), idioma === "en" ? /half a day/ : /medio día/);
+    assert.doesNotMatch(b.diaDeTraslado(4, "1 h 15 min"), idioma === "en" ? /half a day/ : /medio día/);
+    assert.match(b.diaDeTraslado(4, "1 h 15 min"), /1 h 15 min/);
+  }
+});
+
+test("el ferri se llama igual en toda la web, en cada idioma", () => {
+  for (const idioma of IDIOMAS) {
+    const t = TEXTOS[idioma];
+    assert.ok(
+      t.bases.modo.ferry.toLowerCase().endsWith(t.alli.modo.ferry.toLowerCase()),
+      `${idioma}: ${t.alli.modo.ferry} y ${t.bases.modo.ferry}`,
+    );
+  }
+});
+
+test("Reservar dice lo que tarda un traslado como el resto de la web (2 h 20 min), no en minutos sueltos", () => {
+  const codigo = readFileSync(resolve(import.meta.dirname, "../../web/src/piezas/Cerrar.tsx"), "utf8");
+  const traslados = codigo.slice(codigo.indexOf("cierre.traslados ?? []).map"));
+  assert.match(traslados.slice(0, 1200), /duracion\(x\.minutos\)/);
+  assert.doesNotMatch(traslados.slice(0, 1200), /t\.alli\.minutos/);
+});
+
+test("las palancas de llegar y volver dicen aparte, en cada idioma, lo que no cuentan: lo escribe el código", () => {
+  for (const idioma of IDIOMAS)
+    for (const clase of PALANCAS_DE_LLEGAR_Y_VOLVER) {
+      const dicho = TEXTOS[idioma].bases.palancaSinContar[clase];
+      assert.ok(typeof dicho === "string" && dicho.length > 0, `${idioma}: ${clase}`);
+      assert.doesNotMatch(dicho, new RegExp("[\\u2014\\u00b7\\u2026]"));
+    }
+  // Las demás palancas no llevan nada de más.
+  assert.equal(TEXTOS.en.bases.palancaSinContar.other_lodging, undefined);
+});
+
+test("en el mapa, el rótulo de una base se lee sobre las chinchetas y su punto va pegado a él", () => {
+  const css = readFileSync(resolve(import.meta.dirname, "../../web/src/app/globals.css"), "utf8");
+  const regla = (sel: string): string => {
+    const i = css.indexOf(`${sel} {`);
+    return i < 0 ? "" : css.slice(i, css.indexOf("}", i));
+  };
+  // El rótulo lleva su fondo, para leerse aunque caiga encima de una parada.
+  assert.match(regla(".pin-base"), /background: color-mix/);
+  // El punto, a unos pocos píxeles del rótulo, no a un hueco donde caben las chinchetas.
+  const hueco = /translate\(-50%, (\d+)px\)/.exec(regla(".pin-base::after"));
+  assert.ok(hueco !== null && Number(hueco[1]) <= 8, regla(".pin-base::after"));
+  // Con todos los días a la vista, la base va por encima de las paradas, en tu viaje y en uno compartido.
+  for (const f of ["web/src/app/(panel)/plan/page.tsx", "web/src/piezas/ViajeCompartido.tsx"]) {
+    const codigo = readFileSync(resolve(import.meta.dirname, "../..", f), "utf8");
+    assert.match(codigo, /id: `base-\$\{b\.id\}`,\s*punto: b\.punto,\s*encima: ENCIMA_DE_LA_BASE\(/, f);
   }
 });

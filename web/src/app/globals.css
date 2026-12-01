@@ -945,6 +945,11 @@ img {
   color: var(--tinta-suave);
   line-height: 1.4;
 }
+/* Lo que no cuenta una palanca de llegar y volver, dicho por el código: en la columna del texto, debajo. */
+.palanca .palanca__sin-contar {
+  grid-column: 2;
+  font: 0.74rem/1.45 var(--numeros);
+}
 .aviso {
   display: flex;
   gap: 10px;
@@ -3656,20 +3661,24 @@ select.toque {
 
 /* ---------- Los viajes de varias bases (15.8) */
 
-/* Una base en el mapa: su nombre en la cursiva de los lugares y sus noches, encima de su punto. El botón entero se
-   sube para que el punto caiga donde está la base, y abre sus días. */
+/* Una base en el mapa: su nombre en la cursiva de los lugares y sus noches, en un rótulo con su fondo, y su punto
+   pegado debajo. El rótulo se sube para que el punto caiga donde está la base; con su fondo se lee aunque caiga encima
+   de una parada. Abre sus días. */
 .pin-base {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
   border: 0;
-  background: none;
-  padding: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--papel) 90%, transparent);
+  box-shadow: var(--sombra-corta);
+  padding: 3px 9px 4px;
   cursor: pointer;
   color: var(--tinta);
-  /* El punto, abajo, cae en la base; el nombre queda por encima de lo que duerme en ella. */
-  transform: translateY(calc(-50% + 6px));
+  /* El punto, a 6 px debajo del rótulo y de 12 px, cae en la base: el rótulo sube su alto y 12 px. */
+  transform: translateY(calc(-50% - 12px));
   transition:
     opacity 0.3s var(--suave),
     transform 0.25s var(--suave);
@@ -3681,25 +3690,21 @@ select.toque {
     "opsz" 72,
     "SOFT" 60;
   white-space: nowrap;
-  text-shadow:
-    0 0 3px var(--papel),
-    0 0 8px var(--papel),
-    0 0 14px var(--papel);
 }
 .pin-base__noches {
   font: 500 0.64rem/1.2 var(--numeros);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--tinta-suave);
-  text-shadow:
-    0 0 3px var(--papel),
-    0 0 8px var(--papel);
 }
 .pin-base::after {
   content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
   width: 12px;
   height: 12px;
-  margin-top: 34px;
+  transform: translate(-50%, 6px);
   border-radius: 50%;
   background: var(--papel);
   box-shadow:
@@ -3796,6 +3801,10 @@ select.toque {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
+}
+/* El enlace de un traslado, entero en su línea: no se parte en dos. */
+.traslado__enlace {
+  white-space: nowrap;
 }
 
 /* Una manera, base a base: dónde duermes en cada una y cómo vas a la siguiente. */

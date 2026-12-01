@@ -48,6 +48,7 @@ import {
   alojamientosPorBase,
   baseDelAlojamiento,
   baseDelDia,
+  ENCIMA_DE_LA_BASE,
   esDeVariasBases,
   porBasesDe,
   repartirPorBases,
@@ -667,7 +668,7 @@ export default function Planear() {
         marcas.push({
           id: `base-${b.id}`,
           punto: b.punto,
-          encima: 3,
+          encima: ENCIMA_DE_LA_BASE(baseAbierta !== null),
           pieza: (
             <button
               type="button"

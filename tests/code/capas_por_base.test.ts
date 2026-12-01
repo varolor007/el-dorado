@@ -2,6 +2,8 @@
 // llega después de la tabla, el presupuesto con los traslados (uno sin precio), cerrar con un alojamiento que cambió
 // de precio en una base, la guía por base, y que un viaje de una base no cambia.
 
+import { lineaDeLosTraslados } from "../../web/src/lib/reservar.ts";
+import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,6 +59,13 @@ import { viajeInventado } from "../cases/inventado/viaje.ts";
 const parte = (v: Viaje, manera: string, cual: string) =>
   v.presupuesto!.maneras.find((m) => m.manera === manera)!.partes.find((p) => p.parte === cual)!;
 
+/** El enlace al trayecto de una base a otra en Google Maps, el que arma la casa para el coche y el transporte. */
+const enMapas = (v: Viaje, de: string, a: string, modo: "car" | "transit"): string =>
+  trasladoEnGoogleMaps(
+    v.porBases!.bases.find((b) => b.id === de)!.punto,
+    v.porBases!.bases.find((b) => b.id === a)!.punto,
+    modo,
+  );
 // 1. Moverte allí, con la cama de cada día.
 
 test("moverte allí: cada día sale de la cama de su base, y el del traslado, de la base a la que llegas", () => {
@@ -218,9 +227,10 @@ test("el presupuesto suma los traslados que se saben y cuenta el que no tiene pr
   // La distinta no sabe cómo va del segundo traslado: suma el primero (60) y cuenta uno que falta.
   const distinta = parte(v, "different", "transfers");
   assert.deepEqual([distinta.total, distinta.faltan], [60, 1]);
+  // Del primero, el enlace al trayecto en coche que arma la casa.
   assert.deepEqual(
     distinta.fuentes.map((f) => f.url),
-    [],
+    [enMapas(v, "b1", "b2", "car")],
   );
   assert.ok(barata.fuentes.some((f) => f.url === PAGINA_DEL_PRIMER_TRASLADO));
   // Dormir, con lo de cada base; el total de la manera, la suma de sus partes.
@@ -383,12 +393,21 @@ test("cerrar con varias bases: cada alojamiento a su precio de hoy en sus fechas
     const m = v.maneras.find((x) => x.id === "cheapest")!;
     assert.equal(cierre.total.antes, m.total);
     assert.equal(cierre.total.hoy, m.total + 20);
+    // En Reservar, las líneas suman el total: cada pieza a su precio de hoy y una línea con los traslados, que no se
+    // reservan.
+    const linea = lineaDeLosTraslados(cerrado, cierre);
+    assert.ok(linea !== null && linea.total > 0);
+    assert.equal(
+      Math.round((cierre.precios.reduce((s, p) => s + p.hoy!.total, 0) + linea.total) * 100) / 100,
+      cierre.total.hoy,
+    );
+    assert.equal(lineaDeLosTraslados(viajeInventado(), cierre), null);
     // Los traslados, con su enlace, comprobado, y sin reservar ninguno.
     assert.deepEqual(
       cierre.traslados!.map((x) => [x.traslado, x.modo, x.enlace, x.comprobado]),
       [
         ["b1>b2", "transit", PAGINA_DEL_PRIMER_TRASLADO, "ok"],
-        ["b2>b3", "car", null, null],
+        ["b2>b3", "car", enMapas(v, "b2", "b3", "car"), "ok"],
       ],
     );
     assert.ok(comprobados.includes(PAGINA_DEL_PRIMER_TRASLADO));
@@ -485,7 +504,7 @@ test("la guía, por base: lo que se le da al que escribe y el cuaderno, con su p
       [
         ["Puerto Inventado", [1, 2, 3], "Pensión del Muelle Inventada", null],
         ["Sierra Inventada", [4, 5], "Albergue de la Sierra Inventado", PAGINA_DEL_PRIMER_TRASLADO],
-        ["Lago Inventado", [6, 7, 8], "Casa del Pueblo Inventada", null],
+        ["Lago Inventado", [6, 7, 8], "Casa del Pueblo Inventada", enMapas(v, "b2", "b3", "car")],
       ],
     );
     // Lo que te conviene, base a base; dónde se reserva, cada pieza.
@@ -511,4 +530,20 @@ test("la guía, por base: lo que se le da al que escribe y el cuaderno, con su p
   } finally {
     rmSync(mesa, { recursive: true, force: true });
   }
+});
+
+test("el caso grabado de las capas es coherente consigo mismo y lleva las dos palancas de llegar y volver", () => {
+  const v = viajeDeBasesConCapas();
+  assert.deepEqual(comprobarViaje(v), []);
+  // Cada alojamiento dice su zona por su nombre, el de la ruta: nunca su id.
+  const nombres = new Set(v.zonasDeLaRuta!.map((z) => z.nombre));
+  for (const a of v.alojamientos) assert.ok(a.zona != null && nombres.has(a.zona), `${a.id}: ${a.zona}`);
+  // El ferri que trae el de moverse entra en su traslado, como lo hace la casa: el día y «Allí» dicen lo mismo.
+  const ferri = v.porBases!.traslados[1].modos.find((m) => m.modo === "ferry")!;
+  const dicho = v.moverse!.entreBases!.find((x) => x.modo === "ferry")!;
+  assert.equal(ferri.minutos, dicho.minutos);
+  assert.equal(ferri.origen?.enlace, PAGINA_DEL_FERRI);
+  assert.ok(ferri.coste !== null);
+  // Las palancas de entrar por un sitio y salir por otro, y de cambiar el orden de la ruta.
+  assert.deepEqual(v.palancas.map((p) => p.clase).sort(), ["open_jaw", "route_order"]);
 });

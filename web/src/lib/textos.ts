@@ -388,6 +388,9 @@ const en = {
     deNombre: (nombre: string) => `From ${nombre}`,
     aZona: (n: number) => `to area ${EN.cifra(n)} of your route`,
     aZonaNombre: (nombre: string) => `to ${nombre}`,
+    // Con varias bases, la punta de volver va al revés: de la zona de la última base al aeropuerto del que sales.
+    paraVolver: (zona: string | null, desde: string) =>
+      zona === null ? `To ${desde}, to go back` : `From ${zona} to ${desde}, to go back`,
     zonasSinNombre: "Your route has more than one area: they are numbered in the order they appear here.",
     sinLlegar: {
       not_found: "No way to get from where you land to where you sleep was found.",
@@ -2189,7 +2192,11 @@ const en = {
     // El rótulo de una base en el mapa, para el lector de pantalla y al pasar por encima.
     enElMapa: (nombre: string, noches: string) => `${nombre}, ${noches}. See its days`,
     traslado: (de: string, a: string) => `From ${de} to ${a}`,
-    diaDeTraslado: (dia: number) => `Day ${dia}: you move on, so there is half a day less`,
+    // Lo que el traslado le quita al día: lo que tarda, si se sabe; si no, medio día.
+    diaDeTraslado: (dia: number, tiempo: string | null) =>
+      tiempo === null
+        ? `Day ${dia}: you move on, so there is half a day less`
+        : `Day ${dia}: you move on, and the move takes ${tiempo} of the day`,
     modo: { car: "by car", transit: "by public transport", flight: "by plane", ferry: "by ferry" } as Record<
       string,
       string
@@ -2234,6 +2241,15 @@ const en = {
     alojamientoEn: (alojamiento: string, base: string) => `${alojamiento}, in ${base}`,
     noSeReserva: "Not booked: El Dorado does not book any move between places. Its link is there for you to look.",
     mirarlo: "Where to look at it",
+    // En Reservar, la línea de los traslados: van en el total, pero no se reservan.
+    sinReservar: "Not booked: only to look at, below",
+    // Lo que no cuenta lo que ahorran las palancas de llegar y volver (15.3): solo cuentan los billetes.
+    palancaSinContar: {
+      open_jaw: "It only counts the tickets: getting between where you land and where you sleep is not in it.",
+      route_order:
+        "It only counts the tickets: each place changes dates, and its lodging and the moves the other way round " +
+        "have not been priced.",
+    } as Record<string, string>,
     sinEnlace: "No link to look at it",
     dondeDuermesEn: (nombre: string) => `Where you sleep in ${nombre}`,
     // Buscar otra vez desde la ficha de un alojamiento, con varias bases (15.7): solo en su base.
@@ -2592,6 +2608,7 @@ const es: Textos = {
     deNombre: (nombre) => `Desde ${nombre}`,
     aZona: (n) => `a la zona ${ES.cifra(n)} de tu ruta`,
     aZonaNombre: (nombre) => `a ${nombre}`,
+    paraVolver: (zona, desde) => (zona === null ? `A ${desde}, para volver` : `De ${zona} a ${desde}, para volver`),
     zonasSinNombre: "Tu ruta tiene más de una zona: van numeradas en el orden en que salen aquí.",
     sinLlegar: {
       not_found: "No se encontró cómo ir de donde llegas a donde duermes.",
@@ -2602,7 +2619,7 @@ const es: Textos = {
       tram: "Tranvía",
       bus: "Autobús",
       train: "Tren",
-      ferry: "Barco",
+      ferry: "Ferri",
       cable: "Teleférico",
       shuttle: "Lanzadera",
       taxi: "Taxi",
@@ -4327,7 +4344,10 @@ const es: Textos = {
     deA: (entrada, salida) => `del ${entrada} al ${salida}`,
     enElMapa: (nombre, noches) => `${nombre}, ${noches}. Ver sus días`,
     traslado: (de, a) => `De ${de} a ${a}`,
-    diaDeTraslado: (dia) => `Día ${dia}: cambias de sitio, así que hay medio día menos`,
+    diaDeTraslado: (dia, tiempo) =>
+      tiempo === null
+        ? `Día ${dia}: cambias de sitio, así que hay medio día menos`
+        : `Día ${dia}: cambias de sitio, y el traslado se lleva ${tiempo} del día`,
     modo: { car: "en coche", transit: "en transporte público", flight: "en avión", ferry: "en ferri" },
     masRapido: (modo, tiempo) => `Lo más rápido: ${modo}, ${tiempo}`,
     sinSaber: "Todavía no se sabe lo que se tarda.",
@@ -4360,6 +4380,13 @@ const es: Textos = {
     alojamientoEn: (alojamiento, base) => `${alojamiento}, en ${base}`,
     noSeReserva: "Sin reservar: El Dorado no reserva ningún cambio de sitio. Su enlace está para que lo mires.",
     mirarlo: "Dónde mirarlo",
+    sinReservar: "Sin reservar: solo para mirarlo, más abajo",
+    palancaSinContar: {
+      open_jaw: "Solo cuenta los billetes: ir de donde llegas a donde duermes no va en la cuenta.",
+      route_order:
+        "Solo cuenta los billetes: cada sitio cambia de fechas, y su alojamiento y los traslados al revés no se han " +
+        "mirado.",
+    },
     sinEnlace: "Sin enlace para mirarlo",
     dondeDuermesEn: (nombre) => `Dónde duermes en ${nombre}`,
     soloEnLaBase: (nombre) => `Solo en ${nombre}: los demás sitios se quedan como están.`,

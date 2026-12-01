@@ -27,9 +27,9 @@ import { foto, type Reproductor } from "../lib/usar.ts";
 import { MeQuedo, Reservar } from "./Cerrar.tsx";
 import { cierranTusDias, masCercaDeCadaDia, noCabenTusDias, sitiosSinMirar } from "../../../agent/scripts/dia_a_dia.ts";
 import { cierraEnElViaje } from "../../../agent/scripts/capa_entradas.ts";
-import { conTuAlojamiento } from "../../../agent/scripts/alojamiento.ts";
 import { MarcaTuya } from "./LoTuyo.tsx";
-import { conTuTransporte } from "../../../agent/scripts/otro_transporte.ts";
+import { conLoTuyo as conLoTuyoDeLaCasa } from "../lib/lo_tuyo.ts";
+import { ElTraslado, MirarElModo, modoDicho } from "./Traslado.tsx";
 import { TuMensaje } from "./DiaADia.tsx";
 import { Alli, CosteDelTrayecto, diceSiReservar, ElPresupuesto, EntradaDeLaParada, FichaDeLaEntrada } from "./Alli.tsx";
 import { conTransporte, grupoDelViaje, presupuestoQueSeEnsena, type TusCambios } from "../lib/alli.ts";
@@ -42,13 +42,10 @@ import {
   cuentasPorBase,
   esDeVariasBases,
   maneraPorBasesDe,
-  modoMasRapido,
   porBasesDe,
   trasladoDelDia,
   trasladosDeLaManera,
   type BaseDelViaje,
-  type ModoMedido,
-  type Traslado,
 } from "../lib/bases.ts";
 
 type Comun = { t: Textos; idioma: string };
@@ -119,54 +116,6 @@ function LasBases({ t, bases }: { t: Textos; bases: BaseDelViaje[] }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Un modo de ir de una base a otra, dicho con lo que se sabe: lo que tarda y lo que cuesta, o que no se sabe. */
-function modoDicho(t: Textos, idioma: string, m: ModoMedido): string {
-  const dicho = t.bases.unModo(
-    t.bases.modo[m.modo] ?? m.modo,
-    m.minutos === null ? null : duracion(m.minutos),
-    m.coste === null ? null : dinero(m.coste.importe, m.coste.moneda, idioma),
-  );
-  // La media de los días de alrededor, si la hay: dicha como cuenta, y no se suma (la cuenta la deja fuera).
-  return m.coste !== null || m.media == null
-    ? dicho
-    : `${dicho}; ${t.bases.mediaDeAlrededor(dinero(m.media.importe, m.media.moneda, idioma))}`;
-}
-
-/**
- * El traslado de un día: de qué base a cuál, lo más rápido que se sabe con lo que tarda (o que no se sabe) y cada modo
- * medido. Lo que no se sabe se dice; no se inventa.
- */
-function ElTraslado({
-  t,
-  idioma,
-  traslado,
-  de,
-  a,
-  dia,
-}: Comun & { traslado: Traslado; de: BaseDelViaje; a: BaseDelViaje; dia: number }) {
-  const rapido = modoMasRapido(traslado);
-  return (
-    <div className="traslado" role="note">
-      <span className="rotulo">{t.bases.diaDeTraslado(dia)}</span>
-      <b className="traslado__de">{t.bases.traslado(de.nombre, a.nombre)}</b>
-      <span className="dato">
-        {rapido === null || rapido.minutos === null
-          ? t.bases.sinSaber
-          : t.bases.masRapido(t.bases.modo[rapido.modo] ?? rapido.modo, duracion(rapido.minutos))}
-      </span>
-      {traslado.modos.length > 0 && (
-        <ul className="traslado__modos">
-          {traslado.modos.map((m) => (
-            <li key={m.modo} className="dato">
-              {modoDicho(t, idioma, m)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -517,31 +466,10 @@ export type DeViaje = Comun & {
 
 /**
  * El viaje con la manera elegida como se va a cerrar: con tu alojamiento, tu transporte y su total, sumados por el
- * código de la casa (`conTuAlojamiento` y `conTuTransporte`). Lo que no se puede sumar (de otra moneda, o que ya no
- * es del viaje) se queda como estaba. Un viaje cerrado se enseña como se cerró.
+ * código de la casa (`conLoTuyo`, el mismo que usa un viaje compartido). Un viaje cerrado se enseña como se cerró.
  */
-function conLoTuyo(x: DeViaje): Viaje {
-  const { viaje } = x;
-  // Con varias bases (15.7), tu alojamiento entra en la base que le toca y tu billete en su punta, con sus partes y su
-  // total contados otra vez; las demás bases y la otra punta se quedan como estaban.
-  if (viaje.cierre || (x.alojamiento == null && x.transporte == null)) return viaje;
-  const intenta = (m: Manera, f: (m: Manera) => Manera): Manera => {
-    try {
-      return f(m);
-    } catch {
-      return m;
-    }
-  };
-  const maneras = viaje.maneras.map((m) =>
-    m.id !== x.manera
-      ? m
-      : intenta(
-          intenta(m, (n) => conTuAlojamiento(viaje, n, x.alojamiento ?? null)),
-          (n) => conTuTransporte(viaje, n, x.transporte ?? null),
-        ),
-  );
-  return { ...viaje, maneras };
-}
+const conLoTuyo = (x: DeViaje): Viaje =>
+  conLoTuyoDeLaCasa(x.viaje, x.manera, x.alojamiento, x.transporte, Boolean(x.viaje.cierre));
 
 function FotoDeParada({ p, n }: { p: Parada; n: number | null }) {
   return (
@@ -669,7 +597,9 @@ export function Dias(x: DeViaje) {
             const enElViaje = reparto.dias.findIndex((d) => d.fecha === b.dias[0]);
             return (
               <section key={b.id} className="base-grupo" aria-label={b.nombre}>
-                {llegada !== null && <ElTraslado t={t} idioma={idioma} {...llegada} dia={enElViaje + 1} />}
+                {llegada !== null && (
+                  <ElTraslado t={t} idioma={idioma} viaje={viaje} {...llegada} dia={enElViaje + 1} />
+                )}
                 <div className="base-grupo__cab">
                   <h3 className="base-grupo__nombre">{b.nombre}</h3>
                   <span className="dato">
@@ -689,7 +619,9 @@ export function Dias(x: DeViaje) {
             {t.viaje.dia(x.dia + 1)}
             {abierto.titulo ? `, ${abierto.titulo}` : ""}
           </h2>
-          {trasladoAbierto !== null && <ElTraslado t={t} idioma={idioma} {...trasladoAbierto} dia={x.dia + 1} />}
+          {trasladoAbierto !== null && (
+            <ElTraslado t={t} idioma={idioma} viaje={viaje} {...trasladoAbierto} dia={x.dia + 1} />
+          )}
           <span className="dato">
             {varias && baseAbierta !== undefined ? `${t.bases.enLaBase(baseAbierta.nombre)}, ` : ""}
             {diaCorto(abierto.fecha, idioma)}, {t.viaje.paradas(abierto.paradas.length)}
@@ -956,7 +888,8 @@ function PorBase({
                 ↓{" "}
                 {despues.modo === null
                   ? `${t.bases.traslado(despues.de.nombre, despues.a.nombre)}: ${t.bases.vaEn(null)}`
-                  : modoDicho(t, idioma, despues.modo)}
+                  : modoDicho(t, idioma, despues.modo)}{" "}
+                <MirarElModo t={t} m={despues.modo} />
               </span>
             )}
           </li>
@@ -1102,7 +1035,8 @@ function CuentasPorBase({ t, idioma, viaje, manera }: Comun & { viaje: Viaje; ma
                 traslados.map((x) => (
                   <span key={x.traslado.id} className="dato">
                     {t.bases.traslado(x.de.nombre, x.a.nombre)}:{" "}
-                    {x.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, x.modo)}
+                    {x.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, x.modo)}{" "}
+                    <MirarElModo t={t} m={x.modo} />
                   </span>
                 ))}
             </dt>
@@ -1189,6 +1123,10 @@ function Cuentas(x: DeViaje) {
               <span className="palanca__ahorra">{t.viaje.ahorra(dinero(p.ahorra, p.moneda, idioma))}</span>
               <b>{p.que}</b>
               <span>{p.aCambio}</span>
+              {/* Lo que no cuenta lo que ahorra, dicho por el código: en las de llegar y volver, solo los billetes. */}
+              {t.bases.palancaSinContar[p.clase] !== undefined && (
+                <span className="palanca__sin-contar">{t.bases.palancaSinContar[p.clase]}</span>
+              )}
             </div>
           ))}
         </div>

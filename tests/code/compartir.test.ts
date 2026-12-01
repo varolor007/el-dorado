@@ -32,7 +32,10 @@ import {
 import { fotoCompartida, type Compartido } from "../../agent/output/compartido.ts";
 import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
 import type { Elecciones } from "../../agent/scripts/elecciones.ts";
-import { repartirPorBases } from "../../web/src/lib/bases.ts";
+import { cuentasPorBase, maneraPorBasesDe, repartirPorBases, trasladosDeLaManera } from "../../web/src/lib/bases.ts";
+import { repartirElViaje } from "../../agent/scripts/ritmo_por_base.ts";
+import { conLoTuyo, vistaDelCompartido } from "../../web/src/lib/lo_tuyo.ts";
+import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
 import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
 import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
@@ -803,5 +806,152 @@ test("un viaje de varias bases se comparte entero, y la web reparte sus días ig
         `${original.destino.nombre}, ${ritmo}`,
       );
     }
+  }
+});
+
+test("con varias bases, el compartido reparte como el dueño aunque el reparto sin lo de la casa sea otro", () => {
+  // Ocho sitios más en la sierra, y uno de la sierra que queda más cerca del lago: con lo que sabe la casa (de qué
+  // base es cada uno y lo que tarda cada traslado) los días cambian; sin ello, cada traslado vale medio día y cada
+  // sitio va a la base más cercana.
+  const v = viajeDeBasesInventado();
+  const sierra = v.paradas.find((p) => p.id === "Q201")!;
+  for (let i = 1; i <= 8; i++)
+    v.paradas.push({
+      ...sierra,
+      id: `Q2x${i}`,
+      nombre: `Mirador inventado ${i}`,
+      minutos: 45,
+      imprescindible: false,
+      punto: { lat: sierra.punto.lat + i * 0.002, lon: sierra.punto.lon + i * 0.002 },
+    });
+  v.paradas.push({ ...sierra, id: "Q2y1", nombre: "Cueva inventada", minutos: 60, punto: { lat: 11.5, lon: 21.85 } });
+  const pb = v.porBases!;
+  pb.deLaCasa = {
+    ...pb.deLaCasa!,
+    paradas: {
+      ...pb.deLaCasa!.paradas,
+      ...Object.fromEntries(v.paradas.map((p) => [p.id, pb.deLaCasa!.paradas[p.id] ?? "b2"])),
+    },
+  };
+  const casa = repartirElViaje(v, "normal");
+  v.dias = casa.dias;
+  v.fuera = casa.fuera;
+  v.porQueFuera = casa.porQue;
+  const sinLoDeLaCasa: Viaje = { ...v, porBases: { ...pb, deLaCasa: undefined } };
+  const cama = () => null;
+  const distintos = (["calm", "normal", "full"] as const).filter(
+    (r) => JSON.stringify(repartirPorBases(v, r, cama)) !== JSON.stringify(repartirPorBases(sinLoDeLaCasa, r, cama)),
+  );
+  assert.ok(distintos.length > 0, "el caso no distingue el reparto con y sin lo de la casa");
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  assert.deepEqual(c.viaje.porBases?.deLaCasa, pb.deLaCasa);
+  for (const ritmo of ["calm", "normal", "full"] as const)
+    assert.deepEqual(repartirPorBases(c.viaje, ritmo, cama), repartirPorBases(v, ritmo, cama), ritmo);
+});
+
+test("lo de la casa sale hoja a hoja: lo que no es una clave o un número no pasa", () => {
+  const v = viajeDeBasesInventado();
+  v.porBases!.deLaCasa = {
+    paradas: { Q101: "b1", Q102: { malo: true } as unknown as string },
+    alojamientos: { "a-b1-1": "b1", "a-b1-2": 7 as unknown as string },
+    minutos: { "b1>b2": 75, "b2>b3": null, otro: "mucho" as unknown as number },
+    secreto: "no sale",
+  } as never;
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  assert.deepEqual(c.viaje.porBases?.deLaCasa, {
+    paradas: { Q101: "b1" },
+    alojamientos: { "a-b1-1": "b1" },
+    minutos: { "b1>b2": 75, "b2>b3": null },
+  });
+});
+
+test("con varias bases, el compartido enseña el alojamiento y el billete que eligió el dueño, con su total", () => {
+  const v = viajeDeBasesInventado();
+  const elecciones: Elecciones = {
+    way: "cheapest",
+    lodging: "a-b2-2",
+    transport: null,
+    pace: null,
+    removed: [],
+    added: [],
+    moved: {},
+    tastes: null,
+  };
+  const c = fotoCompartida(v, elecciones, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  const delDueno = conLoTuyo(v, "cheapest", "a-b2-2", null, false).maneras.find((m) => m.id === "cheapest")!;
+  const original = v.maneras.find((m) => m.id === "cheapest")!;
+  assert.notEqual(delDueno.total, original.total);
+  const vista = vistaDelCompartido(c);
+  assert.equal(vista.elegida?.id, "cheapest");
+  assert.deepEqual(vista.elegida?.porBases, delDueno.porBases);
+  assert.equal(vista.elegida?.total, delDueno.total);
+  // Cerrado, se enseña como se cerró.
+  assert.equal(
+    vistaDelCompartido({ ...c, cerrado: { manera: "cheapest", total: 1, moneda: "EUR", cuando: "2027-01-01" } }).elegida
+      ?.total,
+    original.total,
+  );
+});
+
+test("cada traslado sale con su enlace a Google Maps en coche y en transporte, armado con los puntos", () => {
+  const v = viajeDeBasesInventado();
+  const [t1, t2] = v.porBases!.traslados;
+  // Un enlace de fuera donde iba el de Google Maps, y uno en el ferri y en el avión: ninguno sale tal cual.
+  t1.modos.find((m) => m.modo === "car")!.origen!.enlace = "https://otra.example/?token=secreto";
+  t2.modos = [
+    ...t2.modos,
+    {
+      modo: "flight",
+      minutos: 200,
+      coste: null,
+      origen: { fuente: "vuelos", visto: "2027-01-01", enlace: "https://vuelos.example/reserva" },
+    },
+  ];
+  t2.modos.find((m) => m.modo === "ferry")!.origen = {
+    fuente: "pagina",
+    visto: "2027-01-01",
+    enlace: "https://ferri.example/",
+  };
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  const [c1, c2] = c.viaje.porBases!.traslados;
+  const punto = (id: string) => v.porBases!.bases.find((b) => b.id === id)!.punto;
+  const enlace = (t: typeof c1, modo: string) => t.modos.find((m) => m.modo === modo)?.origen?.enlace ?? null;
+  assert.equal(enlace(c1, "car"), trasladoEnGoogleMaps(punto("b1"), punto("b2"), "car"));
+  assert.equal(enlace(c1, "transit"), trasladoEnGoogleMaps(punto("b1"), punto("b2"), "transit"));
+  assert.equal(enlace(c2, "car"), trasladoEnGoogleMaps(punto("b2"), punto("b3"), "car"));
+  assert.equal(enlace(c2, "ferry"), null);
+  assert.equal(enlace(c2, "flight"), null);
+  const todo = JSON.stringify(c);
+  for (const fuera of ["otra.example", "secreto", "vuelos.example", "ferri.example"])
+    assert.ok(!todo.includes(fuera), fuera);
+});
+
+test("con varias bases, quien abre el enlace tiene las cuentas de cada manera, cómo se va y lo que no suma", () => {
+  const v = viajeDeBasesInventado();
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  const compartido: Viaje = c.viaje;
+  for (const m of v.maneras) {
+    const suya = compartido.maneras.find((x) => x.id === m.id)!;
+    // El parte a parte y lo que no se sabe, igual que en el viaje del dueño.
+    assert.deepEqual(cuentasPorBase(compartido, suya).noSeSabe, cuentasPorBase(v, m).noSeSabe, m.id);
+    assert.equal(cuentasPorBase(compartido, suya).total, cuentasPorBase(v, m).total, m.id);
+    // Cómo va de cada base a la siguiente: el mismo modo, con lo que tarda y cuesta, y su enlace si es por carretera.
+    const delDueno = trasladosDeLaManera(v, m);
+    const compartidos = trasladosDeLaManera(compartido, suya);
+    assert.deepEqual(
+      compartidos.map((x) => [x.modo?.modo ?? null, x.modo?.minutos ?? null, x.modo?.coste ?? null]),
+      delDueno.map((x) => [x.modo?.modo ?? null, x.modo?.minutos ?? null, x.modo?.coste ?? null]),
+    );
+    for (const x of compartidos)
+      if (x.modo?.modo === "car" || x.modo?.modo === "transit")
+        assert.match(x.modo.origen!.enlace!, /google\.com\/maps/);
+    // El billete de volver va en la foto, como el de llegar.
+    const vuelta = maneraPorBasesDe(compartido, suya).vuelta;
+    assert.ok(vuelta !== null && compartido.transportes.some((x) => x.id === vuelta));
   }
 });

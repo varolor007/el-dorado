@@ -4,6 +4,8 @@
 // Cada cifra de la web sale de la misma cuenta que el presupuesto: la tarjeta, la ficha, cada tramo, «Allí» y las
 // cuentas dicen siempre lo mismo. Con datos inventados: sin internet y sin gastar.
 
+import { viajeInventado } from "../cases/inventado/viaje.ts";
+import { viajeDeBasesConCapas } from "../cases/inventado/capas_por_base.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +29,7 @@ import { entradaDe } from "../../agent/scripts/capas.ts";
 import { delGrupo, presupuestoDe, trayectosQueNoSeAndan } from "../../agent/scripts/presupuesto.ts";
 import { caminosDe } from "../../agent/tools/caminos.ts";
 import {
+  esParaVolver,
   abreTusDias,
   billeteSuelto,
   comidasQueSeEnsenan,
@@ -443,4 +446,23 @@ test("un tramo que solo se hace en coche no lleva billete: ni en el tramo, ni en
   }
   for (const idioma of IDIOMAS)
     assert.match(TEXTOS[idioma].alli.soloEnCoche(1, true), idioma === "es" ? /coche/ : /car/);
+});
+
+test("con varias bases, cada punta va en su sentido: a la primera base, y de la última a donde sales", () => {
+  const v = viajeDeBasesConCapas();
+  const m = v.moverse!;
+  const sentido = m.llegar.map((x) => [x.desde.codigo, esParaVolver(v, x)]);
+  assert.deepEqual(sentido, [
+    ["AAA", false],
+    ["CCC", true],
+  ]);
+  // Un viaje de una base no cambia: todo es llegar.
+  const una = viajeInventado();
+  assert.ok((una.moverse?.llegar ?? []).every((x) => !esParaVolver(una, x)));
+  for (const idioma of IDIOMAS) {
+    const b = TEXTOS[idioma].alli;
+    const dicho = b.paraVolver("Lago Inventado", "Aeropuerto del Lago");
+    assert.ok(dicho.indexOf("Lago Inventado") < dicho.indexOf("Aeropuerto del Lago"), dicho);
+    assert.match(b.paraVolver(null, "Aeropuerto del Lago"), /Aeropuerto del Lago/);
+  }
 });
