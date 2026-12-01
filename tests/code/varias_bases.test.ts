@@ -157,6 +157,45 @@ test("una base sin ninguna cama para el viaje y lo dice con su nombre", async ()
   }
 });
 
+test("si la fuente de vuelos no contesta al buscar cómo llegar, el viaje y la web lo dicen", async () => {
+  const run = runNuevo(ENTENDIDO_DE_BASES);
+  const fuentes = (): Fuentes => {
+    const f = fuentesDeVariasBases();
+    const vuelos = f.transporte!;
+    return {
+      ...f,
+      transporte: {
+        ...vuelos,
+        async fechas(t) {
+          if (t.origen === "OOO" && t.destino === "AAA") throw new Error("la fuente no contesta");
+          return vuelos.fechas(t);
+        },
+      },
+    };
+  };
+  try {
+    const { estado } = await investigaConBases(run, fuentes);
+    assert.equal(estado.hecho, true, JSON.stringify(estado.parado));
+    const v = leerJson(join(run, "viaje.json")) as Viaje;
+    assert.deepEqual(comprobarViaje(v), []);
+    // Llegar no se sabe; volver sí.
+    for (const m of v.maneras) {
+      assert.equal(m.porBases!.partes.llegar, null);
+      assert.notEqual(m.porBases!.partes.volver, null);
+    }
+    // El que cruza lo lee en sus notas, con su porqué, y el viajero en los avisos del viaje, que enseña la web.
+    const tabla = leerJson(join(run, "tabla-1.json")) as Tabla;
+    assert.ok(tabla.notes.some((n) => /^getting there: the flight source did not answer/.test(n)));
+    assert.ok(!tabla.notes.some((n) => /^getting back: /.test(n)));
+    assert.ok(
+      v.avisos.some((a) => /no contestó/.test(a) && /llegar/.test(a)),
+      v.avisos.join(" | "),
+    );
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+  }
+});
+
 test("un traslado sin medir no se inventa: su modo es ninguno, no suma, y los días cuentan medio día", async () => {
   const run = runNuevo(ENTENDIDO_DE_BASES);
   try {
@@ -265,7 +304,7 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
       ["l2", 255, 9.6],
     ]),
   } as Record<string, Busqueda>;
-  const tabla = montarTablaPorBases({
+  const piezas = {
     viaje: ENTENDIDO_DE_BASES,
     bases: pb.bases.map((base) => ({ base, busqueda: busquedas[base.id] })),
     zonas: ruta.zonas,
@@ -276,7 +315,12 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
     palancas: [],
     ronda: 1,
     notas: [],
-  });
+  };
+  const tabla = montarTablaPorBases(piezas);
+  // Una parada que no es de ninguna base no cuenta en las cribas de ninguna: no se pierde en silencio, se dice.
+  assert.ok(!tabla.notes.some((n) => n.startsWith("stops: ")));
+  const conUnaSinBase = montarTablaPorBases({ ...piezas, paradas: { "": [{ lat: 11.3, lon: 21.5 }] } });
+  assert.ok(conUnaSinBase.notes.some((n) => /^stops: 1 stop is of no base/.test(n)));
   const marcada = (m: string) => tabla.rows.find((r) => r.marks.includes(m))!;
   const barata = marcada("cheapest");
   const mejor = marcada("best_value");

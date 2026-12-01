@@ -27,7 +27,7 @@ import type { Entendido, EntregaDeMirar, EntregaDeSitios, Ruta, Tabla } from "..
 import { transporteDe, type DeVariasBases } from "../scripts/monta_viaje.ts";
 import { conLlegarYVolver, ID_DE_IDA_Y_VUELTA, ID_DE_LLEGAR, ID_DE_VOLVER } from "../scripts/llegar_y_volver.ts";
 import { pedidoDelTransporte } from "../scripts/otro_transporte.ts";
-import { montarTablaPorBases } from "../scripts/tabla_por_bases.ts";
+import { montarTablaPorBases, puntasSinContestar } from "../scripts/tabla_por_bases.ts";
 import { conLosFerris, elMasRapido } from "../scripts/traslados.ts";
 import type { Punto } from "../tools/distancias.ts";
 import { MOVERSE } from "./capa_moverse.ts";
@@ -271,6 +271,7 @@ export function montarLaTablaPorBases(
     porBases,
     transportes,
     palancas: lyv?.palancas ?? [],
+    sinContestar: puntasSinContestar(lyv?.busqueda ?? null, porBases),
     ronda,
     notas,
   });
@@ -319,5 +320,6 @@ export function deVariasBasesDelRun(run: string, viaje: Entendido): DeVariasBase
     deLaBase,
     paradas,
     reparto: { dias: d.reparto.dias, fuera: d.reparto.fuera, porQue: d.reparto.porQue },
+    sinContestar: puntasSinContestar(llegarYVolverDe(run)?.busqueda ?? null, porBases),
   };
 }

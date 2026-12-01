@@ -48,7 +48,7 @@ import {
   type Tabla,
   type ZonaResuelta,
 } from "./formas.ts";
-import { filaDePalanca, type PalancaDeLlegarYVolver } from "./llegar_y_volver.ts";
+import { filaDePalanca, type CualPunta, type LlegarYVolver, type PalancaDeLlegarYVolver } from "./llegar_y_volver.ts";
 import { zonaDe } from "./tabla.ts";
 import { elMasRapido } from "./traslados.ts";
 
@@ -67,6 +67,8 @@ export type PiezasDeLaTablaPorBases = {
   transportes: Transporte[];
   /** Las palancas de llegar y volver, contadas por el código (15.3). */
   palancas: PalancaDeLlegarYVolver[];
+  /** Las puntas que se quedaron sin billete porque la fuente de vuelos no contestó (`puntasSinContestar`). */
+  sinContestar?: CualPunta[];
   ronda: number;
   notas: string[];
 };
@@ -83,6 +85,21 @@ const PARTE: Record<string, string> = {
 /** El modo de cada traslado que cuenta en una manera: el más rápido que se sabe; null si no se sabe ninguno. */
 export function modosDeLosTraslados(pb: Pick<PorBases, "traslados">): ManeraPorBases["traslados"] {
   return pb.traslados.map((t) => ({ traslado: t.id, modo: elMasRapido(t)?.modo ?? null }));
+}
+
+/**
+ * Las puntas que se quedan sin billete porque la fuente de vuelos no contestó: sin ninguno para llegar (o volver), y
+ * con algún par de aeropuertos que falló para su día. Se dice al que cruza y al viajero, que así sabe que no es que
+ * no haya vuelo. Sin búsqueda (no hay fuente de transporte), ninguna.
+ */
+export function puntasSinContestar(
+  b: Pick<LlegarYVolver, "llegar" | "volver"> | null,
+  pb: Pick<PorBases, "llegar" | "volver">,
+): CualPunta[] {
+  if (b === null) return [];
+  return [b.llegar, b.volver]
+    .filter((p) => pb[p.cual].transportes.length === 0 && p.pares.some((x) => x.fechas === "failed"))
+    .map((p) => p.cual);
 }
 
 /** El billete de llegar y el de volver de un viaje de varias bases: el primero de cada punta, o null. */
@@ -182,6 +199,17 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
       "is lodging in each base, getting there, getting back and the transfers (see `parts`)",
   );
 
+  // Las paradas que no son de ninguna base (un run de antes, sin de qué base es cada una) no cuentan en las cribas de
+  // ninguna base: no se pierden en silencio, se dice.
+  const sinBase = Object.entries(p.paradas)
+    .filter(([base]) => !p.porBases.bases.some((b) => b.id === base))
+    .reduce((s, [, xs]) => s + xs.length, 0);
+  if (sinBase > 0)
+    notas.push(
+      `stops: ${sinBase} ${sinBase === 1 ? "stop is" : "stops are"} of no base, so no lodging is weighed by how far ` +
+        `${sinBase === 1 ? "it is" : "they are"}`,
+    );
+
   // Los traslados: cada uno por su modo más rápido. Lo que se sabe suma; del que no se sabe lo que cuesta, se dice
   // que no está en ningún total, y los demás sí.
   const modos = modosDeLosTraslados(p.porBases);
@@ -191,12 +219,12 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
     if (m === null)
       notas.push(
         `transfers: from ${nombre(t.de)} to ${nombre(t.a)} nothing is known; this transfer is not added to any ` +
-          "total, and the transfers that are known are",
+          "total, and the transfers that are known are added",
       );
     else if (suma === null)
       notas.push(
         `transfers: from ${nombre(t.de)} to ${nombre(t.a)} the fastest known way is by ${m.modo}, and what it costs ` +
-          "is not known: this transfer is not added to any total, and the transfers that are known are",
+          "is not known: this transfer is not added to any total, and the transfers that are known are added",
       );
     return {
       id: t.id,
@@ -215,8 +243,19 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
       ? null
       : { ticket: t.id, from: t.de, to: t.a, date: t.sale.slice(0, 10), total: t.precio.total };
   };
-  if (llegar === null) notas.push("getting there: no saved price for the day of arrival; it is in no total");
-  if (volver === null) notas.push("getting back: no saved price for the day of return; it is in no total");
+  const callada = (cual: CualPunta): boolean => (p.sinContestar ?? []).includes(cual);
+  if (llegar === null)
+    notas.push(
+      callada("llegar")
+        ? "getting there: the flight source did not answer, so its price is not known; it is in no total"
+        : "getting there: no saved price for the day of arrival; it is in no total",
+    );
+  if (volver === null)
+    notas.push(
+      callada("volver")
+        ? "getting back: the flight source did not answer, so its price is not known; it is in no total"
+        : "getting back: no saved price for the day of return; it is in no total",
+    );
 
   // Las filas: la más barata, la mejor por lo que cuesta y las de una base cambiada, sin repetir ninguna.
   const rows: FilaDelCruce[] = [];
