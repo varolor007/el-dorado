@@ -6,6 +6,7 @@
 // Con `node tests/cases/inventado/bases.ts`, lo graba en la mesa (`<mesa>/grabado/`), que es de donde la web en seco
 // lee el viaje grabado: así se ve en la web un viaje de varias bases sin gastar.
 
+import { trasladoEnGoogleMaps } from "../../../agent/tools/enlaces.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { AVISOS } from "../../../agent/data/palabras.ts";
@@ -214,6 +215,16 @@ export function viajeDeBasesInventado(): Viaje {
   const porBases = basesDeLaRuta(ruta, ENTENDIDO_DE_BASES.dates.check_in);
   porBases.traslados[0].modos = [medido("car", 75, 60), medido("transit", 140, 22)];
   porBases.traslados[1].modos = [medido("car", 95, 70), sinSaber("ferry")];
+  // El coche y el transporte público, con el enlace al trayecto en Google Maps que arma la casa al medirlos.
+  for (const t of porBases.traslados) {
+    const de = porBases.bases.find((b) => b.id === t.de)!.punto;
+    const a = porBases.bases.find((b) => b.id === t.a)!.punto;
+    t.modos = t.modos.map((m) =>
+      m.origen !== null && (m.modo === "car" || m.modo === "transit")
+        ? { ...m, origen: { ...m.origen, enlace: trasladoEnGoogleMaps(de, a, m.modo) } }
+        : m,
+    );
+  }
   porBases.llegar.transportes = ["t-ida"];
   porBases.volver.transportes = ["t-vuelta"];
   const s = new Map(SITIOS_DE_BASES.map((x) => [x.id, x]));
@@ -313,7 +324,11 @@ export function viajeDeBasesInventado(): Viaje {
   // Lo que sabe la casa de cada base al montar el viaje (15.7): de qué base es cada sitio y cada alojamiento, y lo que
   // tarda cada traslado por lo más rápido que se sabe. Con eso, los días son los que reparte la casa, base a base.
   // Los sitios se llaman Q1.., Q2.. y Q3.. por su base, y los alojamientos a-b1-.., a-b2-.. y a-b3-...
-  const deLaBase = (id: string): string => `b${/^Q(\d)|^a-b(\d)-/.exec(id)!.slice(1).find((x) => x !== undefined)}`;
+  const deLaBase = (id: string): string =>
+    `b${/^Q(\d)|^a-b(\d)-/
+      .exec(id)!
+      .slice(1)
+      .find((x) => x !== undefined)}`;
   porBases.deLaCasa = {
     paradas: Object.fromEntries(v.paradas.map((x) => [x.id, deLaBase(x.id)])),
     alojamientos: Object.fromEntries(v.alojamientos.map((a) => [a.id, deLaBase(a.id)])),

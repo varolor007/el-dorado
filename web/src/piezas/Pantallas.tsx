@@ -29,6 +29,7 @@ import { cierranTusDias, masCercaDeCadaDia, noCabenTusDias, sitiosSinMirar } fro
 import { cierraEnElViaje } from "../../../agent/scripts/capa_entradas.ts";
 import { MarcaTuya } from "./LoTuyo.tsx";
 import { conLoTuyo as conLoTuyoDeLaCasa } from "../lib/lo_tuyo.ts";
+import { ElTraslado, MirarElModo, modoDicho } from "./Traslado.tsx";
 import { TuMensaje } from "./DiaADia.tsx";
 import { Alli, CosteDelTrayecto, diceSiReservar, ElPresupuesto, EntradaDeLaParada, FichaDeLaEntrada } from "./Alli.tsx";
 import { conTransporte, grupoDelViaje, presupuestoQueSeEnsena, type TusCambios } from "../lib/alli.ts";
@@ -41,13 +42,10 @@ import {
   cuentasPorBase,
   esDeVariasBases,
   maneraPorBasesDe,
-  modoMasRapido,
   porBasesDe,
   trasladoDelDia,
   trasladosDeLaManera,
   type BaseDelViaje,
-  type ModoMedido,
-  type Traslado,
 } from "../lib/bases.ts";
 
 type Comun = { t: Textos; idioma: string };
@@ -118,50 +116,6 @@ function LasBases({ t, bases }: { t: Textos; bases: BaseDelViaje[] }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Un modo de ir de una base a otra, dicho con lo que se sabe: lo que tarda y lo que cuesta, o que no se sabe. */
-function modoDicho(t: Textos, idioma: string, m: ModoMedido): string {
-  return t.bases.unModo(
-    t.bases.modo[m.modo] ?? m.modo,
-    m.minutos === null ? null : duracion(m.minutos),
-    m.coste === null ? null : dinero(m.coste.importe, m.coste.moneda, idioma),
-  );
-}
-
-/**
- * El traslado de un día: de qué base a cuál, lo más rápido que se sabe con lo que tarda (o que no se sabe) y cada modo
- * medido. Lo que no se sabe se dice; no se inventa.
- */
-function ElTraslado({
-  t,
-  idioma,
-  traslado,
-  de,
-  a,
-  dia,
-}: Comun & { traslado: Traslado; de: BaseDelViaje; a: BaseDelViaje; dia: number }) {
-  const rapido = modoMasRapido(traslado);
-  return (
-    <div className="traslado" role="note">
-      <span className="rotulo">{t.bases.diaDeTraslado(dia)}</span>
-      <b className="traslado__de">{t.bases.traslado(de.nombre, a.nombre)}</b>
-      <span className="dato">
-        {rapido === null || rapido.minutos === null
-          ? t.bases.sinSaber
-          : t.bases.masRapido(t.bases.modo[rapido.modo] ?? rapido.modo, duracion(rapido.minutos))}
-      </span>
-      {traslado.modos.length > 0 && (
-        <ul className="traslado__modos">
-          {traslado.modos.map((m) => (
-            <li key={m.modo} className="dato">
-              {modoDicho(t, idioma, m)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -930,7 +884,8 @@ function PorBase({
                 ↓{" "}
                 {despues.modo === null
                   ? `${t.bases.traslado(despues.de.nombre, despues.a.nombre)}: ${t.bases.vaEn(null)}`
-                  : modoDicho(t, idioma, despues.modo)}
+                  : modoDicho(t, idioma, despues.modo)}{" "}
+                <MirarElModo t={t} m={despues.modo} />
               </span>
             )}
           </li>
@@ -1076,7 +1031,8 @@ function CuentasPorBase({ t, idioma, viaje, manera }: Comun & { viaje: Viaje; ma
                 traslados.map((x) => (
                   <span key={x.traslado.id} className="dato">
                     {t.bases.traslado(x.de.nombre, x.a.nombre)}:{" "}
-                    {x.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, x.modo)}
+                    {x.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, x.modo)}{" "}
+                    <MirarElModo t={t} m={x.modo} />
                   </span>
                 ))}
             </dt>

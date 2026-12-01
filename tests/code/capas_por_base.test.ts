@@ -2,6 +2,7 @@
 // llega después de la tabla, el presupuesto con los traslados (uno sin precio), cerrar con un alojamiento que cambió
 // de precio en una base, la guía por base, y que un viaje de una base no cambia.
 
+import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,6 +56,13 @@ import { viajeInventado } from "../cases/inventado/viaje.ts";
 const parte = (v: Viaje, manera: string, cual: string) =>
   v.presupuesto!.maneras.find((m) => m.manera === manera)!.partes.find((p) => p.parte === cual)!;
 
+/** El enlace al trayecto de una base a otra en Google Maps, el que arma la casa para el coche y el transporte. */
+const enMapas = (v: Viaje, de: string, a: string, modo: "car" | "transit"): string =>
+  trasladoEnGoogleMaps(
+    v.porBases!.bases.find((b) => b.id === de)!.punto,
+    v.porBases!.bases.find((b) => b.id === a)!.punto,
+    modo,
+  );
 // 1. Moverte allí, con la cama de cada día.
 
 test("moverte allí: cada día sale de la cama de su base, y el del traslado, de la base a la que llegas", () => {
@@ -165,9 +173,10 @@ test("el presupuesto suma los traslados que se saben y cuenta el que no tiene pr
   // La distinta no sabe cómo va del segundo traslado: suma el primero (60) y cuenta uno que falta.
   const distinta = parte(v, "different", "transfers");
   assert.deepEqual([distinta.total, distinta.faltan], [60, 1]);
+  // Del primero, el enlace al trayecto en coche que arma la casa.
   assert.deepEqual(
     distinta.fuentes.map((f) => f.url),
-    [],
+    [enMapas(v, "b1", "b2", "car")],
   );
   assert.ok(barata.fuentes.some((f) => f.url === PAGINA_DEL_PRIMER_TRASLADO));
   // Dormir, con lo de cada base; el total de la manera, la suma de sus partes.
@@ -335,7 +344,7 @@ test("cerrar con varias bases: cada alojamiento a su precio de hoy en sus fechas
       cierre.traslados!.map((x) => [x.traslado, x.modo, x.enlace, x.comprobado]),
       [
         ["b1>b2", "transit", PAGINA_DEL_PRIMER_TRASLADO, "ok"],
-        ["b2>b3", "car", null, null],
+        ["b2>b3", "car", enMapas(v, "b2", "b3", "car"), "ok"],
       ],
     );
     assert.ok(comprobados.includes(PAGINA_DEL_PRIMER_TRASLADO));
@@ -432,7 +441,7 @@ test("la guía, por base: lo que se le da al que escribe y el cuaderno, con su p
       [
         ["Puerto Inventado", [1, 2, 3], "Pensión del Muelle Inventada", null],
         ["Sierra Inventada", [4, 5], "Albergue de la Sierra Inventado", PAGINA_DEL_PRIMER_TRASLADO],
-        ["Lago Inventado", [6, 7, 8], "Casa del Pueblo Inventada", null],
+        ["Lago Inventado", [6, 7, 8], "Casa del Pueblo Inventada", enMapas(v, "b2", "b3", "car")],
       ],
     );
     // Lo que te conviene, base a base; dónde se reserva, cada pieza.

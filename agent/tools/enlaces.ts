@@ -80,6 +80,18 @@ export function diaEnGoogleMaps(puntos: Punto[], aPie: boolean): string | null {
 }
 
 /**
+ * El enlace de un traslado entre dos bases a Google Maps (15.2), de una base a la otra, en coche o en transporte
+ * público: ahí ve el viajero el camino, lo que tarda y, si Google lo sabe, lo que cuesta. Lo arma la casa con los dos
+ * puntos, como el de cada parada y cada día: no pide clave ni lleva nada del viajero, y no reserva nada.
+ */
+export function trasladoEnGoogleMaps(de: Punto, a: Punto, modo: "car" | "transit"): string {
+  const como = modo === "car" ? "driving" : "transit";
+  return new URL(
+    `https://www.google.com/maps/dir/?api=1&travelmode=${como}&origin=${punto(de)}&destination=${punto(a)}`,
+  ).href;
+}
+
+/**
  * El enlace para comprobar un vuelo en Google Flights (3.7; cuál se usa es del PM): una búsqueda hecha con los datos
  * del viaje, de dónde a dónde (sus códigos o sus nombres), sus fechas y cuántos viajan, sin nada del viajero más. No
  * pide clave ni la lleva, y no reserva nada: el precio de verdad lo ve quien viaja. Sin de dónde, a dónde o la ida, no

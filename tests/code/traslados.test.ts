@@ -24,6 +24,7 @@ import {
 } from "../cases/inventado/bases.ts";
 import { fuentesInventadas, leerJson, runNuevo, trabaja, type Objeto } from "../cases/inventado/asientos.ts";
 import { rutasDeTraslados, vuelosDeTraslados } from "../cases/inventado/traslados.ts";
+import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
 
 const BASES = basesDeLaRuta(rutaDeBases(), ENTENDIDO_DE_BASES.dates.check_in).bases;
 const modo = (t: Traslado, m: string) => t.modos.find((x) => x.modo === m)!;
@@ -43,8 +44,16 @@ test("cada traslado, en sus cuatro modos: coche y transporte con la de rutas, av
   const coche = modo(t1, "car");
   assert.ok(coche.minutos! > 50 && coche.minutos! < 80, String(coche.minutos));
   assert.equal(coche.coste, null);
-  assert.deepEqual(coche.origen, { fuente: "rutas-inventada", visto: "2027-01-10T10:00:00Z", enlace: null });
+  // Con su enlace al trayecto en Google Maps, de una base a la otra, que arma la casa: nunca uno de fuera.
+  assert.deepEqual(coche.origen, {
+    fuente: "rutas-inventada",
+    visto: "2027-01-10T10:00:00Z",
+    enlace: trasladoEnGoogleMaps(BASES[0].punto, BASES[1].punto, "car"),
+  });
+  assert.match(coche.origen!.enlace!, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&travelmode=driving&origin=/);
   assert.ok(modo(t1, "transit").minutos! > coche.minutos!);
+  assert.equal(modo(t1, "transit").origen?.enlace, trasladoEnGoogleMaps(BASES[0].punto, BASES[1].punto, "transit"));
+  assert.match(modo(t1, "transit").origen!.enlace!, /travelmode=transit/);
   // En avión: el precio guardado del día del cambio, para los dos, con su enlace; de puerta a puerta, con los
   // aeropuertos y lo de ir y volver de ellos.
   const avion = modo(t1, "flight");

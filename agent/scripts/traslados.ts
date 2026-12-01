@@ -17,7 +17,7 @@ import { MEDIA_DE_ALREDEDOR } from "../data/tuyo.ts";
 import type { BaseDelViaje, ModoMedido, Traslado } from "../output/bases.ts";
 import { clavePunto } from "../tools/caminos.ts";
 import { andando, trayecto, type Punto } from "../tools/distancias.ts";
-import { enlaceQueVale } from "../tools/enlaces.ts";
+import { enlaceQueVale, trasladoEnGoogleMaps } from "../tools/enlaces.ts";
 import { paraElGrupo, type FuenteTransporte, type LugaresDeVuelo, type Vuelo } from "../tools/fuentes/tipos.ts";
 import type { FuenteDeRutas } from "./caminos.ts";
 import { delGrupo } from "./presupuesto.ts";
@@ -85,12 +85,17 @@ async function porCarretera(
     avisos.push(`traslado ${nombre}: sin fuente de rutas, no se sabe en coche ni en transporte`);
     return [coche, transporte];
   }
-  const origen = { fuente: rutas.nombre, visto, enlace: null };
+  // Cada modo, con su enlace al trayecto en Google Maps, que arma la casa con los dos puntos.
+  const origen = (modo: "car" | "transit") => ({
+    fuente: rutas.nombre,
+    visto,
+    enlace: trasladoEnGoogleMaps(de, a, modo),
+  });
   try {
     cuenta.rutas++;
     const t = (await rutas.matriz([de], [a], "car"))[0]?.[0] ?? null;
     if (t !== null && Number.isFinite(t.minutos) && t.minutos > 0)
-      Object.assign(coche, { minutos: Math.round(t.minutos), origen });
+      Object.assign(coche, { minutos: Math.round(t.minutos), origen: origen("car") });
     else avisos.push(`traslado ${nombre}: la fuente de rutas no da camino en coche`);
   } catch {
     // El mensaje de un fallo puede traer un trozo de lo que contestó la fuente: no se guarda.
@@ -107,7 +112,7 @@ async function porCarretera(
     else if (t.aproximado)
       avisos.push(`traslado ${nombre}: el transporte público solo sale aproximado, sin horarios: no se cuenta`);
     else if (Number.isFinite(t.minutos) && t.minutos > 0)
-      Object.assign(transporte, { minutos: Math.round(t.minutos), origen });
+      Object.assign(transporte, { minutos: Math.round(t.minutos), origen: origen("transit") });
   } catch {
     avisos.push(`traslado ${nombre}: la fuente de rutas no contesta; no se sabe en transporte`);
   }
