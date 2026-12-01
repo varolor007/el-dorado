@@ -2197,6 +2197,12 @@ const en = {
     enElBillete: "in the same ticket",
     noSabido: "not known",
     suma: "What is known adds up to",
+    // Los traslados que no suman en el total, junto a él: cuántos y cuáles.
+    sinSumar: (cuales: string[]) =>
+      `${cuales.length === 1 ? "One move between places is" : `${cuales.length} moves between places are`} not added, ` +
+      `because what ${cuales.length === 1 ? "it costs" : "they cost"} is not known. ` +
+      `${new Intl.ListFormat("en", { type: "conjunction" }).format(cuales)}.`,
+    noSumado: "not added to the total: what it costs is not known",
     noSeSabe: (partes: string[]) =>
       `Not known yet, and not added: ${new Intl.ListFormat("en", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo: string | null) => (modo === null ? "with no known way yet" : modo),
@@ -4303,6 +4309,11 @@ const es: Textos = {
     enElBillete: "en el mismo billete",
     noSabido: "no se sabe",
     suma: "Lo que se sabe suma",
+    sinSumar: (cuales) =>
+      `${cuales.length === 1 ? "Un cambio de sitio no se suma" : `${cuales.length} cambios de sitio no se suman`}, ` +
+      `porque no se sabe lo que ${cuales.length === 1 ? "cuesta" : "cuestan"}. ` +
+      `${new Intl.ListFormat("es", { type: "conjunction" }).format(cuales)}.`,
+    noSumado: "no suma en el total: no se sabe lo que cuesta",
     noSeSabe: (partes) =>
       `Todavía no se sabe, y no se suma: ${new Intl.ListFormat("es", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo) => (modo === null ? "sin un modo sabido todavía" : modo),

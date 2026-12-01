@@ -16,15 +16,16 @@
 // - La distinta (`one_base_changed`): de las de una base cambiada, la que gana más nota en su base por cada unidad de
 //   dinero de más (si no cuesta más, gana a todas); a igual, la que más nota gana, y después la base que va antes.
 //   Solo cuenta un cambio que sube la nota de su base: si no hay ninguno, no hay manera distinta.
-// - Cada traslado va por el modo más rápido que se sabe; si no se sabe lo que cuesta (el coche y el transporte no
-//   llevan precio), los traslados no suman y se dice en las notas, como deja la forma (`agent/output/bases.ts`).
+// - Cada traslado va por el modo más rápido que se sabe. Suman como en todos los sitios (`cuentaDeLosTraslados`, en
+//   `agent/output/bases.ts`): lo que se sabe suma, y uno del que no se sabe lo que cuesta (el coche y el transporte
+//   no llevan precio) no suma, se dice en las notas y va en `transfers_not_added` de las partes de cada fila.
 // - Las palancas, sobre la mejor por lo que cuesta: otro alojamiento (cada otra fila), otra zona (la más barata de
 //   cada zona de una base que no es la suya), y entrar por un sitio y salir por otro y cambiar el orden de la ruta,
 //   con los billetes que contó llegar y volver (`filaDePalanca`). Mover las fechas no se pide en un viaje de varias.
 
 import { NOTA_MINIMA } from "../data/cribas.ts";
 import {
-  costeDeLosTraslados,
+  cuentaDeLosTraslados,
   totalDeLasPartes,
   type BaseDelViaje,
   type ManeraPorBases,
@@ -94,22 +95,26 @@ export function billetesDeLasPuntas(pb: Pick<PorBases, "llegar" | "volver">): {
 
 /**
  * Las partes de una manera de varias bases, con lo que cuesta dormir en cada base: las mismas cuentas que
- * `partesDeLaManera` hace sobre el viaje montado, para que la tabla y el viaje digan lo mismo.
+ * `partesDeLaManera` hace sobre el viaje montado, para que la tabla y el viaje digan lo mismo. Los traslados, por el
+ * modo de cada uno que se le dé (de partida, el más rápido que se sabe).
  */
 export function partesDeUnaFila(
   dormir: { base: string; total: number }[],
   pb: PorBases,
   transportes: Transporte[],
   moneda: string,
+  modos: ManeraPorBases["traslados"] = modosDeLosTraslados(pb),
 ): PartesDelTotal {
   const { llegar, volver } = billetesDeLasPuntas(pb);
   const precio = (id: string | null): number | null =>
     id === null ? null : (transportes.find((t) => t.id === id)?.precio.total ?? null);
+  const traslados = cuentaDeLosTraslados(pb.traslados, modos, moneda);
   return {
     dormir: dormir.map((d) => ({ base: d.base, total: d.total })),
     llegar: precio(llegar),
     volver: volver !== null && volver === llegar && precio(volver) !== null ? 0 : precio(volver),
-    traslados: costeDeLosTraslados(pb.traslados, modosDeLosTraslados(pb), moneda),
+    traslados: traslados.total,
+    trasladosSinSumar: traslados.sinSumar,
   };
 }
 
@@ -177,17 +182,21 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
       "is lodging in each base, getting there, getting back and the transfers (see `parts`)",
   );
 
-  // Los traslados: cada uno por su modo más rápido, y si no se sabe lo que cuesta, se dice.
+  // Los traslados: cada uno por su modo más rápido. Lo que se sabe suma; del que no se sabe lo que cuesta, se dice
+  // que no está en ningún total, y los demás sí.
   const modos = modosDeLosTraslados(p.porBases);
   const nombre = (id: string): string => p.porBases.bases.find((b) => b.id === id)?.nombre ?? id;
-  const transfers = p.porBases.traslados.map((t, i) => {
-    const m = t.modos.find((x) => x.modo === modos[i].modo) ?? null;
+  const cuenta = cuentaDeLosTraslados(p.porBases.traslados, modos, moneda);
+  const transfers = cuenta.cada.map(({ traslado: t, modo: m, suma }) => {
     if (m === null)
-      notas.push(`transfers: from ${nombre(t.de)} to ${nombre(t.a)} nothing is known; the transfers are in no total`);
-    else if (m.coste === null || m.coste.moneda !== moneda)
+      notas.push(
+        `transfers: from ${nombre(t.de)} to ${nombre(t.a)} nothing is known; this transfer is not added to any ` +
+          "total, and the transfers that are known are",
+      );
+    else if (suma === null)
       notas.push(
         `transfers: from ${nombre(t.de)} to ${nombre(t.a)} the fastest known way is by ${m.modo}, and what it costs ` +
-          "is not known: the transfers are in no total",
+          "is not known: this transfer is not added to any total, and the transfers that are known are",
       );
     return {
       id: t.id,
@@ -196,7 +205,7 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
       date: t.fecha,
       mode: m?.modo ?? SIN_SABER,
       minutes: m?.minutos ?? SIN_SABER,
-      cost: m?.coste != null && m.coste.moneda === moneda ? m.coste.importe : SIN_SABER,
+      cost: suma ?? SIN_SABER,
     };
   });
   const { llegar, volver } = billetesDeLasPuntas(p.porBases);
@@ -262,6 +271,7 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
         getting_there: partes.llegar ?? SIN_SABER,
         getting_back: partes.volver ?? SIN_SABER,
         transfers: partes.traslados ?? SIN_SABER,
+        transfers_not_added: partes.trasladosSinSumar ?? [],
       },
     };
     rows.push(fila);

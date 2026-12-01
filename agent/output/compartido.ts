@@ -159,6 +159,7 @@ function porBasesDeLaManera(p: ManeraPorBases): ManeraPorBases {
       llegar: p.partes.llegar,
       volver: p.partes.volver,
       traslados: p.partes.traslados,
+      ...(p.partes.trasladosSinSumar === undefined ? {} : { trasladosSinSumar: [...p.partes.trasladosSinSumar] }),
     },
   };
 }

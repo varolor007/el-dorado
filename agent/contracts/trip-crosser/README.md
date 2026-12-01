@@ -42,7 +42,8 @@ them and you decide.
   there to the first base and getting back from the last) and every lodging with its base, its score and, if a sieve
   discarded it, why. Then every row is a whole way, made by the house, with one lodging per base (`bases`, in their
   order) and what its total is made of (`parts`: lodging in each base, getting there, getting back and the
-  transfers; a part that is `unknown` is in no total). `lodging` is that of the first base, `score` is the score of
+  transfers; a part that is `unknown` is in no total, and `transfers` adds only the transfers whose cost is known:
+  the others are listed in `transfers_not_added`). `lodging` is that of the first base, `score` is the score of
   its bases weighed by their nights and `minutes_to_sights` that of the base farthest from what it will see. The
   house also marks the different way: the row marked `one_base_changed`. See CR11.
 - `levers.json`: the fixed list of levers, each with what it is and whether the house can price it today

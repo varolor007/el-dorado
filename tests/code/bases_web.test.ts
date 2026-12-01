@@ -43,11 +43,17 @@ test("un viaje de una base se reparte igual que antes: desde donde duermes, con 
       v.caminos,
       cierraEnElViaje(v),
     );
-    assert.deepEqual(repartirPorBases(v, ritmo, () => cama.punto, cambios), { ...antes, noSeMueven: {} });
+    assert.deepEqual(
+      repartirPorBases(v, ritmo, () => cama.punto, cambios),
+      { ...antes, noSeMueven: {} },
+    );
   }
   // Sin cama, desde el destino, como antes.
   const sinCama = repartir(v.paradas, fechasDe(v.entrada, v.salida), "normal", v.destino.punto, {}, v.caminos, {});
-  assert.deepEqual(repartirPorBases(v, "normal", () => null), { ...sinCama, noSeMueven: {} });
+  assert.deepEqual(
+    repartirPorBases(v, "normal", () => null),
+    { ...sinCama, noSeMueven: {} },
+  );
 });
 
 test("con varias bases, cada día va con su base, en el orden del viaje, y cada sitio con la base de su día", () => {
@@ -139,11 +145,16 @@ test("las cuentas por base suman lo que se sabe, y lo que no se sabe va aparte y
     const sabido = c.partes.reduce((s, p) => s + (p.total ?? 0), 0);
     assert.equal(Math.round(sabido * 100) / 100, c.total);
   }
-  // La distinta no sabe cómo va en el segundo traslado: los traslados no se saben y se dice.
+  // La distinta no sabe cómo va en el segundo traslado: suma el primero (60), y el segundo no suma y se dice cuál.
   const distinta = cuentasPorBase(v, manera(v, "different"));
-  assert.deepEqual(distinta.noSeSabe, ["traslados"]);
-  assert.equal(distinta.partes.find((p) => p.que === "traslados")?.total, null);
+  assert.deepEqual(distinta.noSeSabe, []);
+  assert.equal(distinta.partes.find((p) => p.que === "traslados")?.total, 60);
+  assert.deepEqual(
+    distinta.sinSumar.map((x) => x.traslado.id),
+    ["b2>b3"],
+  );
   assert.deepEqual(cuentasPorBase(v, manera(v, "cheapest")).noSeSabe, []);
+  assert.deepEqual(cuentasPorBase(v, manera(v, "cheapest")).sinSumar, []);
   assert.deepEqual(
     trasladosDeLaManera(v, manera(v, "different")).map((x) => x.modo?.modo ?? null),
     ["car", null],

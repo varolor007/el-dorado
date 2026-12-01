@@ -169,11 +169,12 @@ test("un traslado sin medir no se inventa: su modo es ninguno, no suma, y los d�
         [null, null],
       );
       assert.equal(m.porBases!.partes.traslados, null);
+      assert.deepEqual(m.porBases!.partes.trasladosSinSumar, ["b1>b2", "b2>b3"]);
     }
     const dias = leerJson(join(run, "dias.json"));
     assert.equal(Object.keys(dias.porBase.topes).length, 2);
     const tabla = leerJson(join(run, "tabla-1.json")) as Tabla;
-    assert.ok(tabla.notes.some((n) => /nothing is known; the transfers are in no total/.test(n)));
+    assert.ok(tabla.notes.some((n) => /nothing is known; this transfer is not added to any total/.test(n)));
   } finally {
     rmSync(run, { recursive: true, force: true });
   }
@@ -280,13 +281,14 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
   const barata = marcada("cheapest");
   const mejor = marcada("best_value");
   // El más barato de cada base: 300 + 200 + 250 = 750 de dormir, 360 + 340 de billetes, y los traslados, el más
-  // rápido de cada uno (el coche, que en el primero no tiene precio): no suman.
+  // rápido de cada uno (el coche): el del primero no tiene precio y no suma, y el del segundo (70) sí.
   assert.deepEqual(
     barata.bases!.map((b) => b.lodging),
     ["p1", "s1", "l1"],
   );
-  assert.equal(barata.parts!.transfers, "unknown");
-  assert.equal(barata.total, 750 + 360 + 340);
+  assert.equal(barata.parts!.transfers, 70);
+  assert.deepEqual(barata.parts!.transfers_not_added, ["b1>b2"]);
+  assert.equal(barata.total, 750 + 360 + 340 + 70);
   assert.equal(barata.lodging_total, 750);
   assert.equal(barata.transport_total, 700);
   // La mejor por lo que cuesta de cada base.
@@ -294,14 +296,14 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
     mejor.bases!.map((b) => b.lodging),
     ["p1", "s2", "l2"],
   );
-  assert.equal(mejor.total, 300 + 220 + 255 + 700);
+  assert.equal(mejor.total, 300 + 220 + 255 + 700 + 70);
   // La de una base cambiada: en la primera base, p2 gana 0,8 de nota por 150 de más; es la única que sube la nota.
   const distinta = marcada("one_base_changed");
   assert.deepEqual(
     distinta.bases!.map((b) => b.lodging),
     ["p2", "s2", "l2"],
   );
-  assert.equal(distinta.total, 450 + 220 + 255 + 700);
+  assert.equal(distinta.total, 450 + 220 + 255 + 700 + 70);
   // La nota de cada fila, la media de la de la casa en sus bases por sus noches (tres, dos y dos).
   const [n1, n2, n3] = barata.bases!.map((b) => b.score as number);
   assert.equal(barata.score, Math.round(((n1 * 3 + n2 * 2 + n3 * 2) / 7) * 10) / 10);
