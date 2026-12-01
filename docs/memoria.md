@@ -54,7 +54,10 @@ vale con varias bases, y tras cada paso de estos hay que llamar a `contar(run)`.
 enganchado en el paso de la ruta: `agent/scripts/traslados.ts` (`medirTraslados`, `elMasRapido`, `conLosFerris`) y
 `agent/launcher/traslados.ts` (`trasladosDeLaRuta`, que guarda `traslados.json`); la puerta 3 y el contrato del de
 la ruta (RU9) saben de medio día (`MEDIO_DIA_DE_TRASLADO`). Para el 15.6: el coste del coche y del transporte es
-null, así que el total de una manera que los elija no los suma y lo dice aparte. Del PM: cuántos
+null, así que el total de una manera que los elija no los suma y lo dice aparte. Junto el 15.8 (batería, 1.321): la web de
+varias bases, en `web/src/lib/bases.ts` (`repartirPorBases`, `cuentasPorBase`, `trasladoDelDia`), la página del
+plan, `Mapa.tsx` (la capa de los traslados) y `Pantallas.tsx`; sus pruebas, en `tests/code/bases_web.test.ts`. En
+obra, el 15.6 (`claude/eldorado-15-6-las-tres-maneras`), que engancha todo y quita la parada; detrás, el 15.7. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
