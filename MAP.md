@@ -163,6 +163,19 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   (`web/src/piezas/LasActividades.tsx`, con `Dias` de `Pantallas.tsx`). Se abre en `/plan?engine=activities`. Sus
   pruebas, en `tests/code/actividades.test.ts`.
 
+## Los viajes de varias bases, archivo a archivo (bloque 15)
+
+- **La forma del viaje con bases (15.1)**: en `agent/output/bases.ts`, que `viaje.ts` vuelve a exportar: las bases
+  con sus fechas, sus zonas y sus días, los traslados, llegar y volver, y en cada manera un alojamiento por base y su
+  total por partes (`porBases` del viaje y de cada manera); las cuentas de fechas (`fechasDeLasBases`,
+  `diasDeLasBases`, `baseDelDia`, `esDiaDeTraslado`, `basesSeguidas`); la lectura de las dos formas en un solo sitio
+  (`porBasesDe` y `maneraPorBasesDe`: un viaje sin bases se lee como de una sola); y su puerta, `pegasDeLasBases`,
+  que pasa con `comprobarViaje`. Su cabecera lleva la receta de lo que rellena cada punto del bloque. Sus datos, en
+  `agent/data/bases.ts`; las bases que salen de la ruta, en `agent/scripts/bases.ts` (`basesDeLaRuta`); y, para la
+  web, `web/src/lib/bases.ts`. De mentira, el caso inventado de varias bases, `tests/cases/inventado/bases.ts`, que
+  con `node tests/cases/inventado/bases.ts` se graba en la mesa como viaje grabado de la web. Sus pruebas, en
+  `tests/code/bases.test.ts`.
+
 ## Lo que aún no existe
 
 El contrato del asiento del transporte (en `agent/contracts/`, junto al método común y a los quince que ya hay) y
