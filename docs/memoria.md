@@ -40,7 +40,11 @@ pruebas, en `tests/code/bases.test.ts`. Un viaje sin `porBases` se lee como de u
 el 15.2, el 15.3, el 15.4, el 15.5 y el 15.8; el 15.6 va detrás del 15.4, y el 15.7 detrás del 15.6. En obra, cada uno en su rama
 (`claude/eldorado-15-2-traslados`, `15-3-llegar-y-volver`, `15-4-dormir-por-base`, `15-5-dias-por-base` y
 `15-8-web-de-bases`): el 15.3, el 15.4 y el 15.5 no enganchan su paso en `investigar.ts`; lo hace el 15.6, que quita
-la parada. Del PM: cuántos
+la parada. Junta la pieza del 15.3 (batería, 1.256): `agent/scripts/llegar_y_volver.ts` y
+`agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun(run, viaje, f.transporte, { desde })` deja
+`llegar_y_volver.json` con `porBases`, `busqueda`, `billetes`, `palancas` y `avisos`); para el 15.6: va justo después
+de la ruta, `open_jaw` y `route_order` de `agent/data/palancas.ts` tienen que dejar de decir que esperan, y la captura
+tiene que casar con una de las dos puntas. Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en

@@ -1004,6 +1004,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   espera de los papeles y de dónde dormir lleva carrusel, que pide traer sitios solo para eso; que de las actividades
   solo pasen las entradas; que el nombre del sitio no cuente; y los números de partida de los motores.
 
+- **Llegar y volver (15.3), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión, a la vista del
+  PM: como mucho tres pares de aeropuertos por punta, con su día y los de alrededor, uno por punta para la ruta al
+  revés y uno para la ida y vuelta (hasta quince peticiones a lo guardado, frente a doce de un viaje de una base); el
+  billete de cada punta es el más barato por viajero de su día; si dijiste a qué aeropuerto llegas, se llega por ese;
+  una ida y vuelta al aeropuerto compartido vale si cuesta lo mismo o menos que las dos idas; las palancas solo cuentan
+  billetes, y lo que no cuentan (las noches con otras fechas, los traslados en el otro sentido, ir de otro aeropuerto a
+  la base) se dice aparte. Del PM: esos números, y si la ida y vuelta gana solo por precio.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
