@@ -198,7 +198,7 @@ function dentro(carpeta: string): string[] {
 /**
  * Al arrancar la casa, nada suyo trabaja todavía: lo que se quedó trabajando en un turno del chat
  * (`chat/<dueño>/<viaje>/<turno>/`), en la lectura de una captura (`viajes/<id>/capturas/<n>/`) o en una consulta
- * suelta de los requisitos (`consultas/<dueño>/requisitos/<n>/`) se cortó, y se cierra (`cerrarLoCortado`). Los runs
+ * suelta de un motor (`consultas/<dueño>/<motor>/<n>/`) se cortó, y se cierra (`cerrarLoCortado`). Los runs
  * no: los cierra la casa al llevarlos, y les da su otra llamada (`casa.ts`). Lo lanzado desde la terminal mientras
  * tanto, en otro proceso, no se distingue de lo cortado: no se llevan las dos a la vez sobre la misma mesa.
  */
@@ -206,7 +206,8 @@ export function cerrarLoCortadoDeLaMesa(mesa: string, ahora: Date): number {
   const carpetas = [
     ...dentro(join(mesa, "chat")).flatMap(dentro).flatMap(numeradas),
     ...dentro(join(mesa, "viajes")).flatMap((v) => numeradas(join(v, "capturas"))),
-    ...dentro(join(mesa, "consultas")).flatMap((d) => numeradas(join(d, "requisitos"))),
+    // Las de todos los motores sueltos (17.1): `consultas/<dueño>/<motor>/<n>/`.
+    ...dentro(join(mesa, "consultas")).flatMap(dentro).flatMap(numeradas),
   ];
   let n = 0;
   for (const carpeta of carpetas) if (existsSync(join(carpeta, TRABAJOS))) n += cerrarLoCortado(carpeta, ahora).length;

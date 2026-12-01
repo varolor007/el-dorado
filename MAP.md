@@ -128,6 +128,28 @@ sigue en su fila de arriba.
   y sus topes, `agent/data/cuaderno.ts`; y su puerta, que saca la regla de la frase de la puerta y no deja guardar
   nada de un viaje ni de una IA, `agent/gates/puerta_cuaderno.ts`. Sus pruebas, en `tests/code/cuaderno.test.ts`.
 
+## Los motores sueltos, archivo a archivo (bloque 17)
+
+Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa con el conductor.
+
+- **La forma común (17.1)**: en datos, la fila de cada motor en `MOTORES` (`agent/data/acciones.ts`: lo mínimo que
+  pide, sus asientos, sus acciones, su carpeta, su pantalla, lo que deja y su tope) y su pantalla en
+  `PANTALLAS_DEL_CHAT` (`agent/data/chat.ts`). En la casa, lo común, `agent/launcher/motor.ts`, **con la receta para
+  añadir un motor**: dónde vive una consulta (`consultas/<dueño>/<motor>/<n>/`) y cómo se lista para su dueño, su
+  estado con su porqué por clave, lo que gasta y su tope, llevarla con el botón y el techo, y pasar lo que hizo al run
+  del viaje que empieza; y los construidos, `agent/launcher/motores.ts`. La puerta da a cada motor sus dos rutas
+  (`POST /<ruta>` y `GET /<ruta>/<n>`) y tus consultas (`GET /consultas`). En la web, sin React, sus filas, la forma de
+  una consulta y su dirección (`web/src/lib/motores.ts`); sus ganchos (`web/src/lib/usarMotores.ts`); la pantalla común
+  de una consulta y la elección del viaje entero o una parte al empezar (`web/src/piezas/MotorSuelto.tsx`); y tus
+  consultas, junto a tus viajes, en tu panel. Sus textos, en `motores` (`web/src/lib/textos.ts`). Sus pruebas, en
+  `tests/code/motores.test.ts`.
+- **El motor de los requisitos (17.2)**: en la casa, `agent/launcher/requisitos.ts` (`MOTOR_DE_LOS_REQUISITOS`); en la
+  web, lo que pide y lo que manda a la casa (`web/src/lib/requisitos.ts`) y su pieza, con la tabla de los papeles como
+  en un viaje (`web/src/piezas/LosRequisitos.tsx`). Se abre en `/plan?engine=requirements` y, una consulta tuya, con
+  `&check=<n>`.
+- **El del alojamiento (17.3) y el de las actividades (17.4)**: declarados en `MOTORES` y en `ACCIONES`, sin construir.
+  Cada uno entra con su archivo en `agent/launcher/`, su línea en `motores.ts` y su pieza en la web, sin tocar lo común.
+
 ## Lo que aún no existe
 
 El contrato del asiento del transporte (en `agent/contracts/`, junto al método común y a los quince que ya hay) y

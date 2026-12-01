@@ -1,0 +1,129 @@
+// Los motores sueltos, vistos desde la web (17.1): cada uno con su ruta en la casa, su pantalla y si ya está hecho; lo
+// que da la casa de una consulta, comprobado; y su dirección. Sin React y sin nada de Node: los ganchos para pedirla,
+// seguirla y listar las tuyas están en `usarMotores.ts`. La pantalla común está en `piezas/MotorSuelto.tsx`; lo de cada
+// motor, en su pieza (`piezas/LosRequisitos.tsx`).
+//
+// Para añadir un motor (la receta entera, en `agent/launcher/motor.ts`): su fila en `MOTORES_DE_LA_WEB`, su pieza con
+// lo que pide y lo que sale, y sus textos en `motores` (`lib/textos.ts`), en inglés y en español.
+
+import { MOTORES, type ClaveDeMotor } from "../../../agent/data/acciones.ts";
+import { CLASES_DE_DESTINO } from "../../../agent/scripts/formas.ts";
+import type { SitioElegido } from "../../../agent/scripts/empezar.ts";
+import type { DeLosPapeles } from "../../../agent/output/viaje.ts";
+
+/** Un motor, como lo ve la web: su ruta en la casa, su pantalla y lo que deja, de su fila en `MOTORES`. */
+export type MotorDeLaWeb = { clave: ClaveDeMotor; ruta: string; pantalla: string; deja: string; hecho: boolean };
+
+/** Su ruta en la casa: la de la acción que pide una consulta (`POST /<ruta>`). */
+const RUTA: Record<ClaveDeMotor, string> = {
+  requirements: "requisitos",
+  lodging: "alojamiento",
+  activities: "actividades",
+};
+
+export const MOTORES_DE_LA_WEB: readonly MotorDeLaWeb[] = MOTORES.map((m) => ({
+  clave: m.clave,
+  ruta: RUTA[m.clave],
+  pantalla: m.pantalla,
+  deja: m.deja,
+  hecho: m.estado === "built",
+}));
+
+export const motorDeLaWeb = (clave: string | null): MotorDeLaWeb | null =>
+  MOTORES_DE_LA_WEB.find((m) => m.clave === clave) ?? null;
+
+/** El sitio que elegiste en el mapa, como lo guarda la casa con tu consulta. */
+export type LugarDeLaConsulta = {
+  name: string;
+  country: string | null;
+  kind: (typeof CLASES_DE_DESTINO)[number];
+  centre: { lat: number; lon: number };
+  box: { west: number; south: number; east: number; north: number } | null;
+};
+
+/** Del sitio del buscador al de la casa, y al revés: con él se hace el viaje entero. */
+export const lugarDe = (s: SitioElegido): LugarDeLaConsulta => ({
+  name: s.nombre.slice(0, 120),
+  country: s.pais,
+  kind: s.clase,
+  centre: { lat: s.centro.lat, lon: s.centro.lon },
+  box: s.caja,
+});
+export const sitioDelLugar = (l: LugarDeLaConsulta): SitioElegido => ({
+  nombre: l.name,
+  pais: l.country,
+  clase: l.kind,
+  centro: l.centre,
+  caja: l.box,
+});
+
+/** Por qué se paró una consulta, por su clave. */
+export type PorQueSeParo = "no_button" | "ceiling" | "house" | "cut";
+
+/** Una consulta, como la da la casa: lo común, y lo que deja su motor bajo su campo. */
+export type Consulta = {
+  engine: ClaveDeMotor;
+  n: number;
+  asked: Record<string, unknown>;
+  place: LugarDeLaConsulta | null;
+  when: string;
+  state: "working" | "ready" | "stopped";
+  why: PorQueSeParo | null;
+  spent: { usd: number; known: boolean };
+  trips: string[];
+  /** Lo del de los requisitos: su tabla, con la forma de la de un viaje. */
+  papers?: DeLosPapeles | null;
+};
+
+const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+function lugarQueVale(x: unknown): LugarDeLaConsulta | null {
+  if (!objeto(x) || typeof x.name !== "string" || !objeto(x.centre)) return null;
+  if (!(CLASES_DE_DESTINO as readonly unknown[]).includes(x.kind)) return null;
+  const { lat, lon } = x.centre;
+  if (typeof lat !== "number" || typeof lon !== "number") return null;
+  const b = x.box;
+  const box =
+    objeto(b) && [b.west, b.south, b.east, b.north].every((v) => typeof v === "number")
+      ? { west: b.west as number, south: b.south as number, east: b.east as number, north: b.north as number }
+      : null;
+  return {
+    name: x.name.slice(0, 120),
+    country: typeof x.country === "string" && /^[A-Z]{2}$/.test(x.country) ? x.country : null,
+    kind: x.kind as LugarDeLaConsulta["kind"],
+    centre: { lat, lon },
+    box,
+  };
+}
+
+/** Una consulta que da la casa, comprobada; null si no tiene su forma. */
+export function consultaQueVale(x: unknown): Consulta | null {
+  if (!objeto(x) || motorDeLaWeb(typeof x.engine === "string" ? x.engine : null) === null) return null;
+  if (typeof x.n !== "number" || !Number.isInteger(x.n) || x.n < 1) return null;
+  if (!["working", "ready", "stopped"].includes(x.state as string) || typeof x.when !== "string") return null;
+  const spent = objeto(x.spent) && typeof x.spent.usd === "number" ? x.spent : { usd: 0, known: true };
+  return {
+    engine: x.engine as ClaveDeMotor,
+    n: x.n,
+    asked: objeto(x.asked) ? x.asked : {},
+    place: lugarQueVale(x.place),
+    when: x.when,
+    state: x.state as Consulta["state"],
+    why: ["no_button", "ceiling", "house", "cut"].includes(x.why as string) ? (x.why as PorQueSeParo) : null,
+    spent: { usd: spent.usd as number, known: spent.known !== false },
+    trips: Array.isArray(x.trips) ? x.trips.filter((t): t is string => typeof t === "string" && ID.test(t)) : [],
+    ...(objeto(x.papers) ? { papers: x.papers as unknown as DeLosPapeles } : {}),
+  };
+}
+
+/** La dirección de la pantalla de una consulta: sobre el mapa, en la misma página, con tu idioma si lo das. */
+export function dondeSeVeLaConsulta(motor: ClaveDeMotor, n: number | null, lang: string | null = null): string {
+  const q = new URLSearchParams({ engine: motor });
+  if (n !== null) q.set("check", String(n));
+  if (lang !== null) q.set("lang", lang);
+  return `/plan?${q.toString()}`;
+}
+
+/** Lo que costó de media cada asiento de un motor en tu cuenta (`usd` null si aún no se sabe). */
+export type CosteDeUnMotor = { seat: string; usd: number | null; from: number }[];

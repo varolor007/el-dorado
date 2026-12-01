@@ -73,6 +73,8 @@ export type AccionDeCara = {
   button: { id: string; asked: LineaDelResumen[]; impact: Record<string, unknown>; expires: string } | null;
   /** Entre qué se puede elegir, si no se hizo porque había varios (16.6): el id y el nombre de cada uno. */
   options?: { id: string; name: string }[];
+  /** De qué es lo hecho, si es una consulta suelta (17.1): su número, para que la web lleve a verla. */
+  ref?: string;
 };
 
 export type Respuesta = { text: string | null; keys: ClaveDelChat[]; actions: AccionDeCara[]; cuando: string };
@@ -294,7 +296,14 @@ async function materialDelChat(
 
 /** Lo que vuelve de pedir una acción, como lo ve la web. */
 function deCara(key: string, h: Hecho): AccionDeCara {
-  if (h.hecho) return { key, state: "done", why: null, button: null };
+  if (h.hecho) {
+    // Una consulta suelta (17.1) dice su número: `{ check: n }` al pedirla, `{ check: { n } }` al mirarla.
+    const cuerpo = h.respuesta.cuerpo as { check?: unknown } | null;
+    const c = cuerpo?.check;
+    const n = typeof c === "number" ? c : typeof c === "object" && c !== null ? (c as { n?: unknown }).n : undefined;
+    const ref = typeof n === "number" && Number.isInteger(n) && n > 0 ? { ref: String(n) } : {};
+    return { key, state: "done", why: null, button: null, ...ref };
+  }
   if (h.por === "your_button" && "espera" in h)
     return {
       key,
