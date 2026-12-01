@@ -25,7 +25,7 @@
 // Este archivo no llama a ninguna IA: guarda, monta, lanza con el lanzador que se le dé (con el adelante del viajero
 // y bajo su techo), recoge y comprueba.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TOPE_DE_UN_ASIENTO } from "../data/pasos.ts";
 import { CAPTURA } from "../data/tuyo.ts";
@@ -45,10 +45,10 @@ import { tipoDeImagen } from "../tools/fotos.ts";
 import type { Vuelo } from "../tools/fuentes/tipos.ts";
 import { ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
-import { lanzarConOtraLlamada } from "./llamadas.ts";
+import { lanzarConOtraLlamada, volverAMontar } from "./llamadas.ts";
 import { guardarJson, leerVersion, type ViajeEnLaMesa } from "./mesa.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
-import { acaboSinEntregar, gastoDe, trabajosDe } from "./trabajos.ts";
+import { acaboSinEntregar, cerrarLoCortado, gastoDe, trabajosDe } from "./trabajos.ts";
 import { FalloDeLoTuyo } from "./tuyo.ts";
 
 export const ASIENTO = "flight-reader";
@@ -152,8 +152,35 @@ type Pedida = { paraCuantos: number | null; version: number; cuando: string };
 // ---------- leerla
 
 /**
+ * Si una lectura ya pedida se puede volver a pedir: no se decidió nada con ella, y o bien lo leído espera aún su
+ * decisión, o bien el que la leía no llegó a entregar (se cortó con la casa, falló o no se lanzó). La que se paró en su
+ * puerta, con lo que entregó, no: leerla otra vez daría lo mismo. Quien pregunta sabe que no se está leyendo.
+ */
+export function sePuedeVolverAPedir(carpeta: string): boolean {
+  if (!hay(carpeta, "pedida.json") || hay(carpeta, "casa.json")) return false;
+  if (hay(carpeta, "leida.json")) return true;
+  const puesto = puestoDe(carpeta);
+  return puesto === null || !existsSync(join(puesto.carpeta, "out", "delivery.json"));
+}
+
+/**
+ * Retoma una lectura que se puede volver a pedir: cierra lo que se quedó trabajando, aparta la llamada que no entregó
+ * (sigue contando lo que gastó, 16.1) y monta otra vez su puesto, con lo mismo, y quita su parada. Si su puesto no se
+ * puede volver a montar con lo mismo, no se retoma.
+ */
+function retomarLectura(carpeta: string, hoy: Date): void {
+  cerrarLoCortado(carpeta, hoy);
+  const puesto = puestoDe(carpeta);
+  if (!hay(carpeta, "leida.json") && puesto !== null) {
+    const t = trabajosDe(carpeta).find((x) => x.puesto === puesto.id);
+    if (t !== undefined && volverAMontar(carpeta, puesto, t) === null) throw new FalloDeLoTuyo(409, "already_read");
+  }
+  rmSync(join(carpeta, "parada.json"), { force: true });
+}
+
+/**
  * Tu botón para leer una captura de la versión que ves: lo apunta con su adelante. Una captura se lee una vez; si su
- * lectura se paró, se puede volver a pedir.
+ * lectura no llegó a nada (`sePuedeVolverAPedir`), se puede volver a pedir. Quien lo llama sabe que no se está leyendo.
  */
 export function pedirLectura(
   v: ViajeEnLaMesa,
@@ -166,10 +193,12 @@ export function pedirLectura(
   const carpeta = carpetaDeLaCaptura(v, n);
   const subida = leer<Subida>(carpeta, "subida.json");
   if (subida.version !== v.ficha.version) throw new FalloDeLoTuyo(409, "old_screenshot");
-  if (hay(carpeta, "pedida.json")) throw new FalloDeLoTuyo(409, "already_read");
+  const otraVez = hay(carpeta, "pedida.json");
+  if (otraVez && !sePuedeVolverAPedir(carpeta)) throw new FalloDeLoTuyo(409, "already_read");
   const p = o.paraCuantos;
   if (p !== undefined && p !== null && !(typeof p === "number" && Number.isInteger(p) && p >= 1 && p <= 20))
     throw new FalloDeLoTuyo(400, "bad_price_for");
+  if (otraVez) retomarLectura(carpeta, o.hoy);
   darElAdelante(carpeta, o.techo, o.hoy);
   guardarJson(join(carpeta, "pedida.json"), {
     paraCuantos: (p as number | null | undefined) ?? null,
@@ -290,9 +319,32 @@ function sitiosDelViaje(run: string, entendido: Entendido): { salida: SitioDelVi
   };
 }
 
-/** Lo que se decidió con una captura leída: si casa y, si casa, el vuelo, sus clases y el run que lo mete. */
+/**
+ * Por qué una captura que casa no entró en tu viaje, por claves: el viaje cambió mientras se leía (`trip_changed`), o
+ * rehacer no pudo (sus claves, de `FalloAlRehacer`), o la casa se rompió al meterla (`house`). La frase, en la web.
+ */
+export const NO_ENTRO = [
+  "trip_changed",
+  "not_on_map",
+  "too_many_versions",
+  "nothing_to_redo",
+  "unclear",
+  "house",
+] as const;
+export type NoEntro = (typeof NO_ENTRO)[number];
+
+/** La clave de por qué no entró, de lo que falló al meterla: la de rehacer si es una de las suyas, y si no, la casa. */
+export const noEntroPor = (error: unknown): NoEntro =>
+  error instanceof Error && (NO_ENTRO as readonly string[]).includes(error.message)
+    ? (error.message as NoEntro)
+    : "house";
+
+/**
+ * Lo que se decidió con una captura leída: si casa y, si casa, el vuelo, sus clases y el run que lo mete; o, si casó y
+ * no entró, por qué (`noEntro`, y ningún run).
+ */
 export type DeLaCaptura =
-  | { casa: true; vuelo: Vuelo; clases: ReturnType<typeof clasesDeLaOpcion>; run: number | null }
+  | { casa: true; vuelo: Vuelo; clases: ReturnType<typeof clasesDeLaOpcion>; run: number | null; noEntro?: NoEntro }
   | { casa: false; porQue: NoCasa[] };
 
 /**
@@ -376,7 +428,8 @@ export function guardarLoDecidido(v: ViajeEnLaMesa, n: number, d: DeLaCaptura): 
 export type LecturaDeCara = {
   screenshot: number;
   uploaded: string;
-  state: "uploaded" | "working" | "stopped" | "no_fit" | "in_trip";
+  /** `not_in_trip`: casa con el viaje, pero no entró en él, por `not_in`. */
+  state: "uploaded" | "working" | "stopped" | "no_fit" | "in_trip" | "not_in_trip";
   /** Lo leído, por claves; ninguna frase del asiento. */
   read: {
     from: string | null;
@@ -392,6 +445,10 @@ export type LecturaDeCara = {
     text_asks_something: boolean;
   } | null;
   why_not: NoCasa[];
+  /** Por qué no entró lo que casaba, si casó y no entró. */
+  not_in: NoEntro | null;
+  /** Si se puede volver a pedir que se lea: no llegó a nada y no se está leyendo. */
+  can_ask_again: boolean;
   run: number | null;
 };
 
@@ -408,7 +465,9 @@ export function lecturaDeCara(v: ViajeEnLaMesa, enMarcha: boolean): LecturaDeCar
     ? "uploaded"
     : decidido !== null
       ? decidido.casa
-        ? "in_trip"
+        ? decidido.noEntro === undefined
+          ? "in_trip"
+          : "not_in_trip"
         : "no_fit"
       : hay(carpeta, "parada.json") || !enMarcha
         ? "stopped"
@@ -443,6 +502,8 @@ export function lecturaDeCara(v: ViajeEnLaMesa, enMarcha: boolean): LecturaDeCar
             text_asks_something: entrega.text_asks_something,
           },
     why_not: decidido !== null && !decidido.casa ? decidido.porQue : [],
+    not_in: decidido !== null && decidido.casa ? (decidido.noEntro ?? null) : null,
+    can_ask_again: !enMarcha && sePuedeVolverAPedir(carpeta),
     run: decidido !== null && decidido.casa ? decidido.run : null,
   };
 }

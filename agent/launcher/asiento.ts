@@ -78,6 +78,10 @@ export function conSuClase<E extends Error>(nuevo: E, antes: unknown): E {
 
 // Lo que tiene en marcha esta casa, contando todo lo que lanza, por delante y por detrás (16.1): quien llega cuando
 // no hay hueco, espera a que alguien acabe. El hueco se pasa de mano en mano, en el orden en que se pidió.
+//
+// La cuenta vive en este módulo: es de cada proceso, no de toda la casa. La orden de la terminal y el servidor, si
+// corren a la vez sobre la misma máquina, llevan cada uno la suya, y entre los dos pueden lanzar el doble. No se lleva
+// a la mesa con un cerrojo: lo que se pide es no correr los dos a la vez.
 let enMarcha = 0;
 const enCola: (() => void)[] = [];
 
@@ -87,12 +91,14 @@ export function lanzamientosALaVez(entorno: Record<string, string | undefined> =
   return Number.isInteger(dicho) && dicho >= 1 ? Math.min(dicho, LANZAMIENTOS_A_LA_VEZ) : LANZAMIENTOS_A_LA_VEZ;
 }
 
-async function suHueco(): Promise<void> {
+/** Espera su hueco; dice si tuvo que esperarlo (otro se lo pasó al acabar) o lo tuvo al llegar. */
+async function suHueco(): Promise<boolean> {
   if (enMarcha < lanzamientosALaVez()) {
     enMarcha++;
-    return;
+    return false;
   }
   await new Promise<void>((r) => enCola.push(r));
+  return true;
 }
 
 function dejarSuHueco(): void {
@@ -168,17 +174,43 @@ function deSuError(e: unknown): { gasto: Gasto | null; cota: number | null } {
 
 /**
  * Lo que se le puede pasar al lanzar: una señal para cortarlo desde fuera, que se trata como su tope (se le avisa y
- * se le deja la gracia para decir lo gastado), y quién escucha lo que va gastando.
+ * se le deja la gracia para decir lo gastado), quién escucha lo que va gastando, y si aún se puede gastar, que se mira
+ * otra vez si tuvo que esperar su hueco: mientras esperaba, otros pudieron llegar al techo del viajero.
  */
-export type AlLanzar = { corte?: AbortSignal; alContar?: AlContar };
+export type AlLanzar = {
+  corte?: AbortSignal;
+  alContar?: AlContar;
+  puedeEmpezar?: () => boolean;
+  /** Se le avisa cuando arranca de verdad, ya con su hueco: hasta entonces, espera su turno y no gasta. */
+  alEmpezar?: () => void;
+};
+
+/** Por qué no arrancó un asiento que esperaba su hueco. */
+export const SIN_EMPEZAR = "no arrancó: mientras esperaba su hueco, lo gastado llegó al techo del viajero";
 
 export async function lanzarAsiento(p: Puesto, lanzador: Lanzador, tope: Tope, o: AlLanzar = {}): Promise<Resultado> {
   const salida = join(p.carpeta, "out");
   if (!existsSync(salida) || readdirSync(salida).length > 0)
     throw new Error(`el puesto ${p.id} ya se usó: cada puesto se lanza una sola vez`);
   // Espera su hueco en la casa antes de empezar: su tope cuenta desde que trabaja, no desde que espera.
-  await suHueco();
+  const espero = await suHueco();
   try {
+    // Si esperó su hueco, se mira otra vez si se puede gastar: mientras esperaba, otros pudieron llegar al techo. Si
+    // no, no arranca: no gasta nada, y es como si la casa le hubiera cortado por el techo, que no se pasa solo. Lo que
+    // tuvo su hueco al llegar arranca con lo que se miró al lanzarlo, como los de su misma tanda.
+    if (espero && o.puedeEmpezar !== undefined && !o.puedeEmpezar())
+      return {
+        puesto: p,
+        tardoMs: 0,
+        fueraDeTope: false,
+        error: SIN_EMPEZAR,
+        gasto: { turnos: 0, entrada: 0, salida: 0, usd: 0 },
+        cota: null,
+        cortadoDeFuera: true,
+        sePasaSolo: false,
+        metodo: recogerAsiento(p),
+      };
+    o.alEmpezar?.();
     return await lanzarEnSuHueco(p, lanzador, tope, o);
   } finally {
     dejarSuHueco();

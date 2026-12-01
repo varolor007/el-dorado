@@ -8,6 +8,11 @@ export type Pedido = {
   cuerpo?: unknown;
   cabeceras?: Record<string, string>;
   esperaMs?: number;
+  /**
+   * De un POST, si solo pregunta y pedirlo dos veces no cobra ni hace nada dos veces: entonces se repite tras un corte,
+   * un tiempo agotado o un 5xx, como un GET. Cada POST lo dice con su marca de `POST_QUE_SE_REPITEN` (16.1).
+   */
+  soloPregunta?: boolean;
 };
 
 export class ErrorDeFuente extends Error {
@@ -51,9 +56,13 @@ export async function pedirJson(fuente: string, url: string, p: Pedido = {}): Pr
   // cabeceras no viaja nada que guardar, y se pide como siempre, redirija o no.
   const conClave = Object.keys(p.cabeceras ?? {}).length > 0;
   // Las veces de más que se le ha pedido por un fallo que se pasa solo (16.1): un corte, un tiempo agotado o un 5xx.
+  // Tras uno de esos, la fuente pudo hacer lo pedido aunque no llegara la respuesta: se repite un GET, o un POST que
+  // solo pregunta; otro POST, no, que podría cobrarse o hacerse dos veces. Un 429 o un 503 dicen que no se hizo, y esos
+  // se esperan y se repiten siempre.
+  const repetible = (p.metodo ?? "GET") === "GET" || p.soloPregunta === true;
   let otra = 0;
   const otraVez = async (): Promise<boolean> => {
-    if (otra >= OTRA_VEZ_A_UNA_FUENTE.veces) return false;
+    if (!repetible || otra >= OTRA_VEZ_A_UNA_FUENTE.veces) return false;
     otra++;
     await reloj.dormir(OTRA_VEZ_A_UNA_FUENTE.segundos * 1000);
     return true;

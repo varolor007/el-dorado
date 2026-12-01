@@ -105,28 +105,32 @@ test("no se lanza nada por encima del techo de gasto que aceptó el viajero, y s
     const lanzador = lanzadorDeMentira();
     const r = await llevar(run, fuentesInventadas(), lanzador);
     // Los papeles y el calendario gastaron 0,10 y la ruta 0,05: cabía lo que va por detrás desde la ruta (el de
-    // moverse y el que conoce el destino) y la tanda siguiente. Con ella se pasó del techo, y ni el de las entradas
-    // ni el que cruza se lanzan.
+    // moverse y el que conoce el destino) y la tanda siguiente, que arrancan juntos. Los que tuvieron que esperar su
+    // hueco miran otra vez el techo al tenerlo: ya se había pasado, y no arrancan (ni el último que mira ni el que
+    // elige los sitios). Ni el de las entradas ni el que cruza se lanzan.
     assert.equal(r.hecho, false);
-    assert.equal(r.parado?.en, "tickets");
+    assert.equal(r.parado?.en, "look");
     assert.equal(r.parado?.paso, "el gasto");
     assert.match(r.parado?.rojos[0].que ?? "", /llegó al techo de 0\.17 USD/);
-    assert.equal(r.lanzados.length, 11);
+    assert.equal(r.lanzados.length, 9);
     assert.ok(
-      !r.lanzados.some((id) => id.startsWith("entradas") || id.startsWith("cruce") || id.startsWith("explica")),
+      !r.lanzados.some(
+        (id) => id.startsWith("entradas") || id.startsWith("cruce") || id.startsWith("explica") || id === "sitios-v1",
+      ),
     );
+    assert.ok(!trabajosDe(run).some((t) => t.puesto === "sitios-v1"), "lo que no arrancó queda sin lanzar");
     assert.ok(!existsSync(join(run, "viaje.json")));
     assert.deepEqual(
       leerVivo(run)
         .filter((x) => x.clase === "stopped")
         .map((x) => x.ref),
-      ["tickets"],
+      ["look"],
     );
     // Parado sigue: otra llamada no lanza a nadie.
     const otra = await llevar(run, fuentesInventadas(), lanzador);
     assert.equal(otra.parado?.paso, "el gasto");
     assert.deepEqual(otra.lanzados, []);
-    assert.equal(lanzador.ordenes.length, 11);
+    assert.equal(lanzador.ordenes.length, 9);
   });
 });
 
