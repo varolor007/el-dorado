@@ -13,8 +13,9 @@
 //   vale una sola vez. Lo que solo lee o solo abre algo se hace sin botón. Lo que es solo de la web (`soloWeb`, la
 //   imagen de una captura) no lo pide nunca.
 // - El viajero lo pulsa (`pulsar`), con su techo y lo que es suyo decir si lo da (para cuántos es el precio de su
-//   vuelo): solo su dueño, solo si no ha caducado y solo si no ha cambiado nada de lo que depende (la huella del viaje:
-//   su versión, lo entendido, lo elegido y su diario). Entonces se hace, por el mismo camino que la web.
+//   vuelo) y, de un motor suelto pedido con el nombre de un sitio, el sitio que eligió en la web con ese nombre: solo
+//   su dueño, solo si no ha caducado y solo si no ha cambiado nada de lo que depende (la huella del viaje: su versión,
+//   lo entendido, lo elegido y su diario). Entonces se hace, por el mismo camino que la web.
 //
 // Así, quien pide no se puede saltar la comprobación: el conductor no tiene cómo dar el botón, y el botón solo lo da
 // quien tiene la sesión del viajero.
@@ -150,7 +151,11 @@ export type Camino<P> = {
    * El botón del viajero para una acción que esperaba: se hace por el mismo camino que la web. Con su techo y, de un
    * vuelo suyo, para cuántos es el precio, si los da: son suyos.
    */
-  pulsar: (quien: Quien, boton: string, o?: { techo?: number | null; paraCuantos?: number | null }) => Promise<Hecho>;
+  pulsar: (
+    quien: Quien,
+    boton: string,
+    o?: { techo?: number | null; paraCuantos?: number | null; lugar?: unknown },
+  ) => Promise<Hecho>;
   /** Los botones que esperan al viajero, de un viaje o de todos. */
   botones: (quien: Quien, viaje?: string | null) => BotonDeCara[];
   /** Por la web: la ruta es el botón. Lanza `FalloDeAccion`, que la puerta dice con su estado. */
@@ -195,12 +200,28 @@ export function campoQueNoVale(a: Accion, pedido: Record<string, unknown>): stri
     if (!deLaForma(v, c.forma)) return c.campo;
     if (c.forma === "list" && c.de !== undefined && !(v as unknown[]).every((x) => deLaForma(x, c.de as Forma)))
       return c.campo;
+    if (c.lista !== undefined) {
+      const lista = new Set(c.lista.map(comoEnLaLista));
+      const valores = Array.isArray(v) ? v : [v];
+      if (!valores.every((x) => typeof x === "string" && lista.has(comoEnLaLista(x)))) return c.campo;
+    }
   }
   return null;
 }
 
+/** Un valor de una lista cerrada, para compararlo: sin mayúsculas ni espacios de más. */
+const comoEnLaLista = (x: string): string => x.normalize("NFC").trim().toLocaleLowerCase();
+
 /** Lo que el conductor no puede poner en lo pedido: lo que es del viajero va con su botón (`CAMPOS_DEL_VIAJERO`). */
 const DEL_VIAJERO: ReadonlySet<string> = new Set(CAMPOS_DEL_VIAJERO);
+
+/** Si un campo de una acción lo puede poner el conductor: ni lo del viajero ni lo que pone solo la web. */
+const esDelConductor = (a: Accion, campo: string): boolean =>
+  !DEL_VIAJERO.has(campo) && !a.pide.some((c) => c.campo === campo && c.web === true);
+
+/** Lo pedido por el conductor, sin lo que no es suyo: la casa se lo quita. */
+const soloLoSuyo = (a: Accion, crudo: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(crudo).filter(([k]) => esDelConductor(a, k)));
 
 /** Lo más que pesa lo pedido en una acción, como lo que manda la web en una petición. */
 const PESO_DE_LO_PEDIDO = 64 * 1024;
@@ -220,8 +241,8 @@ export function paraElConductor(): Pick<
     clave: a.clave,
     que: a.que,
     necesita: a.necesita,
-    // El techo no lo pide el conductor: va con el botón del viajero.
-    pide: a.pide.filter((c) => !DEL_VIAJERO.has(c.campo)),
+    // El techo no lo pide el conductor: va con el botón del viajero; ni el sitio del mapa, que pone la web.
+    pide: a.pide.filter((c) => esDelConductor(a, c.campo)),
     gasta: a.gasta,
     lee: a.lee,
     cambia: a.cambia,
@@ -293,7 +314,7 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
     if (a.soloWeb === true) return { por: "web_only", estado: 403, mas: {} };
     const crudo = donde.pedido ?? {};
     if (!objeto(crudo)) return { por: "bad_request", estado: 400, mas: {} };
-    const pedido = Object.fromEntries(Object.entries(crudo).filter(([k]) => !DEL_VIAJERO.has(k)));
+    const pedido = soloLoSuyo(a, crudo);
     if (JSON.stringify(pedido).length > PESO_DE_LO_PEDIDO) return { por: "too_large", estado: 413, mas: {} };
     const campo = campoQueNoVale(a, pedido);
     if (campo !== null) return { por: "bad_request", estado: 400, mas: { field: campo } };
@@ -364,8 +385,7 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
       if (vivos(dueno).length >= BOTONES.deUnaCuenta)
         return { hecho: false, clave, por: "too_many_buttons", estado: 429, mas: {} };
       const ahora = h.hoy();
-      const crudo = objeto(donde.pedido) ? donde.pedido : {};
-      const pedido = Object.fromEntries(Object.entries(crudo).filter(([k]) => !DEL_VIAJERO.has(k)));
+      const pedido = soloLoSuyo(a, objeto(donde.pedido) ? donde.pedido : {});
       const b: BotonGuardado = {
         id: randomBytes(12).toString("hex"),
         dueno,
@@ -392,6 +412,11 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
       // Lo que no es suyo, o ya no está, es lo mismo para quien pulsa: no hay tal botón.
       const b = vivos(dueno).find((x) => x.id === boton);
       if (b === undefined) return nada;
+      // Pedido con el nombre de un sitio, el sitio lo eligió el viajero en la web con ese nombre: sin él no se hace, y
+      // el botón sigue ahí. Sin nombre, no se pone ninguno: el de un viaje sale de ese viaje.
+      const porSuNombre = typeof b.pedido.place_name === "string";
+      const lugar = porSuNombre ? (o.lugar ?? null) : null;
+      if (porSuNombre && lugar === null) return { hecho: false, clave: b.clave, por: "no_place", estado: 400, mas: {} };
       // Vale una sola vez: se quita antes de hacer nada.
       rmSync(ruta, { force: true });
       const a = accionDe(b.clave);
@@ -407,6 +432,7 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
         ...b.pedido,
         ...(techo === undefined || !pide("ceiling") ? {} : { ceiling: techo }),
         ...(para === undefined || !pide("price_for") ? {} : { price_for: para }),
+        ...(lugar === null || !pide("place") ? {} : { place: lugar }),
         ...(a.boton === undefined ? {} : { [a.boton]: true }),
       };
       const p = h.peticion(a, quien, b.viaje, cuerpo);

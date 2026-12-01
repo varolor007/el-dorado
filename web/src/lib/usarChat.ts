@@ -15,6 +15,7 @@ import {
   type ClaveDePantalla,
   type LoHablado,
   type LoQueTienesDelante,
+  type LoTuyoAlPulsar,
 } from "./chat.ts";
 
 /** Un almacén pequeño para toda la web: quien lo cambia avisa a todos los que lo miran. */
@@ -101,7 +102,7 @@ export type ElChat = {
   /** Lo que falló al mandar o al pulsar, por la clave de la casa, y en cuál de los dos. */
   fallo: FalloDelChat | null;
   decir: (said: string, delante: LoQueTienesDelante | null) => Promise<boolean>;
-  pulsar: (boton: string, mas?: { price_for: number | null }) => Promise<false | { ref: string | null }>;
+  pulsar: (boton: string, mas?: LoTuyoAlPulsar) => Promise<false | { ref: string | null }>;
 };
 
 /**
@@ -190,10 +191,10 @@ export function useLoHablado(trip: string | null | undefined, abierto: boolean):
    * Tu botón: false si no se hizo; si se hizo, el número de lo que abrió, si es una consulta suelta (17.1), para ir a
    * verla.
    */
-  const pulsar = async (boton: string, mas?: { price_for: number | null }): Promise<false | { ref: string | null }> => {
+  const pulsar = async (boton: string, mas?: LoTuyoAlPulsar): Promise<false | { ref: string | null }> => {
     setFallo(null);
     // La web no pone techo hoy: lo que se gasta lo limita cada uno en su cuenta (16.1). Lo que es tuyo decir (para
-    // cuántos es el precio de tu vuelo) va con tu botón.
+    // cuántos es el precio de tu vuelo, o el sitio que eliges para un motor suelto) va con tu botón.
     const r = await pideALaCasa("POST", `chat/botones/${encodeURIComponent(boton)}`, { ceiling: null, ...mas });
     if (r.estado !== 202) {
       setFallo({ clave: typeof r.cuerpo.error === "string" ? r.cuerpo.error : "other", al: "pulsar" });

@@ -238,7 +238,7 @@ test("cada acción comprueba lo que dice: suya, su momento, sus campos, con qué
     assert.equal(no(puerta.acciones.comprobar("fly_me_to_the_moon", yo)), "unknown_action");
     assert.equal(
       no(puerta.acciones.comprobar("search_lodging", yo, { pedido: { where: {}, dates: {}, who: {} } })),
-      "bad_where",
+      "no_place",
     );
     assert.equal(
       no(puerta.acciones.comprobar("back_to_version", yo, { viaje: id, pedido: { version: "1" } })),
@@ -306,7 +306,8 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       close_go_on: { prices: "go_on" },
       guide: {},
       check_requirements: PEDIDO,
-      search_lodging: PEDIDO_DE_ALOJAMIENTO,
+      // El sitio, por su nombre: el de verdad lo elige el viajero con su botón (arreglo del bloque 17).
+      search_lodging: { ...PEDIDO_DE_ALOJAMIENTO, place_name: "Villa Inventada" },
       // Las actividades sueltas (17.4): el sitio, del viaje.
       find_activities: {
         dates: PEDIDO.dates,
