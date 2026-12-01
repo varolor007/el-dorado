@@ -191,11 +191,12 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     }
   const requisitos = accionDe("check_requirements");
   for (const campo of MOTORES[0].pide) assert.ok(requisitos?.pide.some((c) => c.campo === campo && c.obligatorio));
-  // Lo que se le da al conductor: solo lo construido, y sin el techo, que va con el botón del viajero.
+  // Lo que se le da al conductor: solo lo construido y que no es solo de la web, y sin el techo, que va con el botón
+  // del viajero.
   const suyas = paraElConductor();
   assert.deepEqual(
     suyas.map((a) => a.clave),
-    ACCIONES.filter((a) => a.estado === "built").map((a) => a.clave),
+    ACCIONES.filter((a) => a.estado === "built" && a.soloWeb !== true).map((a) => a.clave),
   );
   assert.ok(suyas.every((a) => a.pide.every((c) => c.campo !== "ceiling")));
 });
@@ -374,14 +375,24 @@ test("por la web o por el camino da lo mismo; el botón vale una vez, de su due�
       JSON.parse(JSON.stringify(version.cuerpo)),
       (await pide("GET", `/viajes/${id}/version/1`, ana)).cuerpo,
     );
-    // Lo que no gasta: volver a una versión y dormir en uno de sus alojamientos.
+    // Lo que no gasta y cambia el viaje (volver a una versión, dormir en uno de sus alojamientos): pedido por el
+    // conductor espera tu botón, y con él da lo mismo que la web.
+    const conBoton = async (clave: string, pedido: unknown) => {
+      const h = await puerta.acciones.hacer(clave, yo, { viaje: id, pedido });
+      assert.ok(!h.hecho && h.por === "your_button", JSON.stringify(h));
+      const b = (h as Extract<Hecho, { por: "your_button" }>).espera;
+      assert.equal(b.impact.spends, false);
+      const hecho = await puerta.acciones.pulsar(yo, b.button);
+      assert.equal(hecho.hecho, true, JSON.stringify(hecho));
+      return (hecho as Extract<Hecho, { hecho: true }>).respuesta;
+    };
     assert.deepEqual(await pide("POST", `/viajes/${id}/volver`, ana, { version: 1 }), {
       estado: 200,
-      cuerpo: JSON.parse(JSON.stringify((await delCamino("back_to_version", { version: 1 })).cuerpo)),
+      cuerpo: JSON.parse(JSON.stringify((await conBoton("back_to_version", { version: 1 })).cuerpo)),
     });
     const viaje = (await pide("GET", `/viajes/${id}/version`, ana)).cuerpo.trip;
     const otro = viaje.alojamientos.at(-1).id as string;
-    const dormido = await delCamino("sleep_here", { lodging: otro });
+    const dormido = await conBoton("sleep_here", { lodging: otro });
     assert.equal((dormido.cuerpo as any).choices.lodging, otro);
     assert.equal((await pide("GET", `/viajes/${id}/elecciones`, ana)).cuerpo.choices.lodging, otro);
 
@@ -424,7 +435,7 @@ test("por la web o por el camino da lo mismo; el botón vale una vez, de su due�
     // Un botón sobre otra versión no vale: el viaje enseña otra desde que se pidió.
     const viejo = (await puerta.acciones.hacer("close", yo, { viaje: id })) as any;
     assert.equal(viejo.por, "your_button");
-    await delCamino("back_to_version", { version: 1 });
+    assert.equal((await pide("POST", `/viajes/${id}/volver`, ana, { version: 1 })).estado, 200);
     assert.equal(((await puerta.acciones.pulsar(yo, viejo.espera.button)) as any).por, "stale_button");
     // Y caduca.
     const tarde = (await puerta.acciones.hacer("close", yo, { viaje: id })) as any;

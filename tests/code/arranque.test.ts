@@ -210,27 +210,20 @@ test("la puerta: solo las rutas y los métodos de la casa, con el tope de tamañ
   assert.match(CADDY, /method GET POST PUT DELETE\n/);
   assert.match(CADDY, /reverse_proxy 127\.0\.0\.1:4320 \{\n\s+flush_interval -1/);
   assert.match(CADDY, /handle \{\n\s+respond 404\n\s+\}/);
-  // Las rutas que pasan son las de la puerta de la casa, ni una más.
-  const rutas = /path ([^\n]+)\n/.exec(CADDY)![1].split(" ");
-  assert.deepEqual(rutas, [
-    "/salud",
-    "/vistazo",
-    "/cuentas",
-    "/sesiones",
-    "/cuenta",
-    "/cuenta/clave",
-    "/cuenta/gasto",
-    "/viajes",
-    "/viajes/*",
+  // Las rutas que pasan son las que la web le pide a la casa, y /salud, ni una más (la prueba, entera, en
+  // `botones_del_chat.test.ts`): ni los requisitos sueltos ni la ruta y los sitios, que la web no usa.
+  const abre = new RegExp(/path_regexp casa (\S+)\n/.exec(CADDY)![1]);
+  for (const r of ["/salud", "/vistazo", "/cuentas", "/viajes", "/viajes/un-viaje/transporte/captura", "/chat"])
+    assert.ok(abre.test(r), r);
+  for (const r of [
     "/requisitos",
-    "/requisitos/*",
-    "/chat",
-    "/chat/*",
-  ]);
-  const puerta = readFileSync(join(RAIZ, "agent", "launcher", "puerta_a_la_web.ts"), "utf8");
-  const deLaCasa = new Set([...puerta.matchAll(/^\/\/ {3}[A-Z]+ +(\/[a-z]+(?:\/[a-z]+)?)/gm)].map((m) => m[1]));
-  for (const r of deLaCasa)
-    assert.ok(rutas.includes(r) || ["/viajes", "/requisitos", "/chat/"].some((x) => r.startsWith(x)), r);
+    "/requisitos/1",
+    "/viajes/un-viaje/ruta",
+    "/viajes/un-viaje/sitios",
+    "/otra",
+    "/chat/x",
+  ])
+    assert.ok(!abre.test(r), r);
 });
 
 test("el túnel: con la misma imagen, sin inspección, y quieto si le falta su llave o su dirección", () => {

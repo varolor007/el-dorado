@@ -16,8 +16,11 @@ What the house does with each action:
   `bad_request` with the field, `not_built`).
 - One that does not fit the moment of the trip, or while something runs, is refused by its key (`not_now`,
   `already_running`).
-- One that spends waits for the traveller's button (`your_button`), with what it would change and cost.
-- One that does not spend is done.
+- One that spends or changes the trip (`cambia: true` in the list) waits for the traveller's button (`your_button`),
+  with what was asked field by field, what it would change and what it would cost. It waits even when it is free.
+- One that only reads or only opens something (`cambia: false`) is done.
+- One whose field is the traveller's words (`said`, `question`) is refused (`not_your_words`) unless that field is
+  their whole message or one whole sentence of it, as they wrote it: never a piece of a sentence.
 
 If your `text` does not pass its gate of words, it comes back to you once; if it still does not pass, it is not shown,
 and the website says it with its own words. The actions the house did stay done.

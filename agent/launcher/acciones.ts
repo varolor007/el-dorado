@@ -2,14 +2,19 @@
 // La lista de las acciones, con lo que pide cada una, lo que comprueba y si gasta, está en `agent/data/acciones.ts`;
 // lo que hace cada una es el código que ya lo hacía (la puerta le da sus hechuras, `Hechuras`), sin pasar por HTTP.
 //
-// Lo que decide la casa, y nadie más: una acción que gasta no se hace sin el botón del viajero para ESA acción.
+// Lo que decide la casa, y nadie más: una acción que gasta o cambia el viaje no se hace sin el botón del viajero para
+// ESA acción.
 //
 // - Por la web (`porLaWeb`), la petición es el botón: la web solo la manda cuando el viajero pulsa, con su sesión, y
 //   las que tienen un paso antes (lo que costaría) lo llevan en su cuerpo (`go`, `go_ahead`), como siempre.
-// - Por el conductor (`hacer`), nunca: lo que gasta no se hace. Se devuelve que espera tu botón, con lo que cambiaría y
-//   lo que costaría, y queda guardado un botón para esa acción con eso mismo, que caduca y vale una sola vez.
-// - El viajero lo pulsa (`pulsar`), con su techo si lo da: solo su dueño, solo si no ha caducado y solo si el viaje
-//   sigue enseñando la versión que tenía. Entonces se hace, por el mismo camino que la web.
+// - Por el conductor (`hacer`), nunca: lo que gasta o cambia el viaje (`cambia` en su fila) no se hace, gaste o no. Se
+//   devuelve que espera tu botón, con lo pedido campo a campo (`asked`, que hace el código, con tus palabras como tu
+//   cita), lo que cambiaría y lo que costaría, y queda guardado un botón para esa acción con eso mismo, que caduca y
+//   vale una sola vez. Lo que solo lee o solo abre algo se hace sin botón. Lo que es solo de la web (`soloWeb`, la
+//   imagen de una captura) no lo pide nunca.
+// - El viajero lo pulsa (`pulsar`), con su techo y lo que es suyo decir si lo da (para cuántos es el precio de su
+//   vuelo): solo su dueño, solo si no ha caducado y solo si no ha cambiado nada de lo que depende (la huella del viaje:
+//   su versión, lo entendido, lo elegido y su diario). Entonces se hace, por el mismo camino que la web.
 //
 // Así, quien pide no se puede saltar la comprobación: el conductor no tiene cómo dar el botón, y el botón solo lo da
 // quien tiene la sesión del viajero.
@@ -19,12 +24,15 @@
 // Para añadir una acción:
 // 1. Su fila en `ACCIONES` (`agent/data/acciones.ts`): su clave en inglés, qué hace en una línea en inglés (la lee el
 //    conductor), lo que pide campo a campo con su forma, en qué momentos del viaje, lo que comprueba, si gasta y de
-//    dónde sale lo que costaría, y lo que deja. Si aún no se construye: `estado: "to_build"` y su punto del plan.
+//    dónde sale lo que costaría, si cambia el viaje (`cambia`: entonces el conductor la deja en un botón), si es solo
+//    de la web (`soloWeb`), el campo que es la cita del viajero (`cita`), y lo que deja. Si aún no se construye:
+//    `estado: "to_build"` y su punto del plan. Lo que es del viajero y va con su botón, en `CAMPOS_DEL_VIAJERO`.
 // 2. Su hechura en la puerta (`hechuras` en `puerta_a_la_web.ts`): la función que la hace, que mira lo suyo y lanza un
 //    `FalloDeAccion` con su clave si no vale. Si gasta, también lo que costaría, sin cambiar nada (`impacto`).
 // 3. Si la pide la web, su ruta en `claveDeLaRuta` de la puerta, y su `ruta` en la lista.
 // 4. Su prueba: la batería mira que toda acción construida tiene su hechura, que toda la que gasta tiene su impacto, y
-//    que ninguna que gasta se hace por el conductor sin el botón (`tests/code/acciones.test.ts`).
+//    que ninguna que gasta o cambia el viaje se hace por el conductor sin el botón (`tests/code/acciones.test.ts` y
+//    `tests/code/botones_del_chat.test.ts`).
 //
 // Cómo la usa quien venga después:
 // - El conductor (16.3) recibe la lista (`ACCIONES` con `estado: "built"`, o `paraElConductor()`), elige una y la pide
@@ -38,7 +46,17 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ACCIONES, accionDe, BOTONES, type Accion, type Campo, type Forma } from "../data/acciones.ts";
+import {
+  ACCIONES,
+  accionDe,
+  BOTONES,
+  CAMPOS_DEL_VIAJERO,
+  resumenDeLoPedido,
+  type Accion,
+  type Campo,
+  type Forma,
+  type LineaDelResumen,
+} from "../data/acciones.ts";
 import type { Cuenta } from "./cuentas.ts";
 import { guardarJson } from "./mesa.ts";
 
@@ -76,8 +94,13 @@ export type Hechuras<P> = {
   impacto: Record<string, (p: P) => Impacto>;
   /** Lo que la casa comprueba antes, de lo que dice su fila: lanza `FalloDeAccion`. */
   comprobar: (a: Accion, p: P) => void;
-  /** La versión del viaje que se enseña, para que un botón no valga sobre otra; null sin viaje. */
-  versionDe: (p: P) => number | null;
+  /**
+   * La huella de todo lo que una acción del viaje lee para hacerse (su versión, lo entendido, lo elegido y su diario):
+   * un botón no vale si cambió. Null sin viaje.
+   */
+  huellaDe: (p: P) => string | null;
+  /** Los nombres de lo que se pide por su identificador (los alojamientos y los sitios del viaje), para el resumen. */
+  nombres?: (p: P) => Readonly<Record<string, string>>;
 };
 
 /** Lo que vuelve de pedir una acción por el camino. */
@@ -86,11 +109,15 @@ export type Hecho =
   | { hecho: false; clave: string; por: string; estado: number; mas: Record<string, unknown> }
   | { hecho: false; clave: string; por: "your_button"; estado: 202; espera: BotonDeCara };
 
-/** Un botón que espera al viajero: de qué acción, de qué viaje, lo que cambiaría y costaría, y hasta cuándo vale. */
+/**
+ * Un botón que espera al viajero: de qué acción, de qué viaje, lo pedido campo a campo (hecho por el código), lo que
+ * cambiaría y costaría, y hasta cuándo vale.
+ */
 export type BotonDeCara = {
   button: string;
   action: string;
   trip: string | null;
+  asked: LineaDelResumen[];
   impact: Record<string, unknown>;
   expires: string;
 };
@@ -101,7 +128,8 @@ type BotonGuardado = {
   clave: string;
   viaje: string | null;
   pedido: Record<string, unknown>;
-  version: number | null;
+  resumen: LineaDelResumen[];
+  huella: string | null;
   impacto: Record<string, unknown>;
   cuando: string;
   caduca: string;
@@ -118,8 +146,11 @@ export type Camino<P> = {
   ) => { vale: true; gasta: boolean } | { vale: false; por: string; estado: number; mas: Record<string, unknown> };
   /** Pide una acción, como el conductor: lo que gasta no se hace, y espera el botón del viajero. */
   hacer: (clave: string, quien: Quien, donde?: Donde) => Promise<Hecho>;
-  /** El botón del viajero para una acción que esperaba: se hace por el mismo camino que la web. */
-  pulsar: (quien: Quien, boton: string, o?: { techo?: number | null }) => Promise<Hecho>;
+  /**
+   * El botón del viajero para una acción que esperaba: se hace por el mismo camino que la web. Con su techo y, de un
+   * vuelo suyo, para cuántos es el precio, si los da: son suyos.
+   */
+  pulsar: (quien: Quien, boton: string, o?: { techo?: number | null; paraCuantos?: number | null }) => Promise<Hecho>;
   /** Los botones que esperan al viajero, de un viaje o de todos. */
   botones: (quien: Quien, viaje?: string | null) => BotonDeCara[];
   /** Por la web: la ruta es el botón. Lanza `FalloDeAccion`, que la puerta dice con su estado. */
@@ -168,8 +199,8 @@ export function campoQueNoVale(a: Accion, pedido: Record<string, unknown>): stri
   return null;
 }
 
-/** Lo que el conductor no puede poner en lo pedido: el techo y el botón son del viajero, y van con su botón. */
-const DEL_VIAJERO = new Set(["ceiling", "go", "go_ahead"]);
+/** Lo que el conductor no puede poner en lo pedido: lo que es del viajero va con su botón (`CAMPOS_DEL_VIAJERO`). */
+const DEL_VIAJERO: ReadonlySet<string> = new Set(CAMPOS_DEL_VIAJERO);
 
 /** Lo más que pesa lo pedido en una acción, como lo que manda la web en una petición. */
 const PESO_DE_LO_PEDIDO = 64 * 1024;
@@ -177,9 +208,15 @@ const PESO_DE_LO_PEDIDO = 64 * 1024;
 const ID_DE_BOTON = /^[0-9a-f]{24}$/;
 const DUENO = /^[A-Za-z0-9_-]{1,128}$/;
 
-/** Las acciones construidas, como se le dan al conductor: su clave, qué hace, lo que pide y si gasta. */
-export function paraElConductor(): Pick<Accion, "clave" | "que" | "necesita" | "pide" | "gasta" | "lee" | "deja">[] {
-  return ACCIONES.filter((a) => a.estado === "built").map((a) => ({
+/**
+ * Las acciones construidas, como se le dan al conductor: su clave, qué hace, lo que pide, si gasta y si cambia el
+ * viaje (entonces espera el botón del viajero). Las que son solo de la web no las ve.
+ */
+export function paraElConductor(): Pick<
+  Accion,
+  "clave" | "que" | "necesita" | "pide" | "gasta" | "lee" | "cambia" | "deja"
+>[] {
+  return ACCIONES.filter((a) => a.estado === "built" && a.soloWeb !== true).map((a) => ({
     clave: a.clave,
     que: a.que,
     necesita: a.necesita,
@@ -187,6 +224,7 @@ export function paraElConductor(): Pick<Accion, "clave" | "que" | "necesita" | "
     pide: a.pide.filter((c) => !DEL_VIAJERO.has(c.campo)),
     gasta: a.gasta,
     lee: a.lee,
+    cambia: a.cambia,
     deja: a.deja,
   }));
 }
@@ -228,14 +266,16 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
     button: b.id,
     action: b.clave,
     trip: b.viaje,
+    // Un botón guardado antes de que lo llevara no dice nada de más.
+    asked: Array.isArray(b.resumen) ? b.resumen : [],
     impact: b.impacto,
     expires: b.caduca,
   });
 
-  /** Lo de dentro de todo camino: lo que gasta, solo con el botón del viajero; y la acción, por su hechura. */
+  /** Lo de dentro de todo camino: lo que gasta o cambia, solo con el botón del viajero; y la acción, por su hechura. */
   function conSuBoton(a: Accion, p: P, boton: "web" | "pulsado" | null): Respuesta | Promise<Respuesta> {
     if (a.estado !== "built") throw new FalloDeAccion(501, "not_built");
-    if (a.gasta !== "never" && boton === null) throw new FalloDeAccion(409, "your_button");
+    if ((a.gasta !== "never" || a.cambia) && boton === null) throw new FalloDeAccion(409, "your_button");
     return h.hacer[a.clave](p);
   }
 
@@ -249,6 +289,8 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
     if (a === null) return { por: "unknown_action", estado: 404, mas: {} };
     if (a.estado !== "built")
       return { por: "not_built", estado: 501, mas: a.punto === undefined ? {} : { point: a.punto } };
+    // Lo que es solo de la web no lo pide nadie más (la imagen de una captura la sube el viajero, 1-dic).
+    if (a.soloWeb === true) return { por: "web_only", estado: 403, mas: {} };
     const crudo = donde.pedido ?? {};
     if (!objeto(crudo)) return { por: "bad_request", estado: 400, mas: {} };
     const pedido = Object.fromEntries(Object.entries(crudo).filter(([k]) => !DEL_VIAJERO.has(k)));
@@ -302,28 +344,38 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
       const r = preparar(clave, quien, donde);
       if ("por" in r) return { hecho: false, clave, ...r };
       const { a, p } = r;
-      if (a.gasta === "never") return hacerla(a, p, null);
-      let imp: Impacto;
+      // Lo que solo lee o solo abre algo se hace; lo que cambia el viaje, gaste o no, espera tu botón.
+      if (a.gasta === "never" && !a.cambia) return hacerla(a, p, null);
+      let imp: Impacto = { gasta: false, impacto: {} };
       try {
-        imp = h.impacto[a.clave](p);
+        if (a.gasta !== "never") imp = h.impacto[a.clave](p);
       } catch (error) {
         return rechazo(a.clave, error);
       }
-      // Un cambio que no rehace a ningún asiento no gasta: se hace sin botón, como por la web.
-      if (a.gasta === "per_impact" && !imp.gasta) return hacerla(a, p, "pulsado");
+      let huella: string | null;
+      let nombres: Readonly<Record<string, string>>;
+      try {
+        huella = h.huellaDe(p);
+        nombres = h.nombres?.(p) ?? {};
+      } catch (error) {
+        return rechazo(a.clave, error);
+      }
       const dueno = quien.cuenta.id;
       if (vivos(dueno).length >= BOTONES.deUnaCuenta)
         return { hecho: false, clave, por: "too_many_buttons", estado: 429, mas: {} };
       const ahora = h.hoy();
       const crudo = objeto(donde.pedido) ? donde.pedido : {};
+      const pedido = Object.fromEntries(Object.entries(crudo).filter(([k]) => !DEL_VIAJERO.has(k)));
       const b: BotonGuardado = {
         id: randomBytes(12).toString("hex"),
         dueno,
         clave,
         viaje: a.necesita === "trip" ? (donde.viaje ?? null) : null,
-        pedido: Object.fromEntries(Object.entries(crudo).filter(([k]) => !DEL_VIAJERO.has(k))),
-        version: h.versionDe(p),
-        impacto: { action: clave, spends: true, cost_from: a.coste, ...imp.impacto },
+        pedido,
+        resumen: resumenDeLoPedido(a, pedido, nombres),
+        huella,
+        // Lo que no gasta lo dice: un cambio que no rehace a ningún asiento, o una acción que nunca gasta.
+        impacto: { action: clave, spends: imp.gasta, cost_from: a.gasta === "never" ? null : a.coste, ...imp.impacto },
         cuando: ahora.toISOString(),
         caduca: new Date(ahora.getTime() + BOTONES.minutos * 60_000).toISOString(),
       };
@@ -347,19 +399,26 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
       const techo = o.techo;
       if (techo !== undefined && techo !== null && !(typeof techo === "number" && Number.isFinite(techo) && techo > 0))
         return { hecho: false, clave: a.clave, por: "bad_ceiling", estado: 400, mas: {} };
+      const para = o.paraCuantos;
+      if (para !== undefined && para !== null && !(typeof para === "number" && Number.isInteger(para) && para > 0))
+        return { hecho: false, clave: a.clave, por: "bad_price_for", estado: 400, mas: {} };
+      const pide = (campo: string): boolean => a.pide.some((c) => c.campo === campo);
       const cuerpo: Record<string, unknown> = {
         ...b.pedido,
-        ...(techo === undefined || !a.pide.some((c) => c.campo === "ceiling") ? {} : { ceiling: techo }),
+        ...(techo === undefined || !pide("ceiling") ? {} : { ceiling: techo }),
+        ...(para === undefined || !pide("price_for") ? {} : { price_for: para }),
         ...(a.boton === undefined ? {} : { [a.boton]: true }),
       };
       const p = h.peticion(a, quien, b.viaje, cuerpo);
-      let version: number | null;
+      let huella: string | null;
       try {
-        version = h.versionDe(p);
+        huella = h.huellaDe(p);
       } catch (error) {
         return rechazo(a.clave, error);
       }
-      if (version !== b.version) return { hecho: false, clave: a.clave, por: "stale_button", estado: 409, mas: {} };
+      // Si cambió algo de lo que depende (o es un botón de antes, sin huella), ya no vale.
+      if (b.huella === undefined || huella !== b.huella)
+        return { hecho: false, clave: a.clave, por: "stale_button", estado: 409, mas: {} };
       return hacerla(a, p, "pulsado");
     },
 

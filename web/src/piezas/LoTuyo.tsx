@@ -2,13 +2,15 @@
 
 // Lo tuyo (16.5) y los vuelos (3.7), en la web: lo justo. En la ficha de un alojamiento, la marca de uno tuyo con lo
 // que no cumple, y dónde añadir uno que has encontrado (lo buscamos en la fuente; si no está, se dice). En el
-// transporte, la media de los días de alrededor dicha como cuenta, el enlace para comprobar tu vuelo en un comparador
-// y dónde pasar tu captura, que también se abre desde el chat. Todo por claves y números: ninguna frase de un asiento.
+// transporte, la media de los días de alrededor dicha como cuenta, el enlace para comprobar tu vuelo en Google Flights
+// y dónde pasar tu captura, que también se abre desde el chat. Para cuántos es el precio lo dices tú, sin nada marcado
+// de partida (`ParaCuantos`). Todo por claves y números: ninguna frase de un asiento.
 
 import { useEffect, useRef, useState } from "react";
 import { CAPTURA } from "../../../agent/data/tuyo.ts";
 import type { Alojamiento, MediaDelTransporte } from "../../../agent/output/viaje.ts";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
+import { cuerpoDeLaLectura } from "../lib/chat.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
 import { diaCorto, dinero, gastoDeIA } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
@@ -220,6 +222,49 @@ const enTexto = (archivo: File): Promise<string> =>
     r.readAsDataURL(archivo);
   });
 
+/** Cuántos viajáis, si no se sabe ya: se pregunta a la casa por el transporte del viaje. */
+function useViajeros(id: string, dados?: number): number {
+  const [viajeros, setViajeros] = useState(dados ?? 1);
+  useEffect(() => {
+    if (dados !== undefined) return setViajeros(dados);
+    void pideALaCasa("GET", `viajes/${id}/transporte`).then((r) => {
+      const n = (r.cuerpo.transport as { travellers?: unknown } | undefined)?.travellers;
+      if (r.estado === 200 && typeof n === "number") setViajeros(n);
+    });
+  }, [dados, id]);
+  return viajeros;
+}
+
+/**
+ * Para cuántos es el precio de tu captura, si ella no lo dice: lo dices tú, y nada va marcado de partida (1-dic). Un
+ * segundo toque en el marcado lo desmarca.
+ */
+export function ParaCuantos({
+  t,
+  id,
+  viajeros: dados,
+  valor,
+  alCambiar,
+}: Comun & { id: string; viajeros?: number; valor: number | null; alCambiar: (n: number | null) => void }) {
+  const x = t.tuyo;
+  const viajeros = useViajeros(id, dados);
+  const toca = (n: number): void => alCambiar(valor === n ? null : n);
+  return (
+    <div className="tuyo__pesos">
+      <span className="dato">{x.paraCuantos}</span>
+      <button type="button" className="toque" aria-pressed={valor === 1} onClick={() => toca(1)}>
+        {x.porPersona}
+      </button>
+      {viajeros > 1 && (
+        <button type="button" className="toque" aria-pressed={valor === viajeros} onClick={() => toca(viajeros)}>
+          {x.paraTodos(viajeros)}
+        </button>
+      )}
+      <span className="dato tuyo__si">{x.paraCuantosSi}</span>
+    </div>
+  );
+}
+
 /**
  * Tu captura de un vuelo: la mandas (se guarda solo para ti, sin leerla ni gastar), ves lo que costaría leerla y, con
  * tu botón, se lee; si casa con tu viaje, entra como tu vuelo. Va en el transporte y en el chat.
@@ -232,17 +277,9 @@ export function TuCaptura({
   corta = false,
 }: Comun & { id: string; viajeros?: number; corta?: boolean }) {
   const x = t.tuyo;
-  // Desde el chat no se sabe cuántos viajáis: se pregunta a la casa.
-  const [viajeros, setViajeros] = useState(dados ?? 1);
-  useEffect(() => {
-    if (dados !== undefined) return setViajeros(dados);
-    void pideALaCasa("GET", `viajes/${id}/transporte`).then((r) => {
-      const n = (r.cuerpo.transport as { travellers?: unknown } | undefined)?.travellers;
-      if (r.estado === 200 && typeof n === "number") setViajeros(n);
-    });
-  }, [dados, id]);
   const archivo = useRef<HTMLInputElement>(null);
-  const [paraTodos, setParaTodos] = useState(false);
+  // Sin nada marcado de partida: si tu captura no dice para cuántos es el precio, lo dices tú.
+  const [paraCuantos, setParaCuantos] = useState<number | null>(null);
   const [n, setN] = useState<number | null>(null);
   const [impacto, setImpacto] = useState<Impacto | null>(null);
   const [cadaLectura, setCadaLectura] = useState<number | null>(null);
@@ -288,10 +325,7 @@ export function TuCaptura({
   const leer = async (): Promise<void> => {
     if (n === null) return;
     setEstado("mandando");
-    const r = await pideALaCasa("POST", `viajes/${id}/transporte/tuyo`, {
-      screenshot: n,
-      price_for: paraTodos ? viajeros : 1,
-    });
+    const r = await pideALaCasa("POST", `viajes/${id}/transporte/tuyo`, cuerpoDeLaLectura(n, paraCuantos));
     if (r.estado === 202) {
       setImpacto(null);
       return setEstado("leyendo");
@@ -303,17 +337,7 @@ export function TuCaptura({
   return (
     <div className="tuyo tuyo--captura" data-corta={corta}>
       {!corta && <span className="rotulo">{x.captura}</span>}
-      <div className="tuyo__pesos">
-        <span className="dato">{x.paraCuantos}</span>
-        <button type="button" className="toque" aria-pressed={!paraTodos} onClick={() => setParaTodos(false)}>
-          {x.porPersona}
-        </button>
-        {viajeros > 1 && (
-          <button type="button" className="toque" aria-pressed={paraTodos} onClick={() => setParaTodos(true)}>
-            {x.paraTodos(viajeros)}
-          </button>
-        )}
-      </div>
+      <ParaCuantos t={t} idioma={idioma} id={id} viajeros={dados} valor={paraCuantos} alCambiar={setParaCuantos} />
       {!corta && <span className="dato">{x.capturaCampo}</span>}
       <label className="boton boton--chico tuyo__archivo" data-apagado={estado !== "nada"}>
         {x.elegir}

@@ -102,6 +102,15 @@ export type Accion = {
   deja: string;
   /** Si solo lee: no cambia nada, nunca gasta. */
   lee: boolean;
+  /**
+   * Si cambia el viaje (lo elegido, lo entendido, sus sitios, su versión) o gasta: pedida por el conductor, espera el
+   * botón del viajero, gaste o no. Las que solo leen o solo abren algo (un viaje nuevo, una búsqueda) se hacen sin él.
+   * Lo prudente, a decisión del PM (hallazgo del bloque 16): un texto de una fuente que llegue al conductor no puede
+   * cambiar el viaje sin que el viajero lo vea y lo pulse.
+   */
+  cambia: boolean;
+  /** Si solo la puede pedir la web, con el viajero delante: el conductor no la ve ni la pide (la captura, 1-dic). */
+  soloWeb?: true;
   /** El motor suelto al que pertenece, si es de uno. */
   motor?: ClaveDeMotor;
   /** Construida, o por construir: entonces dice en qué punto del plan. */
@@ -110,8 +119,9 @@ export type Accion = {
   /** Por dónde la pide hoy la web, si la pide: el método y la ruta de la puerta. */
   ruta?: string;
   /**
-   * El campo de lo pedido que son las palabras del viajero (16.6): pedido por el conductor, tiene que estar tal cual en
-   * lo que escribió en ese mensaje. Así la cita es suya, y no lo que el conductor diga que dijo.
+   * El campo de lo pedido que son las palabras del viajero (16.6): pedido por el conductor, tiene que ser lo que
+   * escribió en ese mensaje, entero, o una frase suya entera (`esSuCita`, en `agent/launcher/chat.ts`). Así la cita es
+   * suya, y no lo que el conductor diga que dijo; y el botón la enseña como su cita.
    */
   cita?: string;
 };
@@ -144,6 +154,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The new trip, in its first moment (started)",
     lee: false,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes",
   },
@@ -158,6 +169,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The trip with what was understood, changed",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "PUT /viajes/<id>/entendido",
   },
@@ -171,6 +183,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "account_research",
     deja: "A research running, told live; its number",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/empezar",
   },
@@ -200,6 +213,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "research_ceiling",
     deja: "Answered or confirmed; the research goes on under the go-ahead given when it started",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/confirmar",
   },
@@ -213,6 +227,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "research_ceiling",
     deja: "The research goes on past the papers",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/confirmar",
   },
@@ -226,6 +241,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "research_ceiling",
     deja: "The stopped step running again; how many retries there have been",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/reintentar",
   },
@@ -244,6 +260,7 @@ export const ACCIONES: readonly Accion[] = [
     boton: "go_ahead",
     deja: "A new version of the trip, redone; the one before stays. Another destination is a new trip",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/cambiar",
   },
@@ -262,6 +279,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The choices, saved on top, without a new version",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "PUT /viajes/<id>/elecciones",
   },
@@ -276,6 +294,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The lodging chosen, saved with the other choices; closing the trip closes with it",
     lee: false,
+    cambia: true,
     estado: "built",
   },
   {
@@ -291,6 +310,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "Each lodging with how it fits the tastes",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes/<id>/gustos",
   },
@@ -313,6 +333,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "impact",
     deja: "A new version with the new lodging search; the one before stays",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento",
   },
@@ -322,7 +343,12 @@ export const ACCIONES: readonly Accion[] = [
     necesita: "trip",
     pide: [
       { campo: "lodging", forma: "text", obligatorio: true, que: "The id of a lodging of the version shown" },
-      { campo: "question", forma: "text", obligatorio: true, que: "The traveller's question, in their words" },
+      {
+        campo: "question",
+        forma: "text",
+        obligatorio: true,
+        que: "The traveller's question: their message or one whole sentence of it",
+      },
       TECHO,
     ],
     momentos: CON_VERSION,
@@ -331,8 +357,10 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:lodging-viewer",
     deja: "The question being answered; its number. The answer passes its word gate before it is shown",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento/pregunta",
+    cita: "question",
   },
   // ---------- el transporte (8.3)
   {
@@ -346,6 +374,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The search with its options; each says its nights, new countries, stops and what goes up or down",
     lee: false,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes/<id>/transporte",
   },
@@ -364,6 +393,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "impact",
     deja: "A new version with that transport; the one before stays",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/transporte/elegir",
   },
@@ -373,7 +403,12 @@ export const ACCIONES: readonly Accion[] = [
     que: "A message for the days (or one day): the day planner picks and orders the sights again",
     necesita: "trip",
     pide: [
-      { campo: "said", forma: "text", obligatorio: true, que: "The traveller's words" },
+      {
+        campo: "said",
+        forma: "text",
+        obligatorio: true,
+        que: "The traveller's words: their message or one whole sentence of it",
+      },
       { campo: "day", forma: "integer", obligatorio: false, nulo: true, que: "Which day, from 0; none is all" },
       TECHO,
     ],
@@ -384,8 +419,10 @@ export const ACCIONES: readonly Accion[] = [
     boton: "go",
     deja: "A new version with the days redone; what changed and why",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/dia",
+    cita: "said",
   },
   {
     clave: "look_tickets",
@@ -402,6 +439,7 @@ export const ACCIONES: readonly Accion[] = [
     boton: "go",
     deja: "A new version with their tickets, opening hours and prices",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/entradas",
   },
@@ -423,6 +461,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:trip-explainer",
     deja: "A closing running; if a price went up a lot, it waits. Without AI it closes without phrases",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/cerrar",
   },
@@ -437,6 +476,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:trip-explainer",
     deja: "The closing goes on",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/cerrar",
   },
@@ -454,6 +494,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:guide-writer",
     deja: "The guide being written; its number",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/guia",
   },
@@ -469,6 +510,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The trip as that version",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/volver",
   },
@@ -484,6 +526,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The list of trips",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes",
   },
@@ -497,6 +540,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The trip, its research (steps, jobs, spent, ceiling, a stop) and what was understood",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>",
   },
@@ -510,6 +554,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The research, or null if there is none",
     lee: true,
+    cambia: false,
     estado: "built",
   },
   {
@@ -522,6 +567,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The spend of the account",
     lee: true,
+    cambia: false,
     estado: "built",
   },
   {
@@ -534,6 +580,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The list of what waits, by key",
     lee: true,
+    cambia: false,
     estado: "built",
   },
   {
@@ -546,6 +593,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "Each version, why it is there and the one shown",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/versiones",
   },
@@ -561,6 +609,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The trip of that version",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/version[/<n>]",
   },
@@ -574,6 +623,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The pieces and their state",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/piezas",
   },
@@ -588,6 +638,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The choices and their version",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/elecciones",
   },
@@ -605,6 +656,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The impact: what stops being valid, what is redone and by whom, and what it would cost",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes/<id>/impacto",
   },
@@ -619,6 +671,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The impact of that search",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento/impacto",
   },
@@ -632,6 +685,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The question, its answer if ready, and what one costs",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/alojamiento/pregunta",
   },
@@ -646,6 +700,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The transport",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/transporte",
   },
@@ -659,6 +714,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The message and its state",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/dia",
   },
@@ -672,6 +728,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "What was understood, the mode (redo or again) and what was left behind",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/cambiar",
   },
@@ -685,6 +742,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The closing",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/cierre",
   },
@@ -698,6 +756,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The guide",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/guia",
   },
@@ -711,6 +770,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The page of the guide",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/guia/documento",
   },
@@ -724,6 +784,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The record",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/acta",
   },
@@ -737,6 +798,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The cards",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/carrusel",
   },
@@ -770,6 +832,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:papers",
     deja: "A check of the papers running, kept with the account; its number. Its table passes gate 2",
     lee: false,
+    cambia: true,
     motor: "requirements",
     estado: "built",
     ruta: "POST /requisitos",
@@ -784,6 +847,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The check: what was asked, its state and its table",
     lee: true,
+    cambia: false,
     motor: "requirements",
     estado: "built",
     ruta: "GET /requisitos/<n>",
@@ -801,6 +865,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The lodgings of the source with that name near the destination, to pick one; none if it is not there",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento/encontrar",
   },
@@ -825,6 +890,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "impact",
     deja: "A new version with the lodging as one more, marked as theirs; or that it is not in the source",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento/tuyo",
   },
@@ -839,8 +905,10 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The number of the screenshot, kept only for its owner",
     lee: false,
+    cambia: false,
     estado: "built",
     ruta: "POST /viajes/<id>/transporte/captura",
+    soloWeb: true,
   },
   {
     clave: "add_own_flight",
@@ -853,7 +921,7 @@ export const ACCIONES: readonly Accion[] = [
         forma: "integer",
         obligatorio: false,
         nulo: true,
-        que: "For how many travellers the price is, as the traveller says, if the screenshot does not show it",
+        que: "For how many travellers the price is, if the screenshot does not show it: only the traveller says it",
       },
       TECHO,
     ],
@@ -863,6 +931,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "impact",
     deja: "The screenshot being read; if it fits the trip, a new version with that flight, marked as theirs",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/transporte/tuyo",
   },
@@ -877,6 +946,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The reading: its state, what was read and why it does not fit, by keys",
     lee: true,
+    cambia: false,
     estado: "built",
     ruta: "GET /viajes/<id>/transporte/tuyo",
   },
@@ -890,7 +960,7 @@ export const ACCIONES: readonly Accion[] = [
         campo: "said",
         forma: "text",
         obligatorio: true,
-        que: "The traveller's words about the route, as they wrote them",
+        que: "The traveller's words about the route: their message or one whole sentence of it",
       },
       TECHO,
     ],
@@ -901,6 +971,7 @@ export const ACCIONES: readonly Accion[] = [
     boton: "go",
     deja: "A new version with the route redone, and what comes out of it; the open data sights and the papers stay",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/ruta",
     cita: "said",
@@ -930,6 +1001,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The sight in the traveller's days, chosen by them; its tickets are looked at with their button",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/sitios",
   },
@@ -944,6 +1016,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: null,
     deja: "The sight out of the traveller's days, as removed by them",
     lee: false,
+    cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/sitios/quitar",
   },
@@ -964,6 +1037,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:lodging-viewer",
     deja: "The lodgings found, the ones looked at and how each fits the tastes",
     lee: false,
+    cambia: true,
     motor: "lodging",
     estado: "to_build",
     punto: "17.3",
@@ -983,6 +1057,7 @@ export const ACCIONES: readonly Accion[] = [
     coste: "seat:sights-picker",
     deja: "The sights found, the ones picked and their tickets",
     lee: false,
+    cambia: true,
     motor: "activities",
     estado: "to_build",
     punto: "17.4",
@@ -1046,3 +1121,71 @@ export const BOTONES = { minutos: 30, deUnaCuenta: 20 };
 
 /** Una acción por su clave, o null si no está en la lista. */
 export const accionDe = (clave: string): Accion | null => ACCIONES.find((a) => a.clave === clave) ?? null;
+
+/**
+ * Los campos de lo pedido que son del viajero y van con su botón: el techo, el botón mismo y, de un vuelo suyo, para
+ * cuántos es el precio («si la captura no dice para cuántos es el precio, lo dice el viajero», 1-dic). El conductor no
+ * los pone: la casa se los quita.
+ */
+export const CAMPOS_DEL_VIAJERO: readonly string[] = ["ceiling", "go", "go_ahead", "price_for"];
+
+/**
+ * La cita del viajero (16.6): su mensaje entero o una frase suya entera, de signo a signo, y con un largo mínimo, en
+ * letras sin contar espacios ni signos. Una frase acaba en un punto, un cierre de exclamación o de interrogación, un
+ * punto y coma, dos puntos o un salto de línea; una coma no la parte.
+ */
+export const CITA = { letras: 6 };
+
+/** Una línea de lo que va a hacer un botón: su campo (con su camino si va dentro de otro), su valor y, si se sabe, su
+ * nombre; `quote` si son las palabras del viajero. */
+export type LineaDelResumen = {
+  field: string;
+  value: string | number | boolean | (string | number | boolean)[];
+  name?: string;
+  quote?: true;
+};
+
+/** Lo más que dice un resumen: líneas, letras de un valor, elementos de una lista y cuánto baja dentro de un objeto. */
+export const RESUMEN = { lineas: 16, letras: 400, elementos: 12, hondo: 3 };
+
+/**
+ * Lo pedido en un botón, campo a campo, hecho por el código: los campos de la fila, en su orden, sin los del viajero;
+ * lo que va dentro de un objeto, por su camino (`dates.check_in`); lo largo, cortado; y el nombre de un identificador
+ * si el código lo sabe (`nombres`, del viaje). La cita del viajero va como su cita. Lo que no es de la fila no entra.
+ */
+export function resumenDeLoPedido(
+  a: Accion,
+  pedido: Record<string, unknown>,
+  nombres: Readonly<Record<string, string>> = {},
+): LineaDelResumen[] {
+  const lineas: LineaDelResumen[] = [];
+  const corto = (t: string): string => (t.length > RESUMEN.letras ? t.slice(0, RESUMEN.letras) : t);
+  const escalar = (v: unknown): v is string | number | boolean =>
+    typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
+  const nombre = (v: unknown): { name?: string } =>
+    typeof v === "string" && Object.hasOwn(nombres, v) ? { name: corto(nombres[v]) } : {};
+  const pon = (campo: string, v: unknown, hondo: number, cita: boolean): void => {
+    if (lineas.length >= RESUMEN.lineas || v === undefined || v === null) return;
+    if (escalar(v)) {
+      const valor = typeof v === "string" ? corto(v) : v;
+      lineas.push({ field: campo, value: valor, ...nombre(v), ...(cita ? { quote: true as const } : {}) });
+      return;
+    }
+    if (Array.isArray(v)) {
+      if (v.every(escalar)) {
+        lineas.push({
+          field: campo,
+          value: v.slice(0, RESUMEN.elementos).map((x) => (typeof x === "string" ? corto(x) : x)),
+        });
+        return;
+      }
+      v.slice(0, RESUMEN.elementos).forEach((x, i) => pon(`${campo}.${i + 1}`, x, hondo + 1, false));
+      return;
+    }
+    if (typeof v === "object" && hondo < RESUMEN.hondo)
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) pon(`${campo}.${k}`, x, hondo + 1, false);
+  };
+  for (const c of a.pide)
+    if (!CAMPOS_DEL_VIAJERO.includes(c.campo)) pon(c.campo, pedido[c.campo], 0, a.cita === c.campo);
+  return lineas;
+}

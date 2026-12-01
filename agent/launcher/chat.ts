@@ -36,7 +36,7 @@ import {
 } from "../gates/puerta_chat.ts";
 import { numerosDe } from "../gates/textos.ts";
 import { FalloDeAccion, paraElConductor, type Camino, type Hecho, type Quien } from "./acciones.ts";
-import { accionDe } from "../data/acciones.ts";
+import { accionDe, CITA, type LineaDelResumen } from "../data/acciones.ts";
 import { recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { lanzarConOtraLlamada } from "./llamadas.ts";
 import { guardarJson } from "./mesa.ts";
@@ -68,7 +68,8 @@ export type AccionDeCara = {
   key: string;
   state: "done" | "refused" | "your_button";
   why: string | null;
-  button: { id: string; impact: Record<string, unknown>; expires: string } | null;
+  /** Tu botón: lo pedido campo a campo, hecho por el código (`asked`), lo que cambiaría y costaría, y hasta cuándo. */
+  button: { id: string; asked: LineaDelResumen[]; impact: Record<string, unknown>; expires: string } | null;
   /** Entre qué se puede elegir, si no se hizo porque había varios (16.6): el id y el nombre de cada uno. */
   options?: { id: string; name: string }[];
 };
@@ -289,7 +290,7 @@ function deCara(key: string, h: Hecho): AccionDeCara {
       key,
       state: "your_button",
       why: null,
-      button: { id: h.espera.button, impact: h.espera.impact, expires: h.espera.expires },
+      button: { id: h.espera.button, asked: h.espera.asked, impact: h.espera.impact, expires: h.espera.expires },
     };
   const candidatos = "mas" in h ? h.mas.candidates : undefined;
   const opciones = Array.isArray(candidatos)
@@ -305,21 +306,47 @@ function deCara(key: string, h: Hecho): AccionDeCara {
   return { key, state: "refused", why: h.por, button: null, ...(opciones.length > 0 ? { options: opciones } : {}) };
 }
 
-/** Sin mayúsculas ni espacios de más: para mirar si unas palabras están tal cual en lo que escribió el viajero. */
-const llano = (t: string): string => t.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+/**
+ * Sin mayúsculas, sin espacios de más y sin los signos y comillas de sus bordes: para mirar si unas palabras son tal
+ * cual las que escribió el viajero.
+ */
+const llano = (t: string): string =>
+  t
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/^[\s.!?;:,¡¿"'«»“”‘’()-]+|[\s.!?;:,¡¿"'«»“”‘’()-]+$/gu, "");
 
 /**
- * Si lo que el conductor pone como palabras del viajero (el campo `cita` de la acción, 16.6) está tal cual en lo que
- * escribió en este mensaje. Si no, la acción no se hace: la cita tiene que ser suya.
+ * Las frases de un mensaje: de signo a signo. Una frase acaba en un punto, un cierre de exclamación o de
+ * interrogación, un punto y coma o dos puntos seguidos de un espacio, en tres puntos, o en un salto de línea; una coma
+ * no la parte, ni el punto de un número.
+ */
+const frasesDe = (dicho: string): string[] =>
+  dicho
+    .split(/(?<=[.!?;:\u2026])\s+|\n+|(?=[¡¿])/u)
+    .map(llano)
+    .filter((x) => x !== "");
+
+/** Las letras que cuentan para el largo mínimo de una cita: sin espacios ni signos. */
+const letrasDe = (t: string): number => t.replace(/[^\p{L}\p{N}]/gu, "").length;
+
+/**
+ * Si lo que el conductor pone como palabras del viajero (el campo `cita` de la acción, 16.6) es lo que escribió en
+ * este mensaje: el mensaje entero, o una frase suya entera, con su largo mínimo (`CITA`). Un trozo no vale, que puede
+ * darle la vuelta («No quiero empezar en Oporto» no da «empezar en Oporto»). Si no, la acción no se hace.
  */
 export function esSuCita(dicho: string, a: { key: string; fields?: unknown }): boolean {
   const cita = accionDe(a.key)?.cita;
   if (cita === undefined) return true;
   const campos = typeof a.fields === "object" && a.fields !== null ? (a.fields as Record<string, unknown>) : {};
   const v = campos[cita];
+  // Una cita que no es texto la rechaza su campo, por su forma.
   if (typeof v !== "string") return true;
   const suya = llano(v);
-  return suya !== "" && llano(dicho).includes(suya);
+  if (letrasDe(suya) < CITA.letras) return false;
+  return suya === llano(dicho) || frasesDe(dicho).includes(suya);
 }
 
 /** El texto de todo el material de un puesto, tal cual: de ahí salen los números y los enlaces que puede decir. */

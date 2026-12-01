@@ -80,11 +80,19 @@ export function diaEnGoogleMaps(puntos: Punto[], aPie: boolean): string | null {
 }
 
 /**
- * El enlace para comprobar un vuelo en un comparador (3.7): una búsqueda hecha con los datos del viaje, de dónde a
- * dónde (sus códigos o sus nombres) y sus fechas, sin nada del viajero más. No pide clave ni la lleva, y no reserva
- * nada: el precio de verdad lo ve quien viaja. Sin de dónde, a dónde o la ida, no hay enlace.
+ * El enlace para comprobar un vuelo en Google Flights (3.7; cuál se usa es del PM): una búsqueda hecha con los datos
+ * del viaje, de dónde a dónde (sus códigos o sus nombres), sus fechas y cuántos viajan, sin nada del viajero más. No
+ * pide clave ni la lleva, y no reserva nada: el precio de verdad lo ve quien viaja. Sin de dónde, a dónde o la ida, no
+ * hay enlace. Cuántos viajan va como pasajeros, que Google Flights lee en su búsqueda (visto el 1-dic): no lee los
+ * niños aparte, así que van todos como pasajeros, y el precio que enseña es para todos.
  */
-export function vueloParaComprobar(v: { de: string; a: string; ida: string; vuelta: string | null }): string | null {
+export function vueloParaComprobar(v: {
+  de: string;
+  a: string;
+  ida: string;
+  vuelta: string | null;
+  viajeros?: number;
+}): string | null {
   const limpio = (x: string): string =>
     x
       .replace(/[^\p{L}\p{N} .'-]/gu, " ")
@@ -97,6 +105,9 @@ export function vueloParaComprobar(v: { de: string; a: string; ida: string; vuel
   const ida = fecha(v.ida);
   if (de === "" || a === "" || ida === null) return null;
   const vuelta = fecha(v.vuelta);
-  const q = `Flights from ${de} to ${a} on ${ida}${vuelta === null ? " one way" : ` through ${vuelta}`}`;
+  const n = v.viajeros;
+  const cuantos = typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 99 ? n : null;
+  const quienes = cuantos === null ? "" : ` for ${cuantos} ${cuantos === 1 ? "passenger" : "passengers"}`;
+  const q = `Flights from ${de} to ${a} on ${ida}${vuelta === null ? " one way" : ` through ${vuelta}`}${quienes}`;
   return new URL(`https://www.google.com/travel/flights?q=${encodeURIComponent(q)}`).href;
 }

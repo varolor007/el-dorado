@@ -157,7 +157,7 @@ test("lo hablado y lo que cuesta un mensaje: la web lee todo lo que manda la cas
   });
 });
 
-test("una acción hecha que cambia el viaje y una que solo lee: la web sabe cuál pone al día la pantalla", async () => {
+test("una acción hecha que cambia lo que ves y una que lee: la web sabe cuál pone al día la pantalla", async () => {
   await conCasa(async ({ conductor, sesion, enElMapa, habla }) => {
     const ana = await sesion(CORREO);
     const id = await enElMapa(ana);
@@ -165,15 +165,18 @@ test("una acción hecha que cambia el viaje y una que solo lee: la web sabe cuá
       entregaDelChat({
         actions: [
           { key: "trip_state", fields: {} },
+          { key: "search_transport", fields: {} },
           { key: "back_to_version", fields: { version: 1 } },
         ],
       });
     const h = await habla(ana, loQueMandas("Vuelve a la primera", { trip: id, at: "trip", ref: null }));
+    // Buscar otra vez el transporte no cambia el viaje y se hace; volver a una versión lo cambia y espera tu botón.
     assert.deepEqual(
       ultimo(h).actions.map((a) => [a.key, a.state]),
       [
         ["trip_state", "done"],
-        ["back_to_version", "done"],
+        ["search_transport", "done"],
+        ["back_to_version", "your_button"],
       ],
     );
     assert.deepEqual(hechasQueCambian(h), [`${ultimo(h).n}:1`]);
@@ -201,13 +204,15 @@ test("cada acción que gasta deja un impacto que la web lee, y pulsar su botón 
         "cambio",
       ],
       ["other_lodging", { search: { max_price: 90 } }, "cambio"],
-      ["day_message", { said: "more markets" }, "cambio"],
+      ["day_message", { said: "I want more markets" }, "cambio"],
       ["ask_lodging", { lodging: alojamiento, question: "Is there a lift?" }, "cada_pregunta"],
       ["close", { way: "best_value" }, "asiento"],
     ];
     for (const [key, fields, como] of pedidas) {
       conductor.responde = () => entregaDelChat({ actions: [{ key, fields }] });
-      const h = await habla(ana, loQueMandas(`Haz ${key}`, { trip: id, at: "trip", ref: null }));
+      // Lo que va con tus palabras, con tu mensaje entero como su cita.
+      const dicho = typeof fields.said === "string" ? fields.said : (fields.question as string | undefined);
+      const h = await habla(ana, loQueMandas(dicho ?? `Haz ${key}`, { trip: id, at: "trip", ref: null }));
       const a = ultimo(h).actions[0];
       assert.equal(a.state, "your_button", `${key}: ${JSON.stringify(a)}`);
       assert.ok(a.button !== null, key);
@@ -225,7 +230,7 @@ test("cada acción que gasta deja un impacto que la web lee, y pulsar su botón 
     assert.deepEqual(costeDelBoton(empezar.button!.impact).como, "suelto");
 
     // Pulsar el botón de un cambio: la casa contesta con su clave, y la web sabe que cambia el viaje.
-    conductor.responde = () => entregaDelChat({ actions: [{ key: "day_message", fields: { said: "more markets" } }] });
+    conductor.responde = () => entregaDelChat({ actions: [{ key: "day_message", fields: { said: "Más mercados" } }] });
     const conBoton = await habla(ana, loQueMandas("Más mercados", { trip: id, at: "day", ref: "2" }));
     const boton = ultimo(conBoton).actions[0].button!.id;
     // Mientras no se pulsa, la casa lo da por vivo; la web lo ofrece.
@@ -405,7 +410,7 @@ test("una parada dice cuántas veces se intentó arreglar, sin nombres de asient
 });
 
 test("un botón se ofrece solo si vale: pulsado, caducado o ya usado lo dice; sin la lista, por su hora", () => {
-  const b = { id: "abc123", impact: {}, expires: "2031-01-02T10:30:00Z" };
+  const b = { id: "abc123", asked: [], impact: {}, expires: "2031-01-02T10:30:00Z" };
   const ahora = Date.parse("2031-01-02T10:10:00Z");
   assert.equal(comoEstaElBoton(b, ahora, new Set(["abc123"]), false), "vale");
   assert.equal(comoEstaElBoton(b, ahora, new Set(["abc123"]), true), "pulsado");

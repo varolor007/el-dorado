@@ -3,8 +3,11 @@
 // `agent/scripts/elecciones.ts`, `estado.ts` e `impacto.ts`.
 //
 //   elecciones/<n>.json   lo que elegiste sobre la versión n; se guarda encima, y la versión no se toca
+//
+// Y la huella del viaje (`huellaDelViaje`): lo que mira un botón del chat para saber si sigue valiendo.
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { PiezaDelViaje } from "../data/momentos.ts";
 import { PARADO } from "../data/pasos.ts";
@@ -189,4 +192,39 @@ export function estadoDelViaje(v: ViajeEnLaMesa, cuando = new Date()): EstadoDel
   const viaje = viajeDeLaVersion(v);
   if (viaje === null) return null;
   return estadoDe(viaje, leerElecciones(v), cuando.toISOString(), porRehacer(v));
+}
+
+// ---------- la huella del viaje, para los botones del chat (16.2)
+
+/**
+ * La huella de todo lo que una acción de un viaje lee para hacerse: su ficha (su momento, la versión que se enseña,
+ * sus versiones y sus runs), lo entendido, lo elegido sobre la versión que se enseña y el largo de su diario, que solo
+ * crece y apunta cada cambio (un sitio tuyo, una búsqueda, una captura, un botón pulsado). Un botón guardado con otra
+ * huella ya no vale: algo de lo que depende cambió desde que se pidió. Se lee de la mesa, no de la ficha en memoria.
+ */
+export function huellaDelViaje(v: ViajeEnLaMesa): string {
+  const h = createHash("sha256");
+  const parte = (nombre: string, ruta: string): void => {
+    h.update(`${nombre}\0`);
+    h.update(existsSync(ruta) ? readFileSync(ruta) : Buffer.alloc(0));
+    h.update("\0");
+  };
+  const ficha = join(v.carpeta, "ficha.json");
+  parte("ficha", ficha);
+  parte("entendido", join(v.carpeta, "entendido.json"));
+  const version = existsSync(ficha) ? (JSON.parse(readFileSync(ficha, "utf8")) as { version?: unknown }).version : null;
+  if (typeof version === "number") parte("elecciones", deLaVersion(v, version));
+  const diario = join(v.carpeta, "diario.jsonl");
+  h.update(`diario\0${existsSync(diario) ? statSync(diario).size : 0}`);
+  return h.digest("hex").slice(0, 32);
+}
+
+/** Los nombres de los alojamientos y los sitios de la versión que se enseña, por su identificador: para un botón. */
+export function nombresDelViaje(v: ViajeEnLaMesa): Record<string, string> {
+  const viaje = viajeDeLaVersion(v);
+  if (viaje === null) return {};
+  const nombres: Record<string, string> = {};
+  for (const x of [...viaje.alojamientos, ...viaje.paradas])
+    if (typeof x.id === "string" && typeof x.nombre === "string") nombres[x.id] = x.nombre;
+  return nombres;
 }

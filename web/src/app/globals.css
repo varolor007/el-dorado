@@ -3274,6 +3274,35 @@ select.toque {
 .chat__pulsado {
   color: var(--bien);
 }
+/* Lo que va a hacer tu botón, campo a campo, y tus palabras como tu cita. */
+.chat__pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.chat__pedido dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chat__linea {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.chat__linea dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.chat__cita {
+  margin: 2px 0 0;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--oro);
+  font-style: italic;
+}
 .chat__trabaja {
   padding: 4px 2px;
 }
@@ -3413,6 +3442,9 @@ select.toque {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+.tuyo__si {
+  flex-basis: 100%;
 }
 .tuyo__archivo {
   position: relative;
