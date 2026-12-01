@@ -3,10 +3,12 @@
 Al día el 1-dic-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
 [decisiones.md](decisiones.md).
 
-**Estamos aquí (1-dic): el conductor (bloque 16) está construido, revisado por tres adversarios y arreglado, con
-1.175 pruebas en verde.** Es la tanda 8, y con ella la 7 (que no se pare, 16.1). Nada del bloque 16 se ha visto
-todavía con IA de verdad ni está en el servidor del PM. Lo siguiente es la tanda 9, los motores sueltos (bloque 17). El
-estado, punto a punto, en [plan.md](plan.md), en su «Estamos aquí».
+**Estamos aquí (1-dic): el conductor (bloque 16) y los motores sueltos (bloque 17) están construidos, revisados por
+tres adversarios y arreglados, con la batería en verde.** Son las tandas 8 y 9, y con ellas la 7 (que no se pare,
+16.1); la hoja ya está al día con el bloque 17. Nada de los bloques 16 y 17 se ha visto todavía con IA de verdad ni
+está en el servidor del PM. En obra, la tanda 10, los viajes de varias bases (bloque 15), y de la 12, compartir un
+viaje (11.5); detrás, la 11 (en seco y su ensayo) y el resto de la 12. El estado, punto a punto, en [plan.md](plan.md), en su «Estamos
+aquí».
 
 **La tanda 9, los motores sueltos, construida (1-dic); la miran sus tres adversarios.** Hechos y juntos los cuatro
 puntos del bloque 17, con la batería en 1.215. Lo común (17.1), en `agent/launcher/motor.ts` (con su receta en la
@@ -29,8 +31,7 @@ caja de un sitio, `TROZOS_DE_UNA_CAJA`, en `agent/data/sitios.ts`; cada motor da
 de cara van `seat` y `seat_at_most`; una parada lleva `stop_reason`, de la lista cerrada `CLAVES_DE_PARADA`; la espera
 lleva `step` y, en qué ver, `cards` (el hueco `mientras` del motor); el conductor da `place_name` y el sitio lo pone
 la web con el buscador de lugares (`conElSitioElegido`, en la puerta); sus pruebas, en
-`tests/code/motores_arreglos.test.ts`, `motores_del_conductor.test.ts` y `motores_web.test.ts`. Falta poner la hoja al
-día con el bloque 17 (rama `claude/eldorado-17-biblias`).
+`tests/code/motores_arreglos.test.ts`, `motores_del_conductor.test.ts` y `motores_web.test.ts`.
 
 **La tanda 10, los viajes de varias bases (bloque 15), empezada (1-dic).** Hecho y junto su suelo (15.1), con la
 batería en 1.249: la forma, en `agent/output/bases.ts` (con la receta de los puntos 15.2 a 15.8 en su cabecera;
@@ -98,13 +99,13 @@ nombre de modelo en su línea de autoría.
   (`POST_QUE_SE_REPITEN`: solo se repite lo que solo pregunta); seis asientos a la vez, `LANZAMIENTOS_A_LA_VEZ` en
   `agent/data/pasos.ts`; y lo cortado a medias se cierra al arrancar la casa (`cerrarLoCortadoDeLaMesa`, en
   `agent/launcher/trabajos.ts`). Pruebas: `volver_a_llamar.test.ts` y `lo_que_corre_y_lo_gastado.test.ts`.
-- **Las acciones de la casa (16.2)**: la lista, en `agent/data/acciones.ts`, cincuenta construidas y dos por construir
-  (las de los motores del alojamiento y de las actividades). `cambia` marca lo que, pedido por el conductor, espera el
+- **Las acciones de la casa (16.2)**: la lista, en `agent/data/acciones.ts`, cincuenta y cinco construidas, con las de
+  los tres motores sueltos (bloque 17) y la de tus consultas (`list_checks`). `cambia` marca lo que, pedido por el conductor, espera el
   botón del viajero, gaste o no; `soloWeb`, lo que solo pide la web (la captura); `MOTORES`, la forma de cada motor.
   El camino único, en `agent/launcher/acciones.ts`, con su receta; los botones, en `botones/<dueño>/` de la mesa, con
   lo pedido (`asked`) y la huella del viaje (`huellaDelViaje`, en `agent/launcher/momentos.ts`). El motor de los
-  requisitos suelto, en `agent/launcher/requisitos.ts` (`consultas/<dueño>/requisitos/<n>/`), sin pantalla y con su
-  ruta cerrada en el servidor. Pruebas: `acciones.test.ts` y `botones_del_chat.test.ts`.
+  requisitos suelto, en `agent/launcher/requisitos.ts` (`consultas/<dueño>/requisitos/<n>/`), con su pantalla desde el
+  17.2 y su ruta abierta en el servidor, como las de los otros dos motores y la de tus consultas. Pruebas: `acciones.test.ts` y `botones_del_chat.test.ts`.
 - **El conductor en el chat (16.3)**: `agent/launcher/chat.ts`, su puerta en `agent/gates/puerta_chat.ts` (la forma,
   las palabras y el cruce con lo hecho), sus datos en `agent/data/chat.ts` (con `vueltaPorLoHecho`, apagado) y su
   contrato en `agent/contracts/conductor-chat/`; lo hablado, en `chat/<dueño>/<viaje o _sin-viaje>/<turno>/` de la
@@ -125,8 +126,9 @@ nombre de modelo en su línea de autoría.
   `agent/gates/puerta_cuaderno.ts`; la lista para el PM, con `node agent/launcher/cuaderno.ts lista`. Pruebas:
   `cuaderno.test.ts`.
 - **El servidor**: `agent/arranque/Caddyfile` abre solo las rutas que usa la web (`ADMITIDO`, en `web/src/lib/casa.ts`),
-  y una prueba las compara (`arranque.test.ts`). Los requisitos sueltos, la ruta y los sitios quedan cerrados hasta que
-  la web los use.
+  y una prueba las compara (`arranque.test.ts`). La ruta y los sitios con un mensaje van por el chat, y sus rutas
+  directas quedan cerradas hasta que la web las use; los tres motores sueltos y tus consultas, abiertos desde que
+  tienen pantalla (bloque 17).
 
 **Lo que cambió con la revisión, y hay que saber**: el cuaderno guarda reglas de una lista cerrada de la casa, nunca
 texto de una IA; todo lo que cambia el viaje espera el botón del viajero cuando lo pide el conductor, y el botón
@@ -137,9 +139,9 @@ sube desde la web, y para cuántos es su precio lo dice el viajero.
 **Lo que falta.** Verlo todo con IA de verdad, que gasta y pide el sí del PM; ponerlo en su servidor (`casa.sh
 actualizar`, desde la rama de todos, que no es la que tiene clonada). De la web, dos flecos: decir por qué una captura
 leída no entró, con su botón de pedirla otra vez, y la frase de `words_not_shown`, que ahora sale en casi cada mensaje
-que gasta. Lo sabido y sin arreglar, en la revisión del bloque 16. Después, la tanda 9 (bloque 17: la pantalla del
-motor de los requisitos, que ya tiene su casa, y los motores del alojamiento y de las actividades), la 10 (varias
-bases), la 11 (en seco y su ensayo) y la 12 (compartir un viaje y enseñarlo).
+que gasta. Lo sabido y sin arreglar, en la revisión del bloque 16. Después vinieron la tanda 9 (bloque 17, los
+motores sueltos, hecha el 1-dic) y la 10 (varias bases, en obra); quedan la 11 (en seco y su ensayo) y la 12
+(compartir un viaje, en obra, y enseñarlo).
 
 **Lo que espera del PM.** Su visto bueno a la hoja y al plan versión 3 ya escritos (0.9) y a la tanda 6 bis. Lo que
 está en violeta en la hoja, «Por decidir», y en «Pendientes» del registro. Lo más gordo: si la media de los vuelos
@@ -180,8 +182,8 @@ viajero), `agent/launcher/captura.ts` y `agent/gates/puerta_captura.ts` (su vuel
 vuelos en `agent/scripts/transporte.ts` (`mediaDeAlrededor`) y, en la web, `web/src/piezas/LoTuyo.tsx`; sus números, en
 `agent/data/tuyo.ts`; sus pruebas, en `tests/code/lo_tuyo.test.ts`. La batería, en 1.148. **Ahora, los tres adversarios
 del bloque 16**, cada uno en su sesión y sin tocar nada, sobre `git diff 438bc51..HEAD`; con sus informes, se comprueba
-cada hallazgo y se reparten los arreglos; su informe, a `docs/revisiones/bloque-16.md`. Después, la tanda 9: los motores
-sueltos (bloque 17). Los commits, desde hoy, sin nombre de modelo en su línea de autoría (regla 9).
+cada hallazgo y se reparten los arreglos; su informe, a `docs/revisiones/bloque-16.md`. Después vino la tanda 9: los motores
+sueltos (bloque 17), hecha el 1-dic. Los commits, desde hoy, sin nombre de modelo en su línea de autoría (regla 9).
 
 **El 16.6, construido y junto (1-dic).** `change_route`, `add_sight` y `remove_sight`, en
 `agent/launcher/ruta_y_sitios.ts` (con `agent/scripts/` y `agent/data/ruta_y_sitios.ts`), con las clases de cambio
