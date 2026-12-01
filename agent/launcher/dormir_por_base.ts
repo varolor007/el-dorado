@@ -265,9 +265,13 @@ export function rojosDeLasPuertas(bases: BusquedaDeUnaBase[]): Rojo[] {
   return bases.flatMap((b) => b.puerta.rojos.map((r) => ({ donde: `${b.base}: ${r.donde}`, que: r.que })));
 }
 
-/** Cada base sin ningún alojamiento con precio, con su nombre y por qué. Vacío si todas tienen cama. */
+/**
+ * Cada base sin ningún alojamiento con precio, con su nombre y por qué. Vacío si todas tienen cama. Va en
+ * «alojamiento», como en un viaje de una base, para que la parada sea la de no haber encontrado con qué trabajar
+ * (y se ofrezca cambiar lo pedido), y no la de una casa rota.
+ */
 export function rojosSinCama(bases: BusquedaDeUnaBase[]): Rojo[] {
-  return basesSinCama(bases).map((b) => ({ donde: b.base, que: `${b.nombre}: ${sinAlojamiento(b.busqueda)}` }));
+  return basesSinCama(bases).map((b) => ({ donde: "alojamiento", que: `${b.nombre}: ${sinAlojamiento(b.busqueda)}` }));
 }
 
 /** Lo que dice el paso de dormir por base: los rojos de su puerta 4 y las bases sin cama. Si hay alguno, se para. */

@@ -150,7 +150,7 @@ test("una base sin ninguna cama para el viaje y lo dice con su nombre", async ()
     const { estado } = await investigaConBases(run, () => fuentesDeVariasBases({ vacia: "b2" }));
     assert.equal(estado.parado?.paso, "la búsqueda de alojamiento");
     assert.equal(estado.parado!.rojos.length, 1);
-    assert.equal(estado.parado!.rojos[0].donde, "b2");
+    assert.equal(estado.parado!.rojos[0].donde, "alojamiento");
     assert.match(estado.parado!.rojos[0].que, /^Sierra Inventada: /);
   } finally {
     rmSync(run, { recursive: true, force: true });

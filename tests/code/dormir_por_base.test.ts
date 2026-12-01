@@ -289,7 +289,7 @@ test("una base sin ningún alojamiento se dice con su nombre, y las demás sigue
   });
   const sin = rojosSinCama(hechas);
   assert.equal(sin.length, 1);
-  assert.equal(sin[0].donde, "b2");
+  assert.equal(sin[0].donde, "alojamiento");
   assert.match(sin[0].que, /^Sierra Inventada: /);
   assert.match(sin[0].que, /no tiene ningún alojamiento/);
   assert.ok(hechas[0].busqueda.finalistas.length > 0 && hechas[2].busqueda.finalistas.length > 0);
