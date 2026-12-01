@@ -953,6 +953,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   sesiones lo lleva. Desde hoy quien orquesta la pone sin él, y así se pide en los encargos. Los commits de antes,
   también los de hoy, lo llevan: reescribirlos cambia la historia de la rama, y es decisión del PM.
 
+- **La revisión del bloque 16, hecha y arreglada** (1-dic): tres adversarios, dos bloqueantes (el chat podía decir hecho
+  lo que no hizo; el cuaderno dejaba pasar órdenes a los asientos de todos), los dos arreglados, con lo importante.
+  Entera, con lo que queda sabido y lo que es del PM, en `revisiones/bloque-16.md`. Decidido con lo más prudente, a la
+  vista del PM: todo lo que cambia el viaje espera el botón del viajero cuando lo pide el conductor; el cuaderno ya no
+  guarda texto de una IA, sino reglas de una lista cerrada de la casa; la frase del conductor escrita antes de saber qué
+  pasó con una acción no se enseña; y el conductor no habla de requisitos de entrada.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

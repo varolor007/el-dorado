@@ -212,7 +212,9 @@ test("con un viaje: lo ve, y una acción que no gasta pero cambia el viaje esper
     assert.equal(accion.state, "your_button");
     assert.equal(accion.button.impact.spends, false);
     assert.deepEqual(accion.button.asked, [{ field: "version", value: 1 }]);
-    assert.equal(ultimo(hablado).text, "Con tu botón vuelves a la versión 1.");
+    // La frase se escribió antes de saber que la acción espera tu botón: no se enseña, y la web lo dice por su clave.
+    assert.equal(ultimo(hablado).text, null);
+    assert.ok(ultimo(hablado).keys.includes("words_not_shown"));
     const visto = conductor.visto[0];
     assert.ok(["trip.json", "waiting.json", "pieces.json"].every((p) => visto.piezas.includes(p)));
     assert.equal(visto.trip?.id, id);

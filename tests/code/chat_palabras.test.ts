@@ -126,6 +126,7 @@ const acciones: Pick<Camino<unknown>, "hacer"> = {
             button: "b".repeat(24),
             action: clave,
             trip: null,
+            asked: [],
             impact: { spends: true },
             expires: "2027-01-02",
           },

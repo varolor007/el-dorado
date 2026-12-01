@@ -30,6 +30,18 @@ dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: 
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
 
+**El bloque 16, revisado y arreglado (1-dic).** Tres adversarios y cuatro sesiones de arreglos; su informe, en
+[revisiones/bloque-16.md](revisiones/bloque-16.md). La batería, en 1.175. Lo que cambió y hay que saber: el cuaderno
+guarda reglas de una lista cerrada (`REGLAS`, en `agent/data/cuaderno.ts`), no texto; toda acción que cambia el viaje
+espera el botón del viajero cuando la pide el conductor (marca `cambia`, en `agent/data/acciones.ts`; `soloWeb` para lo
+que solo se hace desde la web); cada botón lleva `asked`, lo pedido, y una huella del viaje (`huellaDelViaje`, en
+`momentos.ts`); la puerta del chat cruza la frase con lo hecho; lo cortado a medias se cierra al arrancar la casa
+(`cerrarLoCortadoDeLaMesa`); y un POST a una fuente solo se repite si está en `POST_QUE_SE_REPITEN`
+(`agent/data/fuentes.ts`). **Lo siguiente**: poner la hoja y el plan al día con lo construido, y dos flecos de la web
+(decir por qué una captura leída no entró, y la frase de `words_not_shown`, que ahora sale en casi cada mensaje que
+gasta); después, la tanda 9, los motores sueltos (bloque 17). Sigue sin verse nada con IA de verdad, y sin ponerse en el
+servidor del PM.
+
 **El bloque 16, construido entero (1-dic).** Con el 16.5 y el 3.7 juntos: `agent/launcher/tuyo.ts` (un alojamiento del
 viajero), `agent/launcher/captura.ts` y `agent/gates/puerta_captura.ts` (su vuelo, por una captura), el contrato
 `agent/contracts/flight-reader/`, la clase de cambio `own_lodging`, la pieza `own` en `rehacer.ts`, la media de los
