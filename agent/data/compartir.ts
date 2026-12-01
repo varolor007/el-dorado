@@ -47,7 +47,8 @@ export const LO_QUE_NO_SALE = [
   "the owner's written words: quotes, messages and what was understood",
   "any sentence written by an AI for the owner: why a stop, what a way wins or loses, the levers, the doubts",
   "the travellers' passports, the children's ages and the papers table",
-  "the flight screenshot, and what is marked as the owner's own",
+  "the flight screenshot and what was read from it, and the mark that a lodging or a flight is the owner's own, " +
+    "with what it does not meet; the chosen lodging and flight still show, without that mark",
   "the internal warnings, the research record and its events",
   "the date warnings and their pages",
   "the booking links and the prices of the closing day, one by one",

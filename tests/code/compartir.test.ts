@@ -360,6 +360,29 @@ test("la foto se arma campo a campo: un campo nuevo del viaje no sale aunque lo 
   assert.ok(LO_QUE_SALE.length > 5 && LO_QUE_NO_SALE.length > 5);
 });
 
+test("un alojamiento tuyo o tu vuelo de una captura, si son lo elegido, salen sin su marca ni su captura", () => {
+  const v = viajeConSecretos();
+  const deCaptura = { ...structuredClone(v.transportes[0]), id: "t-de-tu-captura", tuyo: { cuando: "2027-01-01" } };
+  v.transportes.push(deCaptura);
+  const tuyo = v.alojamientos[0];
+  const elecciones = { way: null, lodging: tuyo.id, transport: deCaptura.id, pace: null } as unknown as Elecciones;
+  const c = fotoCompartida(v, elecciones, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  // La pieza elegida sale: quien viaja contigo tiene que ver dónde se duerme y cómo se llega.
+  assert.equal(c.elegido.alojamiento, tuyo.id);
+  assert.equal(c.elegido.transporte, deCaptura.id);
+  assert.ok(c.viaje.alojamientos.some((a) => a.id === tuyo.id));
+  assert.ok(c.viaje.transportes.some((t) => t.id === deCaptura.id));
+  // Lo que no sale es la marca de tuyo, lo que no cumple, ni nada de la captura.
+  const texto = JSON.stringify(c);
+  assert.ok(!texto.includes('"tuyo"'));
+  assert.ok(!texto.includes('"noCumple"'));
+  assert.ok(!texto.includes(CITA));
+  // Y la lista de lo que no sale lo dice así: la marca y la captura, no la pieza elegida.
+  const dice = LO_QUE_NO_SALE.find((x) => x.includes("screenshot"));
+  assert.ok(dice !== undefined && /mark/.test(dice) && /chosen/.test(dice), dice);
+});
+
 test("lo que eligió el dueño va en la foto, solo con lo que es del viaje y sin sus gustos", () => {
   const v = viajeInventado();
   const c = fotoCompartida(
