@@ -301,7 +301,12 @@ export async function buscarParaLaConsulta(carpeta: string, f: Fuentes): Promise
       );
     } catch {
       // El mensaje de un fallo trae un trozo de lo que contestó la fuente: no se guarda.
-      pararConsulta(carpeta, [{ donde: "source", que: "la fuente de alojamiento no contesta" }], "house");
+      pararConsulta(
+        carpeta,
+        [{ donde: "source", que: "la fuente de alojamiento no contesta" }],
+        "house",
+        "source_down",
+      );
       return;
     }
     const avisos: string[] = [];
@@ -447,7 +452,13 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida, _hoy: Date): Paso {
   // Sin la búsqueda, le falta lo de fuera: lo trae su motor con las fuentes (`buscarParaLaConsulta`).
   if (guardada === null) return SIN_LO_DE_FUERA;
   const { busqueda, puerta } = guardada;
-  if (!puerta.verde) return pararConsulta(carpeta, puerta.rojos.slice(0, 40), "house");
+  if (!puerta.verde) {
+    // Por qué, con una clave medida aquí, no con el texto de su rojo: si la fuente dio precios en otra moneda.
+    const moneda = busqueda.estancia.moneda.toUpperCase();
+    const enOtra = busqueda.conPrecio.some((c) => c.precio.moneda.toUpperCase() !== moneda);
+    const clave = enOtra ? "currency_not_offered" : "lodging_search_rejected";
+    return pararConsulta(carpeta, puerta.rojos.slice(0, 40), "house", clave);
+  }
   const guardar = (recogido: Recogido | null): Paso => {
     guardarJson(join(carpeta, LISTA), loQueSale(busqueda, recogido, pedida.pedido));
     return { estado: "ready" };

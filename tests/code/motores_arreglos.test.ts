@@ -35,7 +35,7 @@ import {
   pideLoMismo as pideLoMismoElAlojamiento,
   zonasDelPedido,
 } from "../../agent/launcher/alojamiento_suelto.ts";
-import { VUELTAS } from "../../agent/launcher/investigar.ts";
+import { VUELTAS, type Fuentes } from "../../agent/launcher/investigar.ts";
 import { CABECERA_DE_LA_SESION, puertaALaWeb } from "../../agent/launcher/puerta_a_la_web.ts";
 import { MOTOR_DE_LOS_REQUISITOS } from "../../agent/launcher/requisitos.ts";
 import { darElAdelante } from "../../agent/launcher/casa.ts";
@@ -43,6 +43,8 @@ import { gastoPorLlamada } from "../../agent/launcher/gasto.ts";
 import { guardarJson } from "../../agent/launcher/mesa.ts";
 import {
   carpetaDeUnaConsulta,
+  CLAVES_DE_PARADA,
+  consultaDeCara,
   llevarConsulta,
   lugarQueVale,
   pedirConsulta,
@@ -514,5 +516,59 @@ test("el tope de las actividades está en datos, como el de los otros motores", 
     deUnaCuenta: ACTIVIDADES_SUELTAS.deUnaCuenta,
     horas: ACTIVIDADES_SUELTAS.horas,
     diasQueVale: ACTIVIDADES_SUELTAS.diasQueVale,
+  });
+});
+
+// ---------- 12. por qué se paró, por una clave segura
+
+/** Una búsqueda de alojamiento, llevada a mano con unas fuentes, y cómo la ve su dueño. */
+async function unaBusqueda(mesa: string, fuentes: Fuentes) {
+  const c = pedirConsulta({
+    motor: MOTOR_DEL_ALOJAMIENTO,
+    mesa,
+    dueno: "u-ana",
+    pedido: DONDE_DORMIR,
+    techo: null,
+    hoy: new Date(DESDE),
+  });
+  const carpeta = carpetaDeUnaConsulta(mesa, "u-ana", MOTOR_DEL_ALOJAMIENTO.datos, c.n);
+  await llevarConsulta(MOTOR_DEL_ALOJAMIENTO, carpeta, lanzadorDeMentira(), { hoy: () => new Date(DESDE), fuentes });
+  return consultaDeCara(MOTOR_DEL_ALOJAMIENTO, mesa, "u-ana", c.n, false);
+}
+
+test("una consulta parada por una puerta dice por qué con una clave de la casa, no con un rojo", async () => {
+  await conMesa(async (mesa) => {
+    // La fuente da sus precios en otra moneda que la pedida: la para la puerta 4.
+    const f = fuentesInventadas();
+    const enOtra: Fuentes = {
+      ...f,
+      alojamiento: {
+        ...f.alojamiento,
+        precios: async (ids, e) => (await f.alojamiento.precios(ids, e)).map((p) => ({ ...p, moneda: "XXX" })),
+      },
+    };
+    const c = await unaBusqueda(mesa, enOtra);
+    assert.deepEqual([c?.state, c?.why, c?.stop_reason], ["stopped", "house", "currency_not_offered"]);
+    assert.ok(CLAVES_DE_PARADA.includes(c?.stop_reason as never));
+    assert.ok(!JSON.stringify(c).includes("XXX"), "ni la moneda de la fuente ni el rojo");
+  });
+  await conMesa(async (mesa) => {
+    const f = fuentesInventadas();
+    const caida: Fuentes = {
+      ...f,
+      alojamiento: {
+        ...f.alojamiento,
+        lista: async () => {
+          throw new Error("lo que diga la fuente");
+        },
+      },
+    };
+    const c = await unaBusqueda(mesa, caida);
+    assert.deepEqual([c?.state, c?.why, c?.stop_reason], ["stopped", "house", "source_down"]);
+  });
+  // Sin parar, o parada por el techo o sin botón, no lleva clave de puerta.
+  await conMesa(async (mesa) => {
+    const c = await unaBusqueda(mesa, fuentesInventadas());
+    assert.deepEqual([c?.state, c?.stop_reason], ["ready", null]);
   });
 });

@@ -116,6 +116,28 @@ export type ConsultaPedida<P = unknown> = {
 export type PorQueSeParo = "no_button" | "ceiling" | "house" | "cut";
 
 /**
+ * Por qué la paró la casa (`house`), por una clave de esta lista cerrada: la frase la pone la web. Nunca el texto de un
+ * rojo ni de una fuente, que se quedan en la carpeta. La fuente no da precios en la moneda pedida
+ * (`currency_not_offered`); la búsqueda de alojamiento no pasó su puerta 4 por otra cosa (`lodging_search_rejected`);
+ * una fuente no contesta o falta algo de fuera que no se puede traer (`source_down`); falta lo pedido
+ * (`asked_missing`); una consulta de actividades sin sitio (`no_place`); un asiento no entregó (`seat_failed`); lo que
+ * eligió no pasó su puerta tras sus vueltas (`pick_rejected`); los días repartidos no pasaron la suya
+ * (`days_rejected`); y no salió en las vueltas de la casa (`too_many_steps`).
+ */
+export const CLAVES_DE_PARADA = [
+  "currency_not_offered",
+  "lodging_search_rejected",
+  "source_down",
+  "asked_missing",
+  "no_place",
+  "seat_failed",
+  "pick_rejected",
+  "days_rejected",
+  "too_many_steps",
+] as const;
+export type ClaveDeParada = (typeof CLAVES_DE_PARADA)[number];
+
+/**
  * Un paso de una consulta: trabajando (el puesto que espera, y los que pueden ir a la vez con él), con su resultado, o
  * parada con su porqué. Trabajando sin puesto es que le falta algo de fuera: lo trae su motor (`conLasFuentes`).
  */
@@ -287,9 +309,9 @@ export function pedirConsulta<P>(o: {
   return pedida;
 }
 
-/** Para una consulta sin resultado, con su porqué. */
-export function pararConsulta(carpeta: string, rojos: Rojo[], por: PorQueSeParo): Paso {
-  guardarJson(join(carpeta, "parada.json"), { rojos, por });
+/** Para una consulta sin resultado, con su porqué; si la paró la casa, con su clave (`CLAVES_DE_PARADA`). */
+export function pararConsulta(carpeta: string, rojos: Rojo[], por: PorQueSeParo, clave?: ClaveDeParada): Paso {
+  guardarJson(join(carpeta, "parada.json"), { rojos, por, ...(clave === undefined ? {} : { clave }) });
   return { estado: "stopped", rojos, por };
 }
 
@@ -298,7 +320,8 @@ export function sigueConsulta<P>(motor: MotorSuelto<P>, carpeta: string, hoy: Da
   const parada = leer<{ rojos: Rojo[]; por?: PorQueSeParo }>(carpeta, "parada.json");
   if (parada !== null) return { estado: "stopped", rojos: parada.rojos, por: parada.por ?? "house" };
   const pedida = leer<ConsultaPedida<P>>(carpeta, "pedida.json");
-  if (pedida === null) return pararConsulta(carpeta, [{ donde: "house", que: "falta lo pedido" }], "house");
+  if (pedida === null)
+    return pararConsulta(carpeta, [{ donde: "house", que: "falta lo pedido" }], "house", "asked_missing");
   return motor.sigue(carpeta, pedida, hoy);
 }
 
@@ -332,13 +355,14 @@ export async function llevarConsulta<P>(
           carpeta,
           [{ donde: "source", que: "le falta algo de fuera y no se puede traer" }],
           "house",
+          "source_down",
         );
       traidas++;
       try {
         await motor.conLasFuentes.traer(carpeta, o.fuentes);
       } catch {
         // El mensaje de un fallo puede traer un trozo de lo que contestó la fuente: no se guarda.
-        return pararConsulta(carpeta, [{ donde: "source", que: "una fuente no contesta" }], "house");
+        return pararConsulta(carpeta, [{ donde: "source", que: "una fuente no contesta" }], "house", "source_down");
       }
       e = sigueConsulta(motor, carpeta, ahora());
     }
@@ -413,7 +437,7 @@ export async function llevarConsulta<P>(
   }
   const e = sigueConsulta(motor, carpeta, ahora());
   return e.estado === "working"
-    ? pararConsulta(carpeta, [{ donde: "house", que: "no salió en sus vueltas" }], "house")
+    ? pararConsulta(carpeta, [{ donde: "house", que: "no salió en sus vueltas" }], "house", "too_many_steps")
     : e;
 }
 
@@ -492,6 +516,8 @@ export type ConsultaEnLaLista = {
   state: "working" | "ready" | "stopped";
   /** Por qué se paró, por su clave; null si no se paró. */
   why: PorQueSeParo | null;
+  /** Si la paró la casa, por qué, con una clave de su lista cerrada (`CLAVES_DE_PARADA`); null si no, o no se sabe. */
+  stop_reason: ClaveDeParada | null;
   spent: { usd: number; known: boolean };
   /** Los viajes a los que pasó lo que hizo. */
   trips: string[];
@@ -519,7 +545,7 @@ export function consultaDeCara<P>(
   const carpeta = carpetaDeUnaConsulta(mesa, dueno, m, n);
   const pedida = leer<ConsultaPedida<P>>(carpeta, "pedida.json") as ConsultaPedida<P>;
   const resultado = motor.resultado(carpeta);
-  const parada = leer<{ por?: PorQueSeParo }>(carpeta, "parada.json");
+  const parada = leer<{ por?: PorQueSeParo; clave?: unknown }>(carpeta, "parada.json");
   const state = resultado !== null ? "ready" : parada !== null || !enMarcha ? "stopped" : "working";
   const gasto = gastoDe(carpeta);
   const viajes = leer<{ viaje: string }[]>(carpeta, "viajes.json");
@@ -531,6 +557,11 @@ export function consultaDeCara<P>(
     when: pedida.cuando,
     state,
     why: state !== "stopped" ? null : parada === null ? "cut" : (parada.por ?? "house"),
+    // Solo una clave de la lista: lo que haya en el disco que no lo sea no se enseña.
+    stop_reason:
+      state === "stopped" && (parada?.por ?? "house") === "house" && CLAVES_DE_PARADA.includes(parada?.clave as never)
+        ? (parada?.clave as ClaveDeParada)
+        : null,
     spent: { usd: gasto.usd, known: gasto.sabido },
     trips: Array.isArray(viajes) ? [...new Set(viajes.map((v) => v.viaje))] : [],
     [m.deja]: resultado,

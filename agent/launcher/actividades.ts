@@ -298,7 +298,12 @@ function comunDelResultado(viaje: Entendido, p: PedidoDeActividades) {
 function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
   if (existsSync(join(carpeta, ACTIVIDADES))) return { estado: "ready" };
   if (pedida.lugar == null)
-    return pararConsulta(carpeta, [{ donde: "place", que: "una consulta de actividades sin sitio" }], "house");
+    return pararConsulta(
+      carpeta,
+      [{ donde: "place", que: "una consulta de actividades sin sitio" }],
+      "house",
+      "no_place",
+    );
   const p = pedida.pedido;
   const viaje = entendidoDeLasActividades(p, pedida.lugar);
   const guardar = (r: DeLasActividades): Paso => {
@@ -319,7 +324,7 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
       !existsSync(join(puesto.carpeta, "out", "delivery.json")) &&
       acaboSinEntregar(carpeta, puesto.id)
     )
-      return pararConsulta(carpeta, [{ donde: "pick", que: "el del día a día no entregó" }], "house");
+      return pararConsulta(carpeta, [{ donde: "pick", que: "el del día a día no entregó" }], "house", "seat_failed");
     const dados = sitiosQueSeDan(carpeta, viaje);
     const dicho = Object.fromEntries(dados.map((s) => [s.id, `${s.name} ${s.about}`]));
     const noches = nochesEntre(p.dates.check_in, p.dates.check_out);
@@ -331,7 +336,7 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
       (e) => puertaSitios(e, { sitios: dados.map((s) => s.id), noches, dicho }).rojos,
     );
     if ("espera" in r) return { estado: "working", espera: r.espera };
-    if ("parado" in r) return pararConsulta(carpeta, r.parado, "house");
+    if ("parado" in r) return pararConsulta(carpeta, r.parado, "house", "pick_rejected");
     eleccion = r.entrega;
     guardarJson(join(carpeta, ELECCION), { entrega: eleccion });
   }
@@ -351,7 +356,7 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
     const traidas = leer<{ fotos: Record<string, Foto>; avisos: string[] }>(carpeta, FOTOS);
     const fotos = new Map(Object.entries(traidas?.fotos ?? {}));
     const rojos = repartirLosDiasConFotos(carpeta, viaje, eleccion, fotos, traidas?.avisos ?? []);
-    if (rojos.length > 0) return pararConsulta(carpeta, rojos, "house");
+    if (rojos.length > 0) return pararConsulta(carpeta, rojos, "house", "days_rejected");
   }
   return guardar(resultadoDe(carpeta, viaje, p, eleccion));
 }
