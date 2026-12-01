@@ -50,6 +50,7 @@ import { COSAS } from "../data/gustos.ts";
 import { ZONA_QUE_SE_PIDE } from "../data/alojamiento.ts";
 import { NOCHES_DE_UN_VIAJE, VIAJEROS } from "../data/viaje.ts";
 import { puertaBusqueda, type Veredicto } from "../gates/puerta_busqueda.ts";
+import { esNombre } from "../gates/puerta_entendido.ts";
 import type { DelAlojamiento, Fuera, FueraPor } from "../output/alojamiento_suelto.ts";
 import {
   comprobarGustos,
@@ -137,7 +138,8 @@ function dondeQueVale(crudo: unknown): DondeSeBusca {
   if (Object.keys(crudo).some((k) => !conocidos.has(k))) falla();
   const { name, country, centre, radius_m = null, box = null } = crudo;
   const nombre = typeof name === "string" ? name.trim() : "";
-  if (nombre === "" || nombre.length > 120 || CONTROL.test(nombre)) falla();
+  // Su nombre va a la búsqueda y a lo que lee el que mira: se mira como el de un viaje.
+  if (!esNombre(nombre) || CONTROL.test(nombre)) falla();
   if (typeof country !== "string" || !PAIS.test(country)) falla();
   if (!objeto(centre) || !numero(centre.lat, -90, 90) || !numero(centre.lon, -180, 180)) falla();
   const c = centre as { lat: number; lon: number };

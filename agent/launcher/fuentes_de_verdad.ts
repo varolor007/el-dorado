@@ -15,12 +15,13 @@ import { SITIOS_DE_UNA_CLASE } from "../data/dia_a_dia.ts";
 import { raicesDeLasClases } from "../scripts/dia_a_dia.ts";
 import { conMargen, fotosDe, resumenesDe, sitiosConEscalera, sitiosDe, sitiosPorNombre } from "../tools/sitios.ts";
 import { SITIOS_PARA_ELEGIR_UNO } from "../data/ruta_y_sitios.ts";
+import { MARGEN_DE_LOS_SITIOS } from "../data/sitios.ts";
 import type { Entendido } from "../scripts/formas.ts";
 import type { Fuentes } from "./investigar.ts";
 import { carpetaDeLaMesa } from "./mesa.ts";
 
 /** El margen que se le da a la caja del destino al pedir sus sitios: un kilómetro, más o menos. */
-const MARGEN = 0.01;
+const MARGEN = MARGEN_DE_LOS_SITIOS;
 
 /** Cuántos sitios se traen de los datos abiertos: más de los que se dan a elegir, por si alguno se cae. */
 const SITIOS_QUE_SE_TRAEN = 80;

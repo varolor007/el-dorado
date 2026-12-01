@@ -11,17 +11,35 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MOTORES } from "../../agent/data/acciones.ts";
+import { TROZOS_DE_UNA_CAJA } from "../../agent/data/sitios.ts";
+import { puertaEntendido } from "../../agent/gates/puerta_entendido.ts";
 import { VARIABLE_DE_LOS_LANZAMIENTOS } from "../../agent/data/pasos.ts";
 import { errorDeUnCortado, type Gasto, type Lanzador } from "../../agent/launcher/asiento.ts";
+import { comprobarPedidoDeAlojamiento } from "../../agent/launcher/alojamiento_suelto.ts";
 import { darElAdelante } from "../../agent/launcher/casa.ts";
 import { gastoPorLlamada } from "../../agent/launcher/gasto.ts";
 import { guardarJson } from "../../agent/launcher/mesa.ts";
-import { carpetaDeUnaConsulta, llevarConsulta, type MotorSuelto, type Paso } from "../../agent/launcher/motor.ts";
+import {
+  carpetaDeUnaConsulta,
+  llevarConsulta,
+  lugarQueVale,
+  type MotorSuelto,
+  type Paso,
+} from "../../agent/launcher/motor.ts";
 import { montarPuesto } from "../../agent/launcher/puesto.ts";
 import { acaboSinEntregar, apuntarTrabajo, gastoDe, trabajosDe } from "../../agent/launcher/trabajos.ts";
+import { trozosDeUnaCaja } from "../../agent/tools/sitios.ts";
 import { fuentesInventadas, GASTO, lanzadorDeMentira } from "../cases/inventado/asientos.ts";
+import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
 
 const DESDE = new Date("2027-01-01T00:00:00Z").getTime();
+const LUGAR_DE_PRUEBA = {
+  name: "Villa Inventada",
+  country: "ZZ",
+  kind: "city",
+  centre: ENTENDIDO.destination.centre,
+  box: ENTENDIDO.destination.box,
+};
 
 /** Tres tandas del de las entradas que pueden ir a la vez. */
 const TRES = ["t1", "t2", "t3"];
@@ -198,4 +216,56 @@ test("si un lanzamiento de los que van a la vez se rompe, se espera a los demás
     assert.deepEqual(sueltos, []);
     assert.equal(lento.ordenes.length, 2);
   });
+});
+
+// ---------- 4 y 5. la caja del sitio y su nombre
+
+/** Cajas de verdad, redondeadas: lo más grande que se pide, y lo que no. */
+const CAJAS = {
+  mundo: { west: -180, south: -90, east: 180, north: 90 },
+  // El país más grande, con su caja cruzando el meridiano 180 (su oeste mayor que su este).
+  rusia: { west: 19.6, south: 41.2, east: -169.0, north: 81.9 },
+  canada: { west: -141.0, south: 41.7, east: -52.6, north: 83.1 },
+  // Una isla que cruza el meridiano 180, pequeña.
+  fiyi: { west: 177.0, south: -19.2, east: -178.0, north: -16.0 },
+};
+
+test("la caja del sitio tiene un tope, por los trozos que pediría a los datos abiertos, también por el 180", () => {
+  const lugar = (box: unknown) => ({ ...LUGAR_DE_PRUEBA, box });
+  assert.ok(TROZOS_DE_UNA_CAJA < trozosDeUnaCaja(CAJAS.mundo) / 4, "muy lejos del mundo entero");
+  for (const pais of [CAJAS.rusia, CAJAS.canada, CAJAS.fiyi])
+    assert.ok(trozosDeUnaCaja(pais) <= TROZOS_DE_UNA_CAJA * 0.8, `holgado: ${JSON.stringify(pais)}`);
+  // Cruzar el meridiano no es medio mundo: Fiyi son unos pocos trozos.
+  assert.ok(trozosDeUnaCaja(CAJAS.fiyi) <= 4);
+  for (const pais of [CAJAS.rusia, CAJAS.canada, CAJAS.fiyi]) assert.ok(lugarQueVale(lugar(pais)) !== null);
+  assert.throws(() => lugarQueVale(lugar(CAJAS.mundo)), /too_wide/);
+  // Una caja de casi todo el mundo, escrita cruzando el meridiano, tampoco.
+  assert.throws(() => lugarQueVale(lugar({ west: 1, south: -80, east: 0, north: 80 })), /too_wide/);
+  // Ni una caja sin ancho.
+  assert.throws(() => lugarQueVale(lugar({ west: 1, south: 0, east: 1, north: 1 })), /bad_place/);
+  // Y la puerta de lo entendido de un viaje, igual.
+  const viaje = (box: unknown) => {
+    const v = structuredClone(ENTENDIDO) as Record<string, any>;
+    v.destination.box = box;
+    return puertaEntendido(v).rojos.map((r) => r.donde);
+  };
+  assert.deepEqual(viaje(CAJAS.rusia), []);
+  assert.deepEqual(viaje(CAJAS.fiyi), []);
+  assert.deepEqual(viaje(CAJAS.mundo), ["destination.box"]);
+});
+
+test("el nombre del sitio se mira como el de un viaje: sin direcciones, llaves ni ángulos", () => {
+  for (const name of ["Villa <b>Inventada</b>", "Villa {Inventada}", "https://inventada.example", "www.inventada"])
+    assert.throws(() => lugarQueVale({ ...LUGAR_DE_PRUEBA, name }), /bad_place/, name);
+  assert.equal(lugarQueVale({ ...LUGAR_DE_PRUEBA, name: "Villa Inventada" })?.name, "Villa Inventada");
+  // Y el de dónde se busca alojamiento, que va a la búsqueda y a lo que lee el que mira.
+  const where = { name: "Villa Inventada", country: "ZZ", centre: ENTENDIDO.destination.centre };
+  const pedido = (name: string) => ({
+    where: { ...where, name },
+    dates: { check_in: "2027-03-05", check_out: "2027-03-08" },
+    who: { adults: 2, children: [], rooms: 1, passport: "YY", currency: "EUR" },
+  });
+  assert.equal(comprobarPedidoDeAlojamiento(pedido("Villa Inventada"), "2027-01-01").where.name, "Villa Inventada");
+  for (const name of ["Villa <b>Inventada</b>", "Villa {Inventada}", "https://inventada.example"])
+    assert.throws(() => comprobarPedidoDeAlojamiento(pedido(name), "2027-01-01"), /bad_where/, name);
 });

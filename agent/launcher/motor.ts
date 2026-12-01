@@ -73,9 +73,12 @@ import { CLASES_DE_DESTINO } from "../scripts/formas.ts";
 import type { Entendido } from "../scripts/formas.ts";
 import { motorDe, type ClaveDeMotor, type Motor } from "../data/acciones.ts";
 import { TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
+import { TROZOS_DE_UNA_CAJA } from "../data/sitios.ts";
+import { esNombre } from "../gates/puerta_entendido.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import { SIN_EMPEZAR, type Lanzador, type Tope } from "./asiento.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
+import { trozosDeUnaCaja } from "../tools/sitios.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
 import type { Fuentes } from "./investigar.ts";
 import { lanzarConOtraLlamada } from "./llamadas.ts";
@@ -86,7 +89,10 @@ import { gastoDe, gastoParaElTecho, quitarTrabajo, trabajosDe, type EnMarcha } f
 /** Por qué no vale lo pedido, o por qué no se puede ahora, por su clave. */
 export class FalloDelMotor extends Error {}
 
-/** El sitio que el viajero eligió en el mapa: para enseñarlo y para hacer con él el viaje entero. No lo lee la IA. */
+/**
+ * El sitio que el viajero eligió en el mapa: para enseñarlo, para hacer con él el viaje entero y, en las actividades,
+ * para lo que leen sus asientos (su nombre va en lo entendido y en la zona). Su nombre se mira como el de un viaje.
+ */
 export type Lugar = {
   name: string;
   country: string | null;
@@ -196,7 +202,8 @@ export function numerosDe(mesa: string, dueno: string, motor: Motor): number[] {
 
 /**
  * El sitio que eligió en el mapa, mirado: un nombre corto, su país en dos letras (o ninguno), su clase, su centro y,
- * si la da, su caja. Si no lo da, null; si lo da mal, `bad_place`.
+ * si la da, su caja. Si no lo da, null; si lo da mal, `bad_place`; con una caja más grande que lo que se deja pedir,
+ * `too_wide`.
  */
 export function lugarQueVale(crudo: unknown): Lugar | null {
   if (crudo === undefined || crudo === null) return null;
@@ -205,7 +212,7 @@ export function lugarQueVale(crudo: unknown): Lugar | null {
   const conocidos = new Set(["name", "country", "kind", "centre", "box"]);
   if (Object.keys(crudo).some((k) => !conocidos.has(k))) throw new FalloDelMotor("bad_place");
   const nombre = typeof name === "string" ? name.trim() : "";
-  if (nombre === "" || nombre.length > 120 || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e]/u.test(nombre))
+  if (!esNombre(nombre) || /[\u007f-\u009f\u200b-\u200f\u202a-\u202e]/u.test(nombre))
     throw new FalloDelMotor("bad_place");
   if (country !== null && !(typeof country === "string" && /^[A-Za-z]{2}$/.test(country)))
     throw new FalloDelMotor("bad_place");
@@ -220,10 +227,14 @@ export function lugarQueVale(crudo: unknown): Lugar | null {
       !numero(box.east, -180, 180) ||
       !numero(box.south, -90, 90) ||
       !numero(box.north, -90, 90) ||
-      !(box.south < box.north)
+      !(box.south < box.north) ||
+      box.west === box.east
     )
       throw new FalloDelMotor("bad_place");
+    // Puede cruzar el meridiano 180 (su oeste mayor que su este). Un país es una caja grande, y vale; el mundo entero
+    // no: se mide por los trozos que pediría a los datos abiertos, como en la puerta de lo entendido de un viaje.
     caja = { west: box.west, south: box.south, east: box.east, north: box.north };
+    if (trozosDeUnaCaja(caja) > TROZOS_DE_UNA_CAJA) throw new FalloDelMotor("too_wide");
   }
   return {
     name: nombre,
