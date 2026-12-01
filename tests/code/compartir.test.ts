@@ -551,6 +551,35 @@ test("los aciertos no llenan el tope de la casa, y uno bueno abre aunque esté l
   );
 });
 
+test("sin cliente, quien abre enlaces cuenta como uno solo de la casa, con el mismo freno que cualquiera", async () => {
+  await conCasa(
+    async ({ mesa, pide, cuenta }) => {
+      const ana = await cuenta("ana@inventado.example");
+      const v = enElMapa(mesa, ana.id);
+      const bueno = (
+        (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as {
+          secret: string;
+        }
+      ).secret;
+      const malo = "E".repeat(43);
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: malo } })).estado, 404);
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: malo } })).estado, 404);
+      // Sin cliente, a los dos fallos ya espera, como cualquier otro.
+      const frenado = await pide("POST", "/compartido", { cuerpo: { secret: bueno } });
+      assert.equal(frenado.estado, 429);
+      assert.equal(frenado.cuerpo.error, "too_many_attempts");
+      // Una cabecera que no tiene la forma de un cliente es lo mismo que ninguna.
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "x" })).estado, 429);
+      // Y no frena a quien sí dice quién es.
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "un-cliente-con-nombre" })).estado,
+        200,
+      );
+    },
+    { compartidos: { porCliente: 5, fallosPorCliente: 2, enLaCasa: 100 } },
+  );
+});
+
 // ---------- 7. el conductor
 
 test("el conductor no crea enlaces (solo la web, que lo enseña); quitarlo espera tu botón; verlo, no", async () => {

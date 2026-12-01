@@ -3,7 +3,8 @@
 // vistazo va aparte, en `vistazo.ts`.
 //
 // Un cliente es quien pide, como lo dice la web: un resumen de su dirección, nunca la dirección. Si la web no lo
-// dice, solo cuentan el freno de cada cuenta y el de toda la casa.
+// dice, solo cuentan el freno de cada cuenta y el de toda la casa; al abrir un viaje compartido, que no tiene cuenta,
+// cuenta como un cliente sin nombre, con el mismo freno que cualquiera.
 
 export const FRENOS_DE_LA_PUERTA = {
   /**
