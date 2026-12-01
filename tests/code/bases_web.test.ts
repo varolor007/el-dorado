@@ -164,7 +164,7 @@ test("la web lee las bases solo por web/src/lib/bases.ts, nunca `porBases` a man
   }
 });
 
-test("los textos de las bases están en los dos idiomas, y sin rayas largas, puntos medios ni puntos suspensivos", () => {
+test("los textos de las bases, en los dos idiomas y sin rayas largas, puntos medios ni puntos suspensivos", () => {
   const claves = Object.keys(TEXTOS.en.bases).sort();
   for (const idioma of IDIOMAS) {
     const b = TEXTOS[idioma].bases;
@@ -191,7 +191,7 @@ test("los textos de las bases están en los dos idiomas, y sin rayas largas, pun
       ...Object.values(b.modo),
       ...Object.values(b.parte),
     ];
-    for (const f of frases) assert.doesNotMatch(f, /[—·…]/, f);
+    for (const f of frases) assert.doesNotMatch(f, new RegExp("[\\u2014\\u00b7\\u2026]"), f);
     for (const modo of ["car", "transit", "flight", "ferry"]) assert.ok(b.modo[modo], `${idioma}: ${modo}`);
   }
 });

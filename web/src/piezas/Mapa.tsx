@@ -1,8 +1,8 @@
 "use client";
 
 // El mapa: la página entera. Pinta el mundo con el estilo de El Dorado y, encima, lo que le digan: los puntos de los
-// alojamientos, la zona que se busca, la línea de un día, la de cada traslado entre bases y las marcas (las paradas, las
-// camas y las bases), que son piezas de React colgadas del mapa. No decide nada: enseña.
+// alojamientos, la zona que se busca, la línea de un día, la de cada traslado entre bases y las marcas (las paradas,
+// las camas y las bases), que son piezas de React colgadas del mapa. No decide nada: enseña.
 
 import maplibregl, { type GeoJSONSource, type Map as MapaDeMapLibre, type StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
