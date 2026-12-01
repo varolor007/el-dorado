@@ -683,6 +683,10 @@ const en = {
     distintos: "Not all the same",
     moverse: "Moving around",
     variosSitios: "See more than one place",
+    // Un viaje de varias bases pide más (arreglo del bloque 15): sin una cifra, que no sale de ningún dato.
+    variasBasesCuestan: (tope: number) =>
+      `If your trip sleeps in several places, each one is searched on its own, and so is each move between them, ` +
+      `${tope} places at most: it asks for more searches and takes longer than sleeping in one.`,
     salirDelPais: "Leaving the country is fine",
     cuanto: "How much you want to move",
     cuantoOpciones: { little: "Little", some: "Some", a_lot: "A lot" },
@@ -2847,6 +2851,9 @@ const es: Textos = {
     distintos: "No todos el mismo",
     moverse: "Moverte",
     variosSitios: "Ver más de un sitio",
+    variasBasesCuestan: (tope) =>
+      `Si tu viaje duerme en varios sitios, se busca en cada uno por separado, y cada cambio de uno a otro, ` +
+      `${tope} sitios como mucho: pide más búsquedas y tarda más que dormir en uno.`,
     salirDelPais: "Me vale salir del país",
     cuanto: "Cuánto quieres moverte",
     cuantoOpciones: { little: "Poco", some: "Algo", a_lot: "Mucho" },

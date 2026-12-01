@@ -8,7 +8,7 @@
 // rápido que se sabe no cabe en medio día, es un rojo, y la ruta vuelve a su asiento con los tiempos medidos en su
 // material. Un traslado del que no se sabe nada no es un rojo: la casa lo dice.
 
-import { MEDIO_DIA_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
+import { BASES_COMO_MUCHO, MEDIO_DIA_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
 import { COSAS } from "../data/gustos.ts";
 import { ANCLAS_POR_ZONA, CERCA_POR_ZONA, MEDIOS, NOCHES_POR_BASE, RADIOS, ZONAS_POR_BASE } from "../data/ruta.ts";
 import { FORMAS_DE_VIAJE, SIN_SABER, type Entendido, type Lugar } from "../scripts/formas.ts";
@@ -80,6 +80,10 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
   let suma = 0;
   if (bases.length === 0) rojo("bases", "no hay ninguna base");
   if (forma === "route" && bases.length < 2) rojo("bases", "una ruta lleva dos bases o más");
+  // Un tope de bases (RU2): lo que se pide a las fuentes se multiplica por ellas. Si son más, la ruta vuelve a su
+  // asiento para que quite bases, como cuando no caben en los días.
+  if (bases.length > BASES_COMO_MUCHO)
+    rojo("bases", `lleva ${bases.length} bases y son ${BASES_COMO_MUCHO} como mucho: quita bases, no aprietes`);
   if ((forma === "single_base" || forma === "base_with_day_trips") && bases.length > 1)
     rojo("bases", "dice que hay una sola base y entrega más de una");
   // Si el viajero dijo que no quiere ver más de un sitio, se duerme en uno: con excursiones, si hacen falta (26-nov).
