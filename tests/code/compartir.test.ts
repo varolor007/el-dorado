@@ -934,14 +934,15 @@ test("con varias bases, quien abre el enlace tiene las cuentas de cada manera, c
   const v = viajeDeBasesInventado();
   const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
   assert.ok(c.listo);
+  const compartido: Viaje = c.viaje;
   for (const m of v.maneras) {
-    const suya = c.viaje.maneras.find((x) => x.id === m.id)!;
+    const suya = compartido.maneras.find((x) => x.id === m.id)!;
     // El parte a parte y lo que no se sabe, igual que en el viaje del dueño.
-    assert.deepEqual(cuentasPorBase(c.viaje, suya).noSeSabe, cuentasPorBase(v, m).noSeSabe, m.id);
-    assert.equal(cuentasPorBase(c.viaje, suya).total, cuentasPorBase(v, m).total, m.id);
+    assert.deepEqual(cuentasPorBase(compartido, suya).noSeSabe, cuentasPorBase(v, m).noSeSabe, m.id);
+    assert.equal(cuentasPorBase(compartido, suya).total, cuentasPorBase(v, m).total, m.id);
     // Cómo va de cada base a la siguiente: el mismo modo, con lo que tarda y cuesta, y su enlace si es por carretera.
     const delDueno = trasladosDeLaManera(v, m);
-    const compartidos = trasladosDeLaManera(c.viaje, suya);
+    const compartidos = trasladosDeLaManera(compartido, suya);
     assert.deepEqual(
       compartidos.map((x) => [x.modo?.modo ?? null, x.modo?.minutos ?? null, x.modo?.coste ?? null]),
       delDueno.map((x) => [x.modo?.modo ?? null, x.modo?.minutos ?? null, x.modo?.coste ?? null]),
@@ -950,7 +951,7 @@ test("con varias bases, quien abre el enlace tiene las cuentas de cada manera, c
       if (x.modo?.modo === "car" || x.modo?.modo === "transit")
         assert.match(x.modo.origen!.enlace!, /google\.com\/maps/);
     // El billete de volver va en la foto, como el de llegar.
-    const vuelta = maneraPorBasesDe(c.viaje, suya).vuelta;
-    assert.ok(vuelta !== null && c.viaje.transportes.some((x) => x.id === vuelta));
+    const vuelta = maneraPorBasesDe(compartido, suya).vuelta;
+    assert.ok(vuelta !== null && compartido.transportes.some((x) => x.id === vuelta));
   }
 });
