@@ -38,6 +38,7 @@ import {
   FalloDelMotor,
   leer,
   llevarConsulta,
+  comoMuchoDe,
   loQueCostaria,
   mismasFechas,
   numerosDe,
@@ -299,8 +300,11 @@ export const MOTOR_DE_LOS_REQUISITOS: MotorSuelto<PedidoDeRequisitos> = {
   resultado: tablaDeCara,
   // Una llamada al de los papeles.
   llamadas: () => ({ papers: 1 }),
+  // Con su otra llamada y sus vueltas, si su puerta lo devuelve.
+  llamadasComoMucho: () => comoMuchoDe({ papers: 1 }, { papers: VUELTAS }),
   impacto: (pedido, deUnaLlamada) => ({
     seat: loQueCostaria({ papers: 1 }, deUnaLlamada),
+    seat_at_most: loQueCostaria(comoMuchoDe({ papers: 1 }, { papers: VUELTAS }), deUnaLlamada),
     questions: celdasDe(entendidoDeLosRequisitos(pedido), deMasDe(pedido)).length,
   }),
   // Una vuelta por puesto (la primera y dos de vuelta) y una más para recoger.

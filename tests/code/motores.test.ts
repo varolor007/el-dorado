@@ -240,6 +240,7 @@ function motorDePrueba(traer: (carpeta: string) => Promise<void>, veces = 1): Mo
     },
     resultado: () => null,
     llamadas: () => ({ tickets: TRES.length }),
+    llamadasComoMucho: () => ({ tickets: TRES.length * 2 }),
     impacto: () => ({}),
     pasos: 4,
     conLasFuentes: { traer: (carpeta) => traer(carpeta), veces },

@@ -117,3 +117,17 @@ export const NUNCA_UN_SITIO: Omit<Raiz, "clase">[] = [{ raiz: "Q6256", es: "coun
 
 /** Las clases que no dicen de qué clase concreta es un sitio: ceden ante lo que no se va a ver y ante una división. */
 export const BLANDAS = [GENERICA, "neighbourhood"];
+
+/**
+ * El margen que se le da a la caja de un destino al pedir sus sitios, en grados (un kilómetro, más o menos): la caja de
+ * una ciudad es la de su término, y lo que está en su borde (un faro, una torre en el agua) se quedaría fuera.
+ */
+export const MARGEN_DE_LOS_SITIOS = 0.01;
+
+/**
+ * Lo más grande que se deja pedir como caja de un destino, por cuántos trozos pediría a los datos abiertos (de
+ * `LADO_DE_UN_TROZO` grados de lado, con su margen) en cada escalón de fama. Un país es una caja grande, y vale: la del
+ * más grande, Rusia, cruzando el meridiano 180, son unos 315 trozos. El mundo entero son 2.701, y no se pide. Número
+ * de partida, del PM.
+ */
+export const TROZOS_DE_UNA_CAJA = 500;

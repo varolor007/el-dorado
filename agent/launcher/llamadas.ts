@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { LLAMADAS_DE_MAS, TOPE_POR_ASIENTO, type EstadoDeUnTrabajo } from "../data/pasos.ts";
 import { huella } from "../gates/puerta_metodo.ts";
-import { lanzarAsiento, type Lanzador, type Resultado, type Tope } from "./asiento.ts";
+import { lanzarAsiento, type AlContar, type Lanzador, type Resultado, type Tope } from "./asiento.ts";
 import { leerSello, montarOtraVez, type Puesto } from "./puesto.ts";
 import { apartarTrabajo, apuntarTrabajo, type Trabajo } from "./trabajos.ts";
 
@@ -73,6 +73,11 @@ export type AlLanzarUno = {
   tope: Tope;
   /** Si se puede gastar otra llamada: con lo gastado en la que no entregó ya contado. */
   puedeGastar: () => boolean;
+  /** Para cortarle desde fuera mientras trabaja (al llegar al techo), y lo que va diciendo que lleva gastado. */
+  corte?: AbortSignal;
+  alContar?: AlContar;
+  /** Se le avisa al acabar cada llamada, ya apuntado su trabajo: lo que dijo que llevaba deja de estar en marcha. */
+  alAcabarUna?: () => void;
 };
 
 /**
@@ -101,6 +106,8 @@ export async function lanzarConOtraLlamada(
     // mientras esperaba (`puedeEmpezar`), y solo entonces trabaja.
     apuntarTrabajo(carpeta, { ...base, estado: "queued", fallo: null });
     const r = await lanzarAsiento(p, lanzador, o.tope, {
+      corte: o.corte,
+      alContar: o.alContar,
       puedeEmpezar: o.puedeGastar,
       alEmpezar: () => apuntarTrabajo(carpeta, { ...base, estado: "working", fallo: null }),
     });
@@ -109,6 +116,7 @@ export async function lanzarConOtraLlamada(
     const fallo = estado === "done" ? null : (r.error ?? "acabó sin dejar su entrega");
     const hecho: Trabajo = { ...base, estado, hasta: o.ahora().toISOString(), gasto: r.gasto, fallo };
     apuntarTrabajo(carpeta, hecho);
+    o.alAcabarUna?.();
     if (estado === "done" || !tocaOtraLlamada(carpeta, p, r) || !o.puedeGastar()) return { puesto: p, estado, r };
     const otro = volverAMontar(carpeta, p, hecho);
     if (otro === null) return { puesto: p, estado, r };

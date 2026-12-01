@@ -4,7 +4,16 @@
 // sitio la lleva. Aquí no se elige qué merece el tiempo del viajero: eso es de un asiento.
 
 import { OTRA_VEZ_A_UNA_FUENTE } from "../data/fuentes.ts";
-import { ATRACCION, BLANDAS, DIVISIONES, GENERICA, NO_SE_VA_A_VER, NUNCA_UN_SITIO, RAICES } from "../data/sitios.ts";
+import {
+  ATRACCION,
+  BLANDAS,
+  DIVISIONES,
+  GENERICA,
+  MARGEN_DE_LOS_SITIOS,
+  NO_SE_VA_A_VER,
+  NUNCA_UN_SITIO,
+  RAICES,
+} from "../data/sitios.ts";
 import { nombreDeFuera } from "../gates/textos.ts";
 import type { Encuadre, Foto, Punto } from "../output/viaje.ts";
 
@@ -210,6 +219,22 @@ export function trozosDe(c: Encuadre, lado = LADO_DE_UN_TROZO): Encuadre[] {
     for (let sur = c.sur; sur < c.norte; sur += lado)
       trozos.push({ oeste, sur, este: Math.min(oeste + lado, c.este), norte: Math.min(sur + lado, c.norte) });
   return trozos;
+}
+
+/**
+ * Cuántos trozos pediría una caja de un destino a los datos abiertos en cada escalón, con el margen que se le da al
+ * pedir (`MARGEN_DE_LOS_SITIOS`). Una caja que cruza el meridiano 180 (su oeste mayor que su este) se cuenta de oeste a
+ * este pasando por él, como la parte el primer vistazo: no es medio mundo.
+ */
+export function trozosDeUnaCaja(
+  c: { west: number; south: number; east: number; north: number },
+  margen = MARGEN_DE_LOS_SITIOS,
+  lado = LADO_DE_UN_TROZO,
+): number {
+  const este = c.east > c.west ? c.east : c.east + 360;
+  const ancho = este - c.west + 2 * margen;
+  const alto = c.north - c.south + 2 * margen;
+  return Math.max(1, Math.ceil(ancho / lado)) * Math.max(1, Math.ceil(alto / lado));
 }
 
 type Objeto = Record<string, unknown>;

@@ -11,6 +11,15 @@ export type FueraPor = (typeof FUERA_POR)[number];
 /** Uno que se quedó fuera: quién, dónde, por qué y su dato (la nota, las opiniones, las estrellas o lo que falta). */
 export type Fuera = { id: string; name: string; point: Punto; why: FueraPor; value: string };
 
+/**
+ * Por qué uno con precio no se miró de cerca, por su clave: solo se mira a los finalistas, hasta su tope
+ * (`finalists_cap`); con sitio para más, no se elige al que pasa de la mediana de lo que cuestan, tras los más
+ * baratos y los de mejor nota por lo que cuestan (`above_median`); y un precio que no es un importe no se elige
+ * (`no_valid_price`). La frase la monta la web.
+ */
+export const SIN_MIRAR_POR = ["finalists_cap", "above_median", "no_valid_price"] as const;
+export type SinMirarPor = (typeof SIN_MIRAR_POR)[number];
+
 /** Lo que deja una búsqueda: con la forma de su parte de un viaje, sin lo que es solo de un viaje. */
 export type DelAlojamiento = {
   /** Las noches y el grupo de los precios. */
@@ -30,6 +39,8 @@ export type DelAlojamiento = {
   without_price: number;
   /** Los que pasan los mínimos y se quedaron sin pedir su precio, por el tope de la búsqueda. */
   not_asked: number;
+  /** Los que tienen precio y no son finalistas, así que no se miraron de cerca: cuántos, y cuántos por cada porqué. */
+  priced_not_looked: { total: number; by: Partial<Record<SinMirarPor, number>> };
   /** Sin sitios que ver, la nota de cada uno va sin la parte de la zona: siempre verdadero aquí, y se dice. */
   no_zone_score: true;
 };

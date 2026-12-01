@@ -27,8 +27,8 @@
 // escalón cientos; se pide a los más opinados, y se dice a cuántos no.
 //
 // Cómo pasa a un viaje: si un viaje del mismo dueño empieza pidiendo lo mismo (el mismo sitio, las mismas fechas y el
-// mismo grupo, comparados como en los otros motores; y las mismas habitaciones, el mismo pasaporte, la misma moneda y
-// los mismos gustos del alojamiento) y la consulta tiene menos de dos días, lo que miró
+// mismo grupo, comparados como en los otros motores; y las mismas habitaciones, el mismo pasaporte y la misma moneda;
+// sus gustos no cuentan) y la consulta tiene menos de dos días, lo que miró
 // se copia a su run (`de_una_consulta/`), y al mirar, a quien sale otra vez entre los finalistas no se le mira otra
 // vez ni se paga (`miradasDeUnaConsulta`, en `alojamiento.ts`). La búsqueda del viaje sí se hace: sus zonas salen de la
 // ruta, y los precios cambian.
@@ -46,11 +46,11 @@ import {
   MUCHOS_SIN_PRECIO,
   RADIO_MAXIMO,
 } from "../data/cribas.ts";
-import { COSAS } from "../data/gustos.ts";
 import { ZONA_QUE_SE_PIDE } from "../data/alojamiento.ts";
 import { NOCHES_DE_UN_VIAJE, VIAJEROS } from "../data/viaje.ts";
 import { puertaBusqueda, type Veredicto } from "../gates/puerta_busqueda.ts";
-import type { DelAlojamiento, Fuera, FueraPor } from "../output/alojamiento_suelto.ts";
+import { esNombre } from "../gates/puerta_entendido.ts";
+import type { DelAlojamiento, Fuera, FueraPor, SinMirarPor } from "../output/alojamiento_suelto.ts";
 import {
   comprobarGustos,
   imprescindiblesDeLaFuente,
@@ -60,6 +60,7 @@ import {
 } from "../scripts/alojamiento.ts";
 import { anadirOfertas, buscarDondeHaya, type Busqueda, type ZonaDeBusqueda } from "../scripts/busqueda_alojamiento.ts";
 import { descarteDe, imprescindiblesSinSaber, notaDe, type Candidato } from "../scripts/cribas.ts";
+import { completo } from "../scripts/finalistas.ts";
 import type { Caja, Entendido, EntregaDeMirar, Gusto } from "../scripts/formas.ts";
 import { alojamientoParaLaWeb, vistazoDe } from "../scripts/monta_viaje.ts";
 import { diasDe } from "../scripts/ruta.ts";
@@ -73,6 +74,7 @@ import {
   datosDelMotor,
   FalloDelMotor,
   leer,
+  comoMuchoDe,
   loQueCostaria,
   mismasFechas,
   mismoGrupo,
@@ -137,7 +139,8 @@ function dondeQueVale(crudo: unknown): DondeSeBusca {
   if (Object.keys(crudo).some((k) => !conocidos.has(k))) falla();
   const { name, country, centre, radius_m = null, box = null } = crudo;
   const nombre = typeof name === "string" ? name.trim() : "";
-  if (nombre === "" || nombre.length > 120 || CONTROL.test(nombre)) falla();
+  // Su nombre va a la búsqueda y a lo que lee el que mira: se mira como el de un viaje.
+  if (!esNombre(nombre) || CONTROL.test(nombre)) falla();
   if (typeof country !== "string" || !PAIS.test(country)) falla();
   if (!objeto(centre) || !numero(centre.lat, -90, 90) || !numero(centre.lon, -180, 180)) falla();
   const c = centre as { lat: number; lon: number };
@@ -298,7 +301,12 @@ export async function buscarParaLaConsulta(carpeta: string, f: Fuentes): Promise
       );
     } catch {
       // El mensaje de un fallo trae un trozo de lo que contestó la fuente: no se guarda.
-      pararConsulta(carpeta, [{ donde: "source", que: "la fuente de alojamiento no contesta" }], "house");
+      pararConsulta(
+        carpeta,
+        [{ donde: "source", que: "la fuente de alojamiento no contesta" }],
+        "house",
+        "source_down",
+      );
       return;
     }
     const avisos: string[] = [];
@@ -389,6 +397,18 @@ export function loQueSale(b: Busqueda, recogido: Recogido | null, p: PedidoDeAlo
     if (some.length < FUERA_QUE_SE_ENSENAN)
       some.push({ id: d.id, name: d.nombre, point: { lat: d.lat, lon: d.lon }, why, value });
   }
+  // Los que tienen precio y no son finalistas: no se miraron, y se dice por qué (`SIN_MIRAR_POR`).
+  const finalistas = new Set(b.finalistas.map((f) => f.alojamiento.id));
+  const sinMirar: Partial<Record<SinMirarPor, number>> = {};
+  for (const c of b.conPrecio) {
+    if (finalistas.has(c.alojamiento.id)) continue;
+    const por: SinMirarPor = !(completo(c.precio) > 0)
+      ? "no_valid_price"
+      : b.finalistas.length >= FINALISTAS
+        ? "finalists_cap"
+        : "above_median";
+    sinMirar[por] = (sinMirar[por] ?? 0) + 1;
+  }
   const e = b.estancia;
   return {
     stay: {
@@ -414,6 +434,7 @@ export function loQueSale(b: Busqueda, recogido: Recogido | null, p: PedidoDeAlo
     left_out: { total: b.fuera.length, by, some },
     without_price: Math.max(0, b.dentro.length - b.conPrecio.length - (b.sinPedir ?? 0)),
     not_asked: b.sinPedir ?? 0,
+    priced_not_looked: { total: Object.values(sinMirar).reduce((t, x) => t + x, 0), by: sinMirar },
     no_zone_score: true,
   };
 }
@@ -431,7 +452,13 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida, _hoy: Date): Paso {
   // Sin la búsqueda, le falta lo de fuera: lo trae su motor con las fuentes (`buscarParaLaConsulta`).
   if (guardada === null) return SIN_LO_DE_FUERA;
   const { busqueda, puerta } = guardada;
-  if (!puerta.verde) return pararConsulta(carpeta, puerta.rojos.slice(0, 40), "house");
+  if (!puerta.verde) {
+    // Por qué, con una clave medida aquí, no con el texto de su rojo: si la fuente dio precios en otra moneda.
+    const moneda = busqueda.estancia.moneda.toUpperCase();
+    const enOtra = busqueda.conPrecio.some((c) => c.precio.moneda.toUpperCase() !== moneda);
+    const clave = enOtra ? "currency_not_offered" : "lodging_search_rejected";
+    return pararConsulta(carpeta, puerta.rojos.slice(0, 40), "house", clave);
+  }
   const guardar = (recogido: Recogido | null): Paso => {
     guardarJson(join(carpeta, LISTA), loQueSale(busqueda, recogido, pedida.pedido));
     return { estado: "ready" };
@@ -452,17 +479,12 @@ const resultadoDe = (carpeta: string): DelAlojamiento | null => leer<DelAlojamie
 
 // ---------- pasar a un viaje
 
-/** Los gustos del alojamiento, ordenados y sin los que dan igual: lo que cambia lo que se busca y se cruza. */
-const gustosQueCuentan = (g: { thing: string; weight: string }[]): string[] =>
-  g
-    .filter((x) => Object.hasOwn(COSAS, x.thing) && x.weight !== "indifferent")
-    .map((x) => `${x.thing}:${x.weight}`)
-    .sort();
-
 /**
  * Si un viaje pide lo mismo que la consulta: el mismo sitio, las mismas fechas y el mismo grupo, como en los otros
- * motores (`motor.ts`); y las mismas habitaciones, el mismo pasaporte de los precios, la misma moneda y los mismos
- * gustos del alojamiento, que cambian lo que se busca y su precio.
+ * motores (`motor.ts`); y las mismas habitaciones, el mismo pasaporte de los precios y la misma moneda, que cambian lo
+ * que se busca y su precio. Los gustos del alojamiento no cuentan: el viaje hace su propia búsqueda con los suyos, y de
+ * lo mirado solo reusa lo de quien vuelve a salir entre sus finalistas y pasó sus puertas, que no depende de ellos
+ * (lo más prudente mientras el PM no lo decide; un viaje abierto desde una búsqueda no los lleva).
  */
 export function pideLoMismo(p: PedidoDeAlojamientoSuelto, viaje: Entendido): boolean {
   let e: Estancia;
@@ -471,15 +493,13 @@ export function pideLoMismo(p: PedidoDeAlojamientoSuelto, viaje: Entendido): boo
   } catch {
     return false;
   }
-  const mismo = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
   return (
     mismoSitio(p.where, viaje) &&
     mismasFechas(p.dates, viaje) &&
     mismoGrupo(p.who, viaje) &&
     e.habitaciones === p.who.rooms &&
     e.nacionalidad === p.who.passport &&
-    e.moneda === p.who.currency &&
-    mismo(gustosQueCuentan(viaje.tastes ?? []), gustosQueCuentan(p.tastes))
+    e.moneda === p.who.currency
   );
 }
 
@@ -512,8 +532,11 @@ export const MOTOR_DEL_ALOJAMIENTO: MotorSuelto<PedidoDeAlojamientoSuelto> = {
   // Una llamada al que mira por cada finalista, como mucho los de un viaje. Cuántos tendrán precio no se sabe antes de
   // buscar: se dice lo más.
   llamadas: () => ({ "lodging-viewer": FINALISTAS }),
+  // Cada uno con su otra llamada; su puerta 5 no lo devuelve: el que no pasa se queda sin mirar.
+  llamadasComoMucho: () => comoMuchoDe({ "lodging-viewer": FINALISTAS }),
   impacto: (pedido, deUnaLlamada) => ({
     seat: loQueCostaria(MOTOR_DEL_ALOJAMIENTO.llamadas(pedido), deUnaLlamada),
+    seat_at_most: loQueCostaria(MOTOR_DEL_ALOJAMIENTO.llamadasComoMucho(pedido), deUnaLlamada),
     looks: { at_most: FINALISTAS, each_usd: deUnaLlamada("lodging-viewer").usd },
   }),
   // Un paso por cada finalista que se mira, y uno más para recoger.

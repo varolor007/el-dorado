@@ -367,6 +367,7 @@ test("su tope por cuenta y el de mirar, y solo la ve su dueño", async () => {
     }));
     assert.deepEqual(impacto, {
       seat: { usd: 0.75 * FINALISTAS, from: 3 },
+      seat_at_most: { usd: 0.75 * FINALISTAS * 2, from: 3 },
       looks: { at_most: FINALISTAS, each_usd: 0.75 },
     });
     // Las de Ana no son de Luis: ni en su lista, ni por su número, ni por el camino.
@@ -516,7 +517,8 @@ test("no pasa a un viaje que pide otra cosa, ni cuando ha caducado, ni la de otr
   assert.equal(otro({ travellers: { ...viaje.travellers, rooms: 2 } }), false);
   assert.equal(otro({ travellers: { ...viaje.travellers, children: [5] } }), false);
   assert.equal(otro({ currency: "USD" } as Partial<Entendido>), false);
-  assert.equal(otro({ tastes: [] }), false);
+  // Sus gustos no cuentan: el viaje busca con los suyos, y solo reusa lo mirado de quien vuelve a salir.
+  assert.equal(otro({ tastes: [] }), true);
   assert.equal(
     otro({ destination: { ...viaje.destination, centre: { lat: ESTANCIA.lat + 0.05, lon: ESTANCIA.lon } } }),
     false,

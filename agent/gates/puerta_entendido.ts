@@ -5,6 +5,7 @@
 
 import { COSAS } from "../data/gustos.ts";
 import { LETRAS_DE_UN_NOMBRE } from "../data/ruta.ts";
+import { TROZOS_DE_UNA_CAJA } from "../data/sitios.ts";
 import { DECIMALES_DEL_ORIGEN } from "../data/transporte.ts";
 import {
   FRASE_DEL_VIAJERO,
@@ -16,6 +17,7 @@ import {
 } from "../data/viaje.ts";
 import { RITMOS } from "../output/viaje.ts";
 import { CLASES_DE_DESTINO, CUANTO_MOVERSE, GASTOS, PESOS_DE_GUSTO, type Dicho } from "../scripts/formas.ts";
+import { trozosDeUnaCaja } from "../tools/sitios.ts";
 import type { Rojo, Veredicto } from "./puerta_busqueda.ts";
 
 type Objeto = Record<string, unknown>;
@@ -28,8 +30,11 @@ const entre = (v: unknown, desde: number, hasta: number): v is number =>
 const letras = (v: unknown, cuantas: number): boolean =>
   typeof v === "string" && new RegExp(`^[A-Za-z]{${cuantas}}$`).test(v);
 
-/** Un nombre: corto, en una línea, sin enlaces ni marcas. Sale después a buscar a las fuentes, con sus letras. */
-const esNombre = (v: unknown): boolean =>
+/**
+ * Un nombre: corto, en una línea, sin enlaces ni marcas. Sale después a buscar a las fuentes, con sus letras. Lo usan
+ * también los motores sueltos para el nombre del sitio que se pide (`motor.ts` y `alojamiento_suelto.ts`).
+ */
+export const esNombre = (v: unknown): boolean =>
   typeof v === "string" &&
   v.trim() !== "" &&
   v.length <= LETRAS_DE_UN_NOMBRE &&
@@ -139,6 +144,13 @@ export function puertaEntendido(v: unknown, o: { hoy?: string } = {}): Veredicto
       b.south < b.north &&
       b.west !== b.east;
     if (!caja) rojo("destination.box", "la caja del destino no encierra nada en el mapa");
+    // Un país es una caja grande, y vale; el mundo entero no: se mide por los trozos que pediría a los datos abiertos.
+    else if (trozosDeUnaCaja(b as Parameters<typeof trozosDeUnaCaja>[0]) > TROZOS_DE_UNA_CAJA)
+      rojo(
+        "destination.box",
+        `la caja del destino pediría ${trozosDeUnaCaja(b as Parameters<typeof trozosDeUnaCaja>[0])} trozos a los ` +
+          `datos abiertos, y lo más que se deja pedir son ${TROZOS_DE_UNA_CAJA}`,
+      );
   }
 
   // De dónde sale: puede no saberse, y entonces no hay transporte que buscar.

@@ -1185,6 +1185,12 @@ export const REQUISITOS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7, viajeros
 export const ALOJAMIENTO_SUELTO = { deUnaCuenta: 10, horas: 24, diasQueVale: 2, radioDePartida: 1500, precios: 100 };
 
 /**
+ * Los topes del motor de las actividades, de partida: cuántas consultas por cuenta en unas horas, y cuántos días vale
+ * una para pasar a un viaje (lo que cuesta entrar y cuándo abre cambian con menos prisa que un precio de hotel).
+ */
+export const ACTIVIDADES_SUELTAS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7 };
+
+/**
  * La forma común de un motor suelto (17.1), en datos. Lo que hace cada uno está en su archivo de la casa, y lo común
  * (dónde vive una consulta, su estado, su tope, su botón y cómo pasa a un viaje), en `agent/launcher/motor.ts`, con su
  * receta.
@@ -1250,7 +1256,11 @@ export const MOTORES: readonly Motor[] = [
     carpeta: "actividades",
     pantalla: "activities_search",
     deja: "activities",
-    tope: { deUnaCuenta: 10, horas: 24, diasQueVale: 7 },
+    tope: {
+      deUnaCuenta: ACTIVIDADES_SUELTAS.deUnaCuenta,
+      horas: ACTIVIDADES_SUELTAS.horas,
+      diasQueVale: ACTIVIDADES_SUELTAS.diasQueVale,
+    },
   },
 ];
 
