@@ -13,6 +13,7 @@ import {
   alojamientosPorBase,
   baseDelDia,
   cuentasPorBase,
+  ENCIMA_DE_LA_BASE,
   esDeVariasBases,
   maneraPorBasesDe,
   porBasesDe,
@@ -245,7 +246,7 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
       marcas.push({
         id: `base-${b.id}`,
         punto: b.punto,
-        encima: 3,
+        encima: ENCIMA_DE_LA_BASE(baseAbierta !== null),
         pieza: (
           <div
             className="pin-base"

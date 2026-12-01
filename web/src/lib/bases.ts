@@ -173,3 +173,9 @@ export function loQueQuitaElTraslado(v: Viaje, t: Traslado): number | null {
   const m = porBasesDe(v).deLaCasa?.minutos[t.id] ?? null;
   return m !== null && Number.isFinite(m) && m >= 0 ? Math.min(m, DIA_ENTERO) : null;
 }
+
+/**
+ * Lo alta que va una base en el mapa, entre las marcas: con todos los días a la vista, por encima de las paradas (que
+ * van chicas o tenues), para que su rótulo se lea; con un día abierto, por debajo de las paradas de ese día.
+ */
+export const ENCIMA_DE_LA_BASE = (conUnDiaAbierto: boolean): number => (conUnDiaAbierto ? 3 : 7);

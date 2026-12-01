@@ -250,3 +250,21 @@ test("las palancas de llegar y volver dicen aparte, en cada idioma, lo que no cu
   // Las demás palancas no llevan nada de más.
   assert.equal(TEXTOS.en.bases.palancaSinContar.other_lodging, undefined);
 });
+
+test("en el mapa, el rótulo de una base se lee sobre las chinchetas y su punto va pegado a él", () => {
+  const css = readFileSync(resolve(import.meta.dirname, "../../web/src/app/globals.css"), "utf8");
+  const regla = (sel: string): string => {
+    const i = css.indexOf(`${sel} {`);
+    return i < 0 ? "" : css.slice(i, css.indexOf("}", i));
+  };
+  // El rótulo lleva su fondo, para leerse aunque caiga encima de una parada.
+  assert.match(regla(".pin-base"), /background: color-mix/);
+  // El punto, a unos pocos píxeles del rótulo, no a un hueco donde caben las chinchetas.
+  const hueco = /translate\(-50%, (\d+)px\)/.exec(regla(".pin-base::after"));
+  assert.ok(hueco !== null && Number(hueco[1]) <= 8, regla(".pin-base::after"));
+  // Con todos los días a la vista, la base va por encima de las paradas, en tu viaje y en uno compartido.
+  for (const f of ["web/src/app/(panel)/plan/page.tsx", "web/src/piezas/ViajeCompartido.tsx"]) {
+    const codigo = readFileSync(resolve(import.meta.dirname, "../..", f), "utf8");
+    assert.match(codigo, /id: `base-\$\{b\.id\}`,\s*punto: b\.punto,\s*encima: ENCIMA_DE_LA_BASE\(/, f);
+  }
+});
