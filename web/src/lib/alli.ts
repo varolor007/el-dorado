@@ -13,6 +13,7 @@ import type {
   Presupuesto,
 } from "../../../agent/output/capas.ts";
 import type { Dia, Manera, Viaje } from "../../../agent/output/viaje.ts";
+import { porBasesDe } from "./bases.ts";
 import { COMIDAS_AL_DIA } from "../../../agent/data/presupuesto.ts";
 import { conBillete, sueltoDelGrupo } from "../../../agent/scripts/capa_moverse.ts";
 import { abreElDia, diaDeLaSemana } from "../../../agent/scripts/capas.ts";
@@ -119,6 +120,21 @@ export function zonasDeLlegar(
   }
   if (ids.length <= 1) return null;
   return new Map(ids.map((z, i) => [z, zonas?.find((x) => x.id === z)?.nombre ?? i + 1]));
+}
+
+/**
+ * Si una manera de llegar es la de la punta de volver, en un viaje de varias bases (15.7): la que sale del aeropuerto
+ * (o de la estación) del que sale el billete de volver, y no del que llega el de llegar. Se hace al revés: de la zona
+ * de la última base hasta allí. Es la misma regla con que lo cuenta el presupuesto (`llegarYVolverPorBases`). En un
+ * viaje de una base, todo es llegar.
+ */
+export function esParaVolver(v: Viaje, x: ManeraDeLlegar): boolean {
+  const { bases, llegar, volver } = porBasesDe(v);
+  if (bases.length < 2 || x.desde.codigo === null) return false;
+  const billetes = (ids: string[]) => v.transportes.filter((t) => ids.includes(t.id));
+  const deLlegar = new Set(billetes(llegar.transportes).map((t) => t.a));
+  const deVolver = new Set(billetes(volver.transportes).map((t) => (t.vuelve !== null ? t.a : t.de)));
+  return deVolver.has(x.desde.codigo) && !deLlegar.has(x.desde.codigo);
 }
 
 /** El nombre de la web de una fuente, para decir de dónde sale un dato sin enseñar la dirección entera. */

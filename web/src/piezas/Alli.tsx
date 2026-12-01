@@ -29,6 +29,7 @@ import {
   abreTusDias,
   billeteSuelto,
   comidasQueSeEnsenan,
+  esParaVolver,
   grupoDelViaje,
   loQueTeConviene,
   paraLlegar,
@@ -157,7 +158,15 @@ export function Alli({ t, idioma, viaje, dias, manera }: Comun & { viaje: Viaje;
   const bases = esDeVariasBases(viaje) ? porBasesDe(viaje).bases : null;
   return (
     <>
-      <Moverse t={t} idioma={idioma} m={viaje.moverse} grupo={grupo} zonas={viaje.zonasDeLaRuta} bases={bases}>
+      <Moverse
+        t={t}
+        idioma={idioma}
+        m={viaje.moverse}
+        grupo={grupo}
+        zonas={viaje.zonasDeLaRuta}
+        bases={bases}
+        volver={bases === null ? null : viaje}
+      >
         {bases === null ? (
           <LoQueTeConviene t={t} idioma={idioma} viaje={viaje} dias={tusDias} manera={marcada} />
         ) : (
@@ -179,12 +188,15 @@ function Moverse({
   grupo,
   zonas: deLaRuta,
   bases = null,
+  volver = null,
   children,
 }: Comun & {
   m: DeMoverse | undefined;
   grupo: Grupo;
   zonas?: Viaje["zonasDeLaRuta"];
   bases?: BaseDelViaje[] | null;
+  /** Con varias bases, el viaje: para decir cada punta en su sentido (`esParaVolver`). */
+  volver?: Viaje | null;
   children?: ReactNode;
 }) {
   const falta = sinLaCapa(t, m);
@@ -215,13 +227,20 @@ function Moverse({
             return (
               <li key={i} className="fecha alli__cosa">
                 <span className="fecha__clase">
-                  {x.desde.nombre !== null
-                    ? t.alli.deNombre(x.desde.nombre)
-                    : (t.alli.desde[x.desde.clase] ?? x.desde.clase)}
-                  {x.desde.nombre === null && x.desde.codigo !== null ? ` (${x.desde.codigo})` : ""}
-                  {zona === undefined
-                    ? ""
-                    : `, ${typeof zona === "number" ? t.alli.aZona(zona) : t.alli.aZonaNombre(zona)}`}
+                  {volver !== null && esParaVolver(volver, x) && (x.desde.nombre ?? x.desde.codigo) !== null ? (
+                    // La punta de volver, en su sentido: de la zona de la última base a donde sales.
+                    t.alli.paraVolver(typeof zona === "string" ? zona : null, (x.desde.nombre ?? x.desde.codigo)!)
+                  ) : (
+                    <>
+                      {x.desde.nombre !== null
+                        ? t.alli.deNombre(x.desde.nombre)
+                        : (t.alli.desde[x.desde.clase] ?? x.desde.clase)}
+                      {x.desde.nombre === null && x.desde.codigo !== null ? ` (${x.desde.codigo})` : ""}
+                      {zona === undefined
+                        ? ""
+                        : `, ${typeof zona === "number" ? t.alli.aZona(zona) : t.alli.aZonaNombre(zona)}`}
+                    </>
+                  )}
                 </span>
                 <b>{modo(x.modo)}</b>
                 {datos.length > 0 && <span className="dato">{datos.join(", ")}</span>}
