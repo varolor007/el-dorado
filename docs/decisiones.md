@@ -1034,6 +1034,12 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   primera, sin un asiento de más; y el de la ruta recibe minutos y fuente, sin precios, como dice su contrato. Del PM:
   esos números, y si el coche y el transporte llevan precio.
 
+- **La web de varias bases (15.8), junta** (1-dic). Lo que decidió su sesión, a la vista del PM: la línea de un
+  traslado es recta, de base a base, y se dice, porque la forma no trae su trazado; en el mapa con todos los días, de
+  cada base se ven su nombre, sus noches y sus paradas como puntos, y los precios al abrir un día; con varias bases no
+  se aplica todavía tu otro alojamiento ni tu otro billete, que dejarían mal las partes (15.7); y la cifra de arriba
+  dice de qué se compone. Del PM: el trazado del camino, y los precios en el mapa con todos los días.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

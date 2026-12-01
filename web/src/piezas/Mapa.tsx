@@ -1,8 +1,8 @@
 "use client";
 
 // El mapa: la página entera. Pinta el mundo con el estilo de El Dorado y, encima, lo que le digan: los puntos de los
-// alojamientos, la zona que se busca, la línea de un día y las marcas (las paradas y las camas), que son piezas de
-// React colgadas del mapa. No decide nada: enseña.
+// alojamientos, la zona que se busca, la línea de un día, la de cada traslado entre bases y las marcas (las paradas,
+// las camas y las bases), que son piezas de React colgadas del mapa. No decide nada: enseña.
 
 import maplibregl, { type GeoJSONSource, type Map as MapaDeMapLibre, type StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -26,6 +26,11 @@ type Props = {
   zona?: Zona | null;
   ruta?: Punto[];
   otrasRutas?: Punto[][];
+  /**
+   * Las líneas de los traslados de un viaje de varias bases, de una base a la siguiente (15.8). La del día que se
+   * mira va encendida; las demás, en tinta.
+   */
+  traslados?: { linea: Punto[]; encendido: boolean }[];
   marcas: Marca[];
 };
 
@@ -54,6 +59,17 @@ const deLineas = (lineas: Punto[][]): Geo => ({
     })),
 });
 
+const deTraslados = (traslados: { linea: Punto[]; encendido: boolean }[]): Geo => ({
+  type: "FeatureCollection",
+  features: traslados
+    .filter((x) => x.linea.length > 1)
+    .map((x) => ({
+      type: "Feature",
+      properties: { encendido: x.encendido },
+      geometry: { type: "LineString", coordinates: x.linea.map((p) => [p.lon, p.lat]) },
+    })),
+});
+
 /** Un círculo sobre el mapa, de un radio en metros, como polígono. */
 function deZona(z: Zona | null | undefined): Geo {
   if (!z) return nada;
@@ -77,7 +93,7 @@ function estiloCompleto(tema: Tema): StyleSpecification {
   const vacia = { type: "geojson" as const, data: nada };
   return {
     ...base,
-    sources: { ...base.sources, tenues: vacia, vivos: vacia, zona: vacia, ruta: vacia, otras: vacia },
+    sources: { ...base.sources, tenues: vacia, vivos: vacia, zona: vacia, ruta: vacia, otras: vacia, traslados: vacia },
     layers: [
       ...base.layers,
       { id: "zona-fondo", type: "fill", source: "zona", paint: { "fill-color": oro, "fill-opacity": 0.07 } },
@@ -115,6 +131,39 @@ function estiloCompleto(tema: Tema): StyleSpecification {
         source: "otras",
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": TINTA[tema], "line-width": 1.6, "line-opacity": 0.22, "line-dasharray": [1, 2.5] },
+      },
+      // Los traslados: una línea recta de base a base, a trazos largos, con su sentido. La del día que se mira, en oro.
+      {
+        id: "traslados-halo",
+        type: "line",
+        source: "traslados",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": PAPEL[tema], "line-width": 6, "line-opacity": 0.75 },
+      },
+      {
+        id: "traslados",
+        type: "line",
+        source: "traslados",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["case", ["get", "encendido"], oro, TINTA[tema]],
+          "line-width": ["case", ["get", "encendido"], 2.6, 1.8],
+          "line-opacity": ["case", ["get", "encendido"], 1, 0.5],
+          "line-dasharray": [3, 2.2],
+        },
+      },
+      {
+        id: "traslados-flechas",
+        type: "symbol",
+        source: "traslados",
+        layout: {
+          "symbol-placement": "line-center",
+          "icon-image": "flecha",
+          "icon-size": 0.6,
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
+        paint: { "icon-color": TINTA[tema], "icon-opacity": ["case", ["get", "encendido"], 1, 0.6] },
       },
       {
         id: "ruta-halo",
@@ -166,7 +215,19 @@ function flecha(): { width: number; height: number; data: Uint8Array } {
   return { width: lado, height: lado, data: new Uint8Array(c.getImageData(0, 0, lado, lado).data.buffer) };
 }
 
-export function Mapa({ tema, alPintar, camara, hueco, tenues, vivos, zona, ruta, otrasRutas, marcas }: Props) {
+export function Mapa({
+  tema,
+  alPintar,
+  camara,
+  hueco,
+  tenues,
+  vivos,
+  zona,
+  ruta,
+  otrasRutas,
+  traslados,
+  marcas,
+}: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaDeMapLibre | null>(null);
   const [listo, setListo] = useState(0);
@@ -231,6 +292,7 @@ export function Mapa({ tema, alPintar, camara, hueco, tenues, vivos, zona, ruta,
   useEffect(() => pon("zona", deZona(zona)), [zona, listo]);
   useEffect(() => pon("ruta", deLineas([ruta ?? []])), [ruta, listo]);
   useEffect(() => pon("otras", deLineas(otrasRutas ?? [])), [otrasRutas, listo]);
+  useEffect(() => pon("traslados", deTraslados(traslados ?? [])), [traslados, listo]);
 
   // La cámara vuela a lo que se le pida, dejando libre lo que tapa la hoja.
   const clave = JSON.stringify([camara, hueco]);

@@ -10,8 +10,6 @@ import { RITMOS } from "../../../../../agent/output/viaje.ts";
 import { puertaEntendido } from "../../../../../agent/gates/puerta_entendido.ts";
 import { respuestasDe, respuestasDeLoEntendido, type Respuestas } from "../../../../../agent/scripts/empezar.ts";
 import type { Entendido } from "../../../../../agent/scripts/formas.ts";
-import { cierraEnElViaje } from "../../../../../agent/scripts/capa_entradas.ts";
-import { fechasDe, repartir } from "../../../../../agent/scripts/ritmo.ts";
 import { Buscador, type Busqueda } from "../../../piezas/Buscador.tsx";
 import type { ClaveDeMotor } from "../../../../../agent/data/acciones.ts";
 import { LosRequisitos } from "../../../piezas/LosRequisitos.tsx";
@@ -45,6 +43,15 @@ import { foto, useAlto, useGrabado, useIdioma, useMovil, useReproductor, useTema
 import { useViajeVivo } from "../../../lib/viajeVivo.ts";
 import { pantallaDelPlan } from "../../../lib/chat.ts";
 import { useCambiosDelChat, usePantalla } from "../../../lib/usarChat.ts";
+import {
+  alojamientosPorBase,
+  baseDelAlojamiento,
+  baseDelDia,
+  esDeVariasBases,
+  porBasesDe,
+  repartirPorBases,
+  trasladoDelDia,
+} from "../../../lib/bases.ts";
 
 // Las cuatro primeras son las de un viaje que ya está hecho, el grabado o uno tuyo. Las dos últimas, las de un viaje
 // tuyo que aún no está en el mapa: las preguntas de empezar y su investigación, contada por la casa.
@@ -225,16 +232,21 @@ export default function Planear() {
   const elegida = viaje?.maneras.find((m) => m.id === manera) ?? viaje?.maneras[0] ?? null;
   const cama = viaje?.alojamientos.find((a) => a.id === (alojamientoElegido ?? elegida?.alojamiento)) ?? null;
 
+  // Con varias bases (15.8), en cada base se duerme en el alojamiento que le da la manera elegida.
+  const varias = viaje !== null && esDeVariasBases(viaje);
+  const camas = useMemo(
+    () => (viaje === null || !varias ? [] : alojamientosPorBase(viaje, elegida ?? undefined)),
+    [viaje, varias, elegida],
+  );
   // Los días se reparten aquí, al instante, con el ritmo que pidas, desde donde duermes y con lo que has cambiado.
+  // Con la tabla de caminos del viaje, si la trae, y con lo que se sabe que cierra cada sitio: los mismos números y
+  // los mismos días que la casa. Con varias bases, cada base reparte sus días desde su alojamiento (15.8).
   const reparto = useMemo(() => {
     if (viaje === null) return { dias: [], fuera: [], porQue: {} };
-    const fechas = fechasDe(viaje.entrada, viaje.salida);
-    const base = cama?.punto ?? viaje.destino.punto;
-    // Con la tabla de caminos del viaje, si la trae: los mismos números que la casa.
-    // Y con lo que se sabe que cierra cada sitio, de sus entradas: los mismos días que la casa.
-    const cierra = cierraEnElViaje(viaje);
-    return repartir(viaje.paradas, fechas, ritmo, base, { quitadas, anadidas, fijadas }, viaje.caminos, cierra);
-  }, [viaje, ritmo, cama, quitadas, anadidas, fijadas]);
+    const camaDe = (base: string): Punto | null =>
+      varias ? (camas.find((c) => c.base.id === base)?.alojamiento?.punto ?? null) : (cama?.punto ?? null);
+    return repartirPorBases(viaje, ritmo, camaDe, { quitadas, anadidas, fijadas });
+  }, [viaje, varias, camas, ritmo, cama, quitadas, anadidas, fijadas]);
   const deParada = useMemo(() => new Map((viaje?.paradas ?? []).map((p) => [p.id, p])), [viaje]);
   // Lo que tocas se guarda en la casa, encima de lo de antes: elegir no gasta ni deja versión.
   useEffect(() => {
@@ -363,6 +375,7 @@ export default function Planear() {
   let zona = null;
   let ruta: Punto[] = [];
   const otrasRutas: Punto[][] = [];
+  const traslados: { linea: Punto[]; encendido: boolean }[] = [];
   const marcas: Marca[] = [];
   const pinDeCama = (id: string, opciones: { elegida?: boolean; mirando?: boolean } = {}): void => {
     const a = viaje?.alojamientos.find((x) => x.id === id);
@@ -600,21 +613,86 @@ export default function Planear() {
       const puntos = d.paradas.flatMap((id) => deParada.get(id)?.punto ?? []);
       if (dia !== null && i === dia) ruta = puntos;
       else otrasRutas.push(puntos);
-      // Con todos los días a la vista, las paradas van pequeñas y sin número; al abrir un día, las suyas crecen.
-      d.paradas.forEach((id, n) => pinDeParada(id, i === dia ? n + 1 : null, dia !== null && i !== dia, dia === null));
+      // Con todos los días a la vista, las paradas van pequeñas y sin número; al abrir un día, las suyas crecen. Con
+      // varias bases, el viaje entero se ve de lejos: las paradas, como puntos, y cada base con su nombre (15.8).
+      d.paradas.forEach((id, n) =>
+        pinDeParada(id, i === dia ? n + 1 : null, (dia !== null || varias) && i !== dia, dia === null),
+      );
     });
-    // Dos maneras pueden dormir en el mismo sitio: su chincheta, una vez.
-    for (const id of new Set(viaje.maneras.map((m) => m.alojamiento))) pinDeCama(id, { elegida: id === cama?.id });
-    if (cama && !viaje.maneras.some((m) => m.alojamiento === cama.id)) pinDeCama(cama.id, { elegida: true });
     const fichaAbierta = viaje.alojamientos.find((a) => a.id === ficha);
-    if (fichaAbierta && fichaAbierta.id !== cama?.id && !viaje.maneras.some((m) => m.alojamiento === fichaAbierta.id))
-      pinDeCama(fichaAbierta.id);
     const aLaVista = (delDia?.paradas ?? reparto.dias.flatMap((d) => d.paradas)).flatMap(
       (id) => deParada.get(id)?.punto ?? [],
     );
-    camara = fichaAbierta
-      ? { centro: fichaAbierta.punto, cerca: 15.4 }
-      : { encuadre: encuadreDe([...aLaVista, ...(cama ? [cama.punto] : [])]), cerca: 15.5 };
+    if (!varias) {
+      // Dos maneras pueden dormir en el mismo sitio: su chincheta, una vez.
+      for (const id of new Set(viaje.maneras.map((m) => m.alojamiento))) pinDeCama(id, { elegida: id === cama?.id });
+      if (cama && !viaje.maneras.some((m) => m.alojamiento === cama.id)) pinDeCama(cama.id, { elegida: true });
+      if (fichaAbierta && fichaAbierta.id !== cama?.id && !viaje.maneras.some((m) => m.alojamiento === fichaAbierta.id))
+        pinDeCama(fichaAbierta.id);
+      camara = fichaAbierta
+        ? { centro: fichaAbierta.punto, cerca: 15.4 }
+        : { encuadre: encuadreDe([...aLaVista, ...(cama ? [cama.punto] : [])]), cerca: 15.5 };
+    } else {
+      // Varias bases (15.8): cada base en su punto con su nombre y sus noches, la línea de cada traslado y, en cada
+      // base, su alojamiento. Al abrir un día, la cámara va a su base; el del traslado enseña también de dónde vienes.
+      const { bases, traslados: suyos } = porBasesDe(viaje);
+      const baseAbierta = delDia === null ? null : baseDelDia(bases, delDia.fecha);
+      const hoy = delDia === null ? null : trasladoDelDia(viaje, delDia.fecha);
+      for (const x of suyos) {
+        const de = bases.find((b) => b.id === x.de);
+        const a = bases.find((b) => b.id === x.a);
+        if (de && a) traslados.push({ linea: [de.punto, a.punto], encendido: hoy?.traslado.id === x.id });
+      }
+      const elegidas = new Set(camas.flatMap((c) => c.alojamiento?.id ?? []));
+      const enManeras = new Set(
+        viaje.maneras.flatMap((m) => alojamientosPorBase(viaje, m).flatMap((c) => c.alojamiento?.id ?? [])),
+      );
+      // Con todo el viaje a la vista, cada base es su nombre: sus camas salen al abrir uno de sus días.
+      for (const id of enManeras)
+        if (baseAbierta !== null && baseDelAlojamiento(viaje, id)?.id === baseAbierta)
+          pinDeCama(id, { elegida: elegidas.has(id) });
+      if (fichaAbierta && !enManeras.has(fichaAbierta.id)) pinDeCama(fichaAbierta.id);
+      for (const b of bases) {
+        const primerDia = reparto.dias.findIndex((d) => d.fecha === b.dias[0]);
+        const noches = t.bases.noches(b.noches);
+        marcas.push({
+          id: `base-${b.id}`,
+          punto: b.punto,
+          encima: 3,
+          pieza: (
+            <button
+              type="button"
+              className="pin-base"
+              data-tenue={baseAbierta !== null && b.id !== baseAbierta && hoy?.de.id !== b.id}
+              aria-label={t.bases.enElMapa(b.nombre, noches)}
+              title={t.bases.enElMapa(b.nombre, noches)}
+              onClick={() => {
+                setFicha(null);
+                setPestana("days");
+                setParada(null);
+                setDia(primerDia < 0 ? null : primerDia);
+              }}
+            >
+              <span className="pin-base__nombre">{b.nombre}</span>
+              <span className="pin-base__noches">{noches}</span>
+            </button>
+          ),
+        });
+      }
+      const camaAbierta = camas.find((c) => c.base.id === baseAbierta)?.alojamiento ?? null;
+      const enElDia =
+        delDia === null
+          ? [...aLaVista, ...bases.map((b) => b.punto), ...camas.flatMap((c) => c.alojamiento?.punto ?? [])]
+          : [
+              ...aLaVista,
+              ...(camaAbierta ? [camaAbierta.punto] : []),
+              ...(hoy ? [hoy.de.punto, hoy.a.punto] : []),
+              ...bases.filter((b) => b.id === baseAbierta).map((b) => b.punto),
+            ];
+      camara = fichaAbierta
+        ? { centro: fichaAbierta.punto, cerca: 15.4 }
+        : { encuadre: encuadreDe(enElDia.length > 0 ? enElDia : [viaje.destino.punto]), cerca: 15.5 };
+    }
   }
 
   const hueco = movil
@@ -647,6 +725,7 @@ export default function Planear() {
         zona={zona}
         ruta={ruta}
         otrasRutas={otrasRutas}
+        traslados={traslados}
         marcas={marcas}
       />
       <Buscador
@@ -974,6 +1053,7 @@ export default function Planear() {
             {...comun}
             a={abierta}
             nochesDelViaje={noches(viaje.entrada, viaje.salida)}
+            base={varias ? baseDelAlojamiento(viaje, abierta.id) : null}
             alVolver={() => setFicha(null)}
           />
           {pedido != null && comoEsta === "on_map" && (

@@ -2156,6 +2156,46 @@ const en = {
         no_session: "Your session has ended. Sign in again.",
         house_down: "El Dorado cannot be reached right now. Try again in a moment.",
       })[clave] ?? "Something went wrong. Try again in a moment.",
+  }, // Los viajes de varias bases (15.8): cada base con sus noches y sus días, el traslado de una a otra y las cuentas
+  // por base. Lo que no se sabe se dice, y no se suma.
+  bases: {
+    // Las bases del viaje, en la cabecera: «Three places to sleep».
+    cuantas: (n: number) => `${conMayuscula(cuantasEn(n))} places to sleep`,
+    noches: (n: number) => EN.cuenta(n, "night", "nights"),
+    deA: (entrada: string, salida: string) => `${entrada} to ${salida}`,
+    // El rótulo de una base en el mapa, para el lector de pantalla y al pasar por encima.
+    enElMapa: (nombre: string, noches: string) => `${nombre}, ${noches}. See its days`,
+    traslado: (de: string, a: string) => `From ${de} to ${a}`,
+    diaDeTraslado: (dia: number) => `Day ${dia}: you move on, so there is half a day less`,
+    modo: { car: "by car", transit: "by public transport", flight: "by plane", ferry: "by ferry" } as Record<
+      string,
+      string
+    >,
+    masRapido: (modo: string, tiempo: string) => `The fastest: ${modo}, ${tiempo}`,
+    sinSaber: "How long it takes is not known yet.",
+    // Lo que se sabe de cada modo medido: lo que tarda y lo que cuesta para todos, o que no se sabe.
+    unModo: (modo: string, tiempo: string | null, coste: string | null) =>
+      tiempo === null && coste === null
+        ? `${conMayuscula(modo)}: not known`
+        : `${conMayuscula(modo)}: ${[tiempo, coste === null ? null : `${coste} for all of you`].filter((x) => x !== null).join(", ")}`,
+    lineaRecta: "On the map, a straight line from one place to the next: not the road.",
+    enLaBase: (nombre: string) => `In ${nombre}`,
+    // En cada manera, un alojamiento por base.
+    unoPorBase: (n: number) => `Where you sleep in each of the ${cuantasEn(n)} places`,
+    total: (noches: number) => `${tusNochesEn(noches)}, getting there and back and moving on, as far as it is known`,
+    // Las cuentas por base de la manera marcada.
+    titulo: (manera: string) => `${manera}, part by part`,
+    dormirEn: (nombre: string, noches: string) => `Sleeping in ${nombre}, ${noches}`,
+    parte: { llegar: "Getting there", traslados: "Moving between places", volver: "Getting back" } as Record<
+      string,
+      string
+    >,
+    enElBillete: "in the same ticket",
+    noSabido: "not known",
+    suma: "What is known adds up to",
+    noSeSabe: (partes: string[]) =>
+      `Not known yet, and not added: ${new Intl.ListFormat("en", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
+    vaEn: (modo: string | null) => (modo === null ? "with no known way yet" : modo),
   },
 };
 
@@ -4160,6 +4200,34 @@ const es: Textos = {
         no_session: "Tu sesión ha acabado. Entra otra vez.",
         house_down: "Ahora no se llega a El Dorado. Prueba otra vez en un momento.",
       })[clave] ?? "Algo ha fallado. Prueba otra vez en un momento.",
+  },
+  bases: {
+    cuantas: (n) => `${conMayuscula(cuantasEs(n))} sitios donde dormir`,
+    noches: (n) => ES.cuenta(n, "noche", "noches"),
+    deA: (entrada, salida) => `del ${entrada} al ${salida}`,
+    enElMapa: (nombre, noches) => `${nombre}, ${noches}. Ver sus días`,
+    traslado: (de, a) => `De ${de} a ${a}`,
+    diaDeTraslado: (dia) => `Día ${dia}: cambias de sitio, así que hay medio día menos`,
+    modo: { car: "en coche", transit: "en transporte público", flight: "en avión", ferry: "en ferri" },
+    masRapido: (modo, tiempo) => `Lo más rápido: ${modo}, ${tiempo}`,
+    sinSaber: "Todavía no se sabe lo que se tarda.",
+    unModo: (modo, tiempo, coste) =>
+      tiempo === null && coste === null
+        ? `${conMayuscula(modo)}: no se sabe`
+        : `${conMayuscula(modo)}: ${[tiempo, coste === null ? null : `${coste} para todos`].filter((x) => x !== null).join(", ")}`,
+    lineaRecta: "En el mapa, una línea recta de un sitio al siguiente: no es la carretera.",
+    enLaBase: (nombre) => `En ${nombre}`,
+    unoPorBase: (n) => `Dónde duermes en cada uno de los ${cuantasEs(n)} sitios`,
+    total: (noches) => `${tusNochesEs(noches)}, llegar, volver y cambiar de sitio, en lo que se sabe`,
+    titulo: (manera) => `${manera}, parte a parte`,
+    dormirEn: (nombre, noches) => `Dormir en ${nombre}, ${noches}`,
+    parte: { llegar: "Llegar", traslados: "Cambiar de sitio", volver: "Volver" },
+    enElBillete: "en el mismo billete",
+    noSabido: "no se sabe",
+    suma: "Lo que se sabe suma",
+    noSeSabe: (partes) =>
+      `Todavía no se sabe, y no se suma: ${new Intl.ListFormat("es", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
+    vaEn: (modo) => (modo === null ? "sin un modo sabido todavía" : modo),
   },
 };
 
