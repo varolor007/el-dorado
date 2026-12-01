@@ -926,6 +926,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   para la lista. Al juntar: las claves de los mensajes sin texto eran distintas en la casa y en la web, y se unieron con
   su prueba.
 
+- **El 16.6, junto, con lo que decidió su sesión** (1-dic): la frase del viajero va tal cual al de la ruta, sin pasar
+  por el que escucha (solo ese asiento la ve, su contrato dice que es un dato, la puerta 3 no la lee y, por el chat,
+  tiene que ser una cita literal); dura en las versiones siguientes; cambiar la ruta cuenta en el tope de cambios del
+  8.5; añadir un sitio nunca gasta, y los sitios del viajero no cuentan en la nota de cada alojamiento. Números de
+  partida, del PM: 20 sitios suyos por viaje, 10 añadidos al día, 60 minutos de visita, 5 para elegir y 3 frases
+  guardadas.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

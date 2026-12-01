@@ -262,7 +262,7 @@ test("lo que no existe o con campos malos se le dice por su clave, y lo demás s
         actions: [
           { key: "fly_me_there", fields: {} },
           { key: "back_to_version", fields: { version: "uno" } },
-          { key: "add_sight", fields: { sight: "La torre" } },
+          { key: "search_lodging", fields: { where: {}, dates: {}, who: {} } },
         ],
       });
     const hablado = await habla(ana, { trip: id, screen: null, said: "Haz cosas" });
@@ -271,7 +271,7 @@ test("lo que no existe o con campos malos se le dice por su clave, y lo demás s
       [
         ["fly_me_there", "refused", "unknown_action"],
         ["back_to_version", "refused", "bad_request"],
-        ["add_sight", "refused", "not_built"],
+        ["search_lodging", "refused", "not_built"],
       ],
     );
     assert.equal(ultimo(hablado).text, null);

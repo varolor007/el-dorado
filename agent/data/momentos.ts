@@ -101,6 +101,8 @@ export const CLASES_DE_CAMBIO = [
   "new_country",
   "tickets",
   "own_lodging",
+  "route",
+  "sight",
 ] as const;
 export type ClaseDeCambio = (typeof CLASES_DE_CAMBIO)[number];
 
@@ -190,6 +192,12 @@ export const CAMBIOS: Record<ClaseDeCambio, { pasos: IdDePaso[]; quizas: IdDePas
   // Un alojamiento tuyo (16.5): entra en la búsqueda que ya hay, sin buscar otra vez, y el que mira lo mira solo a él
   // (a los demás se les copia su mirada). Con él, la tabla, el que cruza y el que explica, por lo que leen.
   own_lodging: { pasos: ["look"], quizas: [] },
+  // La ruta con un mensaje tuyo (16.6): la ruta otra vez, con lo que dijiste, y lo que sale de ella (por `LEE`). Los
+  // sitios de los datos abiertos, los papeles y el calendario no: es el mismo destino y las mismas fechas.
+  route: { pasos: ["route"], quizas: [] },
+  // Un sitio tuyo que no estaba entre tus paradas (16.6): los días otra vez, con él, en código. Sus entradas no se
+  // miran solas: se miran con tu botón, como lo que añades (14.7).
+  sight: { pasos: ["days"], quizas: [] },
 };
 
 /**

@@ -141,6 +141,10 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     "research_progress",
     "spent",
     "waiting_for_you",
+    // La ruta y los sitios, con un mensaje (16.6).
+    "change_route",
+    "add_sight",
+    "remove_sight",
     // Lo tuyo (16.5): un alojamiento que has visto y un vuelo con su captura.
     "find_own_lodging",
     "add_own_lodging",
@@ -149,13 +153,8 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     "own_flight_state",
   ])
     assert.equal(accionDe(clave)?.estado, "built", clave);
-  // Lo de 16.6, con su hueco y su punto.
-  for (const [clave, punto] of [
-    ["change_route", "16.6"],
-    ["add_sight", "16.6"],
-    ["remove_sight", "16.6"],
-  ])
-    assert.deepEqual([accionDe(clave)?.estado, accionDe(clave)?.punto], ["to_build", punto], clave);
+  // De 16.5 y 16.6 no queda nada por construir.
+  for (const a of ACCIONES) assert.ok(a.punto !== "16.5" && a.punto !== "16.6", a.clave);
   for (const a of ACCIONES) {
     // Lo que lee el conductor: en inglés, en una línea y sin lo que no se escribe en ningún texto.
     for (const texto of [a.que, a.deja, ...a.pide.map((c) => c.que)]) {
@@ -230,7 +229,10 @@ test("cada acción comprueba lo que dice: suya, su momento, sus campos, con qué
     const yo = quien(ana);
     const no = (h: ReturnType<Puerta["acciones"]["comprobar"]>): string => (h.vale ? "vale" : h.por);
     assert.equal(no(puerta.acciones.comprobar("fly_me_to_the_moon", yo)), "unknown_action");
-    assert.equal(no(puerta.acciones.comprobar("change_route", yo, { viaje: id, pedido: { said: "x" } })), "not_built");
+    assert.equal(
+      no(puerta.acciones.comprobar("search_lodging", yo, { pedido: { where: {}, dates: {}, who: {} } })),
+      "not_built",
+    );
     assert.equal(
       no(puerta.acciones.comprobar("back_to_version", yo, { viaje: id, pedido: { version: "1" } })),
       "bad_request",
@@ -290,6 +292,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       choose_transport: { search: 1, option: "x" },
       // El botón y el techo que pone quien pide no valen: son del viajero.
       day_message: { said: "more markets", day: null, go: true, ceiling: 100 },
+      change_route: { said: "not the castle, please", go: true, ceiling: 100 },
       // Con todas las entradas ya miradas, no hay nada que mirar: se dice por su clave, y tampoco se hace.
       look_tickets: { go: true },
       close: {},
@@ -323,6 +326,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       "check_requirements",
       "add_own_lodging",
       "add_own_flight",
+      "change_route",
     ]);
     // No se lanzó a nadie, ni se abrió ninguna investigación, ni hay consulta de los requisitos.
     await puerta.esperar();
