@@ -1116,6 +1116,10 @@ function Cuentas(x: DeViaje) {
               <span className="palanca__ahorra">{t.viaje.ahorra(dinero(p.ahorra, p.moneda, idioma))}</span>
               <b>{p.que}</b>
               <span>{p.aCambio}</span>
+              {/* Lo que no cuenta lo que ahorra, dicho por el código: en las de llegar y volver, solo los billetes. */}
+              {t.bases.palancaSinContar[p.clase] !== undefined && (
+                <span className="palanca__sin-contar">{t.bases.palancaSinContar[p.clase]}</span>
+              )}
             </div>
           ))}
         </div>

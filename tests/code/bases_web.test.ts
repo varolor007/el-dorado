@@ -26,6 +26,7 @@ import {
   trasladosDeLaManera,
 } from "../../web/src/lib/bases.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
+import { PALANCAS_DE_LLEGAR_Y_VOLVER } from "../../agent/scripts/llegar_y_volver.ts";
 
 const manera = (v: ReturnType<typeof viajeDeBasesInventado>, id: string) => v.maneras.find((m) => m.id === id)!;
 
@@ -237,4 +238,15 @@ test("Reservar dice lo que tarda un traslado como el resto de la web (2 h 20 min
   const traslados = codigo.slice(codigo.indexOf("cierre.traslados ?? []).map"));
   assert.match(traslados.slice(0, 1200), /duracion\(x\.minutos\)/);
   assert.doesNotMatch(traslados.slice(0, 1200), /t\.alli\.minutos/);
+});
+
+test("las palancas de llegar y volver dicen aparte, en cada idioma, lo que no cuentan: lo escribe el código", () => {
+  for (const idioma of IDIOMAS)
+    for (const clase of PALANCAS_DE_LLEGAR_Y_VOLVER) {
+      const dicho = TEXTOS[idioma].bases.palancaSinContar[clase];
+      assert.ok(typeof dicho === "string" && dicho.length > 0, `${idioma}: ${clase}`);
+      assert.doesNotMatch(dicho, new RegExp("[\\u2014\\u00b7\\u2026]"));
+    }
+  // Las demás palancas no llevan nada de más.
+  assert.equal(TEXTOS.en.bases.palancaSinContar.other_lodging, undefined);
 });

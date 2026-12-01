@@ -2216,6 +2216,13 @@ const en = {
     mirarlo: "Where to look at it",
     // En Reservar, la línea de los traslados: van en el total, pero no se reservan.
     sinReservar: "Not booked: only to look at, below",
+    // Lo que no cuenta lo que ahorran las palancas de llegar y volver (15.3): solo cuentan los billetes.
+    palancaSinContar: {
+      open_jaw: "It only counts the flights: getting between that airport and where you sleep is not in it.",
+      route_order:
+        "It only counts the flights: each place changes dates, and its lodging and the moves the other way round " +
+        "have not been priced.",
+    } as Record<string, string>,
     sinEnlace: "No link to look at it",
     dondeDuermesEn: (nombre: string) => `Where you sleep in ${nombre}`,
     // Buscar otra vez desde la ficha de un alojamiento, con varias bases (15.7): solo en su base.
@@ -4326,6 +4333,12 @@ const es: Textos = {
     noSeReserva: "Sin reservar: El Dorado no reserva ningún cambio de sitio. Su enlace está para que lo mires.",
     mirarlo: "Dónde mirarlo",
     sinReservar: "Sin reservar: solo para mirarlo, más abajo",
+    palancaSinContar: {
+      open_jaw: "Solo cuenta los vuelos: ir de ese aeropuerto a donde duermes no va en la cuenta.",
+      route_order:
+        "Solo cuenta los vuelos: cada sitio cambia de fechas, y su alojamiento y los traslados al revés no se han " +
+        "mirado.",
+    },
     sinEnlace: "Sin enlace para mirarlo",
     dondeDuermesEn: (nombre) => `Dónde duermes en ${nombre}`,
     soloEnLaBase: (nombre) => `Solo en ${nombre}: los demás sitios se quedan como están.`,
