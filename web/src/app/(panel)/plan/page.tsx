@@ -34,6 +34,8 @@ import { dinero, noches } from "../../../lib/formato.ts";
 import { TEXTOS } from "../../../lib/textos.ts";
 import { foto, useAlto, useGrabado, useIdioma, useMovil, useReproductor, useTema } from "../../../lib/usar.ts";
 import { useViajeVivo } from "../../../lib/viajeVivo.ts";
+import { pantallaDelPlan } from "../../../lib/chat.ts";
+import { useCambiosDelChat, usePantalla } from "../../../lib/usarChat.ts";
 
 // Las cuatro primeras son las de un viaje que ya está hecho, el grabado o uno tuyo. Las dos últimas, las de un viaje
 // tuyo que aún no está en el mapa: las preguntas de empezar y su investigación, contada por la casa.
@@ -69,11 +71,13 @@ export default function Planear() {
   useEffect(() => setPedido(new URLSearchParams(window.location.search).get("trip")), []);
   const elGrabado = useGrabado();
   const cuenta = useCuenta();
+  // Cuando una acción del chat cambia tu viaje, se pide otra vez: cómo está y la versión que enseña.
+  const delChat = useCambiosDelChat();
   // Un viaje tuyo se escucha en la casa mientras no está en el mapa; cuando llega, se pide su versión y se pinta.
-  const vivo = useViajeVivo(pedido ?? null);
+  const vivo = useViajeVivo(pedido ?? null, delChat);
   const comoEsta = vivo.estado?.trip.state;
   const enElMapa = comoEsta === "on_map" || comoEsta === "closed";
-  const elDeLaCasa = useViajeDeLaCasa(enElMapa ? (pedido ?? null) : null);
+  const elDeLaCasa = useViajeDeLaCasa(enElMapa ? (pedido ?? null) : null, vivo.estado?.trip.version ?? null);
   // Mientras no se sabe qué se pide, no se enseña ninguno: ni un instante el grabado en lugar del tuyo.
   const grabado =
     pedido === undefined
@@ -462,6 +466,17 @@ export default function Planear() {
     : { izquierda: 452, abajo: 0, arriba: 70 };
   const abierta = viaje?.alojamientos.find((a) => a.id === ficha) ?? null;
   const comun = { t, idioma };
+  // Lo que tienes delante, para el chat: la pantalla y su pieza abierta.
+  const delante = pantallaDelPlan({
+    etapa,
+    pestana,
+    dia,
+    parada,
+    ficha: abierta?.id ?? null,
+    transporte: enElTransporte,
+    cambios: conCambios,
+  });
+  usePantalla(typeof pedido === "string" ? pedido : null, delante.at, delante.ref);
 
   return (
     <main className="app">

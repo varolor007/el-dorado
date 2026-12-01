@@ -11,6 +11,7 @@ import { dinero } from "../../../lib/formato.ts";
 import { pedirGuia, useDocumento, useGuia } from "../../../lib/guia.ts";
 import { TEXTOS } from "../../../lib/textos.ts";
 import { useIdioma } from "../../../lib/usar.ts";
+import { useCambiosDelChat, usePantalla } from "../../../lib/usarChat.ts";
 import { Carrusel } from "../../../piezas/Carrusel.tsx";
 
 /** El documento, en un marco sin programas: se ve como se imprime, y su altura es la de lo que lleva. */
@@ -64,6 +65,13 @@ export default function TuGuiaPagina() {
     setPedidaManera(q.get("way"));
   }, []);
   const { estado, guia, mira } = useGuia(id ?? null);
+  // El chat sabe que estás en tu guía; y si escribe tu guía, esta pantalla lo mira otra vez.
+  usePantalla(id, "guide");
+  const delChat = useCambiosDelChat();
+  useEffect(() => {
+    if (delChat > 0) mira();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [delChat]);
   const delViaje = useViajeDeLaCasa(id ?? null);
   const viaje = delViaje?.viaje ?? null;
   const html = useDocumento(id ?? null, guia?.state === "ready" ? guia.n : null);

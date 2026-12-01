@@ -15,6 +15,7 @@ import {
 import { diaCorto, dinero, gastoDeIA, noches } from "../../../lib/formato.ts";
 import { TEXTOS } from "../../../lib/textos.ts";
 import { useGrabado, useIdioma } from "../../../lib/usar.ts";
+import { usePantalla } from "../../../lib/usarChat.ts";
 
 /** El viaje, dibujado en pequeño: cada día, una línea, y cada parada, un punto. Sin mapa debajo: solo su forma. */
 function Dibujo({ viaje }: { viaje: Viaje }) {
@@ -92,6 +93,7 @@ function Tuyo({ resumen, gasto }: { resumen: ResumenDeViaje; gasto: GastoDeUnVia
 
 export default function Viajes() {
   const idioma = useIdioma();
+  usePantalla(null, "trips");
   const t = TEXTOS[idioma];
   const grabado = useGrabado();
   const mios = useMisViajes();

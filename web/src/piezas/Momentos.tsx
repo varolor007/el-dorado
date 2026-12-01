@@ -131,7 +131,8 @@ export function TuCambioParado({
  * El impacto de un cambio, antes de rehacerlo. Si rehacerlo gasta IA, se dice antes y se pide tu adelante; si no,
  * se rehace con un toque. Lo que costaría es una estimación de lo que han gastado tus viajes, o se dice que no se sabe;
  * y si hay algo que quizá haya que rehacer con IA, también lo más que puede costar.
- * `alAdelante` es lo que hace el momento que lo enseña al pulsar; sin él, no hay botón.
+ * `alAdelante` es lo que hace el momento que lo enseña al pulsar; sin él, no hay botón. Breve (en el chat, 16.4), sin
+ * la lista de lo que quizá se rehaga ni la de lo que se queda: solo lo que cambia, lo que se rehace y lo que costaría.
  */
 export function ElImpacto({
   t,
@@ -141,12 +142,14 @@ export function ElImpacto({
   alAdelante,
   alAhoraNo,
   mandando = false,
+  breve = false,
 }: Comun & {
   impacto: Impacto;
   moneda?: string;
   alAdelante?: () => void;
   alAhoraNo?: () => void;
   mandando?: boolean;
+  breve?: boolean;
 }) {
   const m = t.momentos;
   // Lo entendido se queda siempre: no se dice.
@@ -181,13 +184,13 @@ export function ElImpacto({
           </li>
         ))}
       </ul>
-      {impacto.maybe.length > 0 && (
+      {!breve && impacto.maybe.length > 0 && (
         <>
           <span className="rotulo">{m.quizas}</span>
           {fichas(impacto.maybe.map((x) => m.pasos[x.step] ?? x.step))}
         </>
       )}
-      {seQueda.length > 0 && (
+      {!breve && seQueda.length > 0 && (
         <>
           <span className="rotulo">{m.seQueda}</span>
           {fichas(seQueda.map((x) => m.pasos[x] ?? x))}

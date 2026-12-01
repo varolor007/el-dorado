@@ -113,12 +113,13 @@ const EN_EL_MAPA = new Set(["on_map", "closed"]);
  * Un viaje de la casa, en vivo: cómo está y lo que se va contando de su investigación. Mientras no está en el mapa
  * se le escucha; cuando llega, se deja de escuchar, y quien lo pinta pide su versión.
  */
-export function useViajeVivo(id: string | null): ViajeVivo {
+export function useViajeVivo(id: string | null, otraVez = 0): ViajeVivo {
   const [viaje, setViaje] = useState<ViajeVivo>(SIN_VIAJE);
   const enElMapa = EN_EL_MAPA.has(viaje.estado?.trip.state ?? "");
 
+  // Con `otraVez` (una acción del chat cambió tu viaje), se vuelve a pedir sin borrar lo que se enseña.
   useEffect(() => {
-    setViaje(SIN_VIAJE);
+    if (otraVez === 0) setViaje(SIN_VIAJE);
     if (id === null) return;
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return setViaje({ ...SIN_VIAJE, estado: null });
     let vivo = true;
@@ -131,7 +132,7 @@ export function useViajeVivo(id: string | null): ViajeVivo {
     return () => {
       vivo = false;
     };
-  }, [id]);
+  }, [id, otraVez]);
 
   const escucha = id !== null && viaje.estado !== undefined && viaje.estado !== null && !enElMapa;
   useEffect(() => {

@@ -1,0 +1,388 @@
+"use client";
+
+// El chat con el conductor (16.4): va contigo en todas las pantallas del panel, «un super user que te acompaña allí en
+// la hoja que estés y con lo que veas» (el PM, 30-nov). Recogido de partida, para no tapar el mapa; se abre con un
+// toque y recuerda si lo dejaste abierto. Le escribes, y él lanza lo que toca con las acciones de la casa: debajo de
+// cada mensaje suyo va cada acción con su estado. Lo que gasta no arranca solo: se enseña lo que cambiaría y lo que
+// costaría, y tu botón. Cada mensaje gasta de tu IA, y se dice debajo de la caja antes de mandarlo. Los mandos de un
+// toque siguen donde están: el chat convive con ellos. Todo lo que no escribe el conductor va por claves.
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { Impacto } from "../../../agent/scripts/impacto.ts";
+import { caducado, conMapa, dondeSeVe, LETRAS_DE_UN_MENSAJE, type AccionDelChat, type Mensaje } from "../lib/chat.ts";
+import { useCuenta } from "../lib/cuenta.ts";
+import { gastoDeIA } from "../lib/formato.ts";
+import { TEXTOS, type Textos } from "../lib/textos.ts";
+import { tuIa } from "../lib/tuIa.ts";
+import { useIdioma } from "../lib/usar.ts";
+import { useAbierto, useDelante, useLoHablado } from "../lib/usarChat.ts";
+import { SenalDeTrabajo } from "./Carrusel.tsx";
+import { ElImpacto } from "./Momentos.tsx";
+
+type Comun = { t: Textos; idioma: string };
+
+const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const esImpacto = (x: unknown): x is Impacto => objeto(x) && Array.isArray(x.redo) && typeof x.spends === "boolean";
+const usdDe = (x: unknown): number | null | undefined =>
+  objeto(x) && "usd" in x ? (typeof x.usd === "number" ? x.usd : null) : undefined;
+
+/**
+ * Lo que costaría lo que espera tu botón, con la forma que deja cada acción: el impacto de un cambio (con la pieza de
+ * siempre), lo que gasta de media un asiento o una investigación, cada pregunta, o que sigue bajo tu adelante.
+ */
+function LoQueCostaria({ t, idioma, impacto }: Comun & { impacto: Record<string, unknown> }) {
+  const m = t.momentos;
+  const cuesta = (usd: number | null): string => (usd === null ? m.noSeSabe : m.cuesta(gastoDeIA(usd, idioma)));
+  const dentro = esImpacto(impacto.impact) ? impacto.impact : esImpacto(impacto) ? impacto : null;
+  if (dentro !== null) {
+    const buscara = Array.isArray(impacto.look_for) ? impacto.look_for.filter((c) => typeof c === "string") : [];
+    return (
+      <>
+        {buscara.length > 0 && (
+          <p className="suave">{t.diaADia.buscara(buscara.map((c) => t.diaADia.clases[c] ?? c).join(", "))}</p>
+        )}
+        <ElImpacto t={t} idioma={idioma} impacto={dentro} breve />
+      </>
+    );
+  }
+  const delAsiento = usdDe(impacto.seat);
+  if (delAsiento !== undefined) return <p className="dato impacto__cuesta">{cuesta(delAsiento)}</p>;
+  if ("each_usd" in impacto) {
+    const cada = typeof impacto.each_usd === "number" ? impacto.each_usd : null;
+    return (
+      <p className="dato impacto__cuesta">
+        {cada === null ? m.noSeSabe : t.chat.cadaPregunta(gastoDeIA(cada, idioma))}
+      </p>
+    );
+  }
+  if ("spent" in impacto || "ceiling" in impacto) return <p className="dato impacto__cuesta">{t.chat.sigue}</p>;
+  const suelto = usdDe(impacto);
+  return <p className="dato impacto__cuesta">{cuesta(suelto ?? null)}</p>;
+}
+
+/** La hora a la que caduca un botón, en tu idioma. */
+const hora = (iso: string, idioma: string): string =>
+  new Intl.DateTimeFormat(idioma, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+/** Una acción del conductor, con su estado: hecha (y dónde se ve), rechazada (por qué) o esperando tu botón. */
+function LaAccion({
+  t,
+  idioma,
+  a,
+  trip,
+  lang,
+  ahora,
+  pulsado,
+  alPulsar,
+}: Comun & {
+  a: AccionDelChat;
+  trip: string | null;
+  lang: string | null;
+  ahora: number;
+  pulsado: boolean;
+  alPulsar: (boton: string) => void;
+}) {
+  const c = t.chat;
+  const nombre = c.acciones[a.key] ?? c.otraAccion;
+  if (a.state === "done") {
+    const donde = dondeSeVe(a.key, trip, lang);
+    return (
+      <div className="chat__accion" data-estado="done">
+        <span className="chat__marca" aria-hidden="true" />
+        <span className="chat__que">
+          <span className="rotulo">{c.hecho}</span>
+          <span>{nombre}</span>
+        </span>
+        {donde !== null && (
+          <Link className="enlace" href={donde}>
+            {c.verlo}
+          </Link>
+        )}
+      </div>
+    );
+  }
+  if (a.state === "refused")
+    return (
+      <div className="chat__accion" data-estado="refused">
+        <span className="chat__marca" aria-hidden="true" />
+        <span className="chat__que">
+          <span className="rotulo">{c.rechazada}</span>
+          <span>{nombre}</span>
+          <span className="suave chat__porque">{c.porQue(a.why)}</span>
+        </span>
+      </div>
+    );
+  const b = a.button;
+  const viejo = b === null || caducado(b.expires, ahora);
+  return (
+    <div className="chat__accion chat__accion--boton" data-estado="your_button">
+      <span className="chat__que">
+        <span className="rotulo">{c.tuBoton}</span>
+        <span>{nombre}</span>
+      </span>
+      {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
+      {pulsado ? (
+        <p className="dato chat__pulsado">{c.pulsado}</p>
+      ) : viejo ? (
+        <p className="aviso">{c.caducado}</p>
+      ) : (
+        <div className="pie-columna">
+          <button type="button" className="boton boton--ancho" onClick={() => alPulsar(b.id)}>
+            {c.pulsar}
+          </button>
+          <span className="dato">
+            {c.pulsarGasta} {c.caduca(hora(b.expires, idioma))}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ElMensaje({
+  t,
+  idioma,
+  m,
+  trip,
+  lang,
+  ahora,
+  pulsados,
+  alPulsar,
+}: Comun & {
+  m: Mensaje;
+  trip: string | null;
+  lang: string | null;
+  ahora: number;
+  pulsados: Set<string>;
+  alPulsar: (boton: string) => void;
+}) {
+  const c = t.chat;
+  // Si el texto no llega, la web lo dice con sus palabras, por sus claves.
+  const dicho =
+    m.text ??
+    (m.keys.length > 0
+      ? m.keys.map((k) => c.claves[k] ?? c.sinPalabras).filter((x, i, xs) => xs.indexOf(x) === i)
+      : [c.sinPalabras]
+    ).join(" ");
+  return (
+    <li className="chat__mensaje" data-quien={m.who}>
+      <span className="rotulo">{m.who === "you" ? c.tu : c.conductor}</span>
+      <p className={m.text === null ? "chat__texto chat__texto--claves" : "chat__texto"}>{dicho}</p>
+      {m.actions.map((a, i) => (
+        <LaAccion
+          key={i}
+          t={t}
+          idioma={idioma}
+          a={a}
+          trip={trip}
+          lang={lang}
+          ahora={ahora}
+          pulsado={a.button !== null && pulsados.has(a.button.id)}
+          alPulsar={alPulsar}
+        />
+      ))}
+    </li>
+  );
+}
+
+// El dibujo del chat, en trazos: un bocadillo con tres puntos.
+const BOCADILLO =
+  "M4 4.5h12a1.5 1.5 0 011.5 1.5v7a1.5 1.5 0 01-1.5 1.5H9l-3.6 3v-3H4A1.5 1.5 0 012.5 13V6A1.5 1.5 0 014 4.5z" +
+  "M6.6 9.5a1 1 0 102 0 1 1 0 00-2 0zm2.4 0a1 1 0 102 0 1 1 0 00-2 0zm2.4 0a1 1 0 102 0 1 1 0 00-2 0z";
+
+export function Chat() {
+  const idioma = useIdioma();
+  const t = TEXTOS[idioma];
+  const c = t.chat;
+  const cuenta = useCuenta();
+  const delante = useDelante();
+  const [abierto, setAbierto] = useAbierto();
+  const conIa = typeof cuenta === "object" && cuenta !== null && tuIa(cuenta) !== "none";
+  const trip = delante?.trip ?? null;
+  const chat = useLoHablado(conIa ? trip : undefined, abierto);
+  const [escrito, setEscrito] = useState("");
+  const [pulsados, setPulsados] = useState<Set<string>>(() => new Set());
+  const [ahora, setAhora] = useState(() => Date.now());
+  const [lang, setLang] = useState<string | null>(null);
+  const lista = useRef<HTMLOListElement>(null);
+  const caja = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => setLang(new URLSearchParams(window.location.search).get("lang")), [delante]);
+  // Un botón que caduca mientras miras lo dice sin recargar.
+  useEffect(() => {
+    if (!abierto) return;
+    const r = setInterval(() => setAhora(Date.now()), 30_000);
+    return () => clearInterval(r);
+  }, [abierto]);
+  const cuantos = chat.hablado?.messages.length ?? 0;
+  useEffect(() => {
+    const l = lista.current;
+    if (l !== null) l.scrollTop = l.scrollHeight;
+  }, [cuantos, chat.trabajando, abierto]);
+  // En una pantalla ancha, al abrir, se puede escribir ya; en el móvil no, que el teclado taparía lo que miras.
+  useEffect(() => {
+    if (abierto && conIa && window.matchMedia("(min-width: 861px)").matches)
+      caja.current?.focus({ preventScroll: true });
+  }, [abierto, conIa]);
+
+  const manda = async (e?: FormEvent): Promise<void> => {
+    e?.preventDefault();
+    if (chat.trabajando || chat.mandando || escrito.trim() === "") return;
+    if (await chat.decir(escrito, delante)) setEscrito("");
+  };
+  const alTeclear = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void manda(e);
+  };
+  const pulsa = (boton: string): void => {
+    setPulsados((ya) => new Set(ya).add(boton));
+    void chat.pulsar(boton).then((ok) => {
+      if (!ok)
+        setPulsados((ya) => {
+          const sin = new Set(ya);
+          sin.delete(boton);
+          return sin;
+        });
+    });
+  };
+
+  const pantalla =
+    delante === null
+      ? null
+      : delante.at === "day" && delante.ref !== null && /^[0-9]+$/.test(delante.ref)
+        ? c.elDia(Number(delante.ref))
+        : (c.pantallas[delante.at] ?? null);
+  const gastado = chat.hablado?.spent ?? null;
+
+  if (!abierto)
+    return (
+      <div className="chat" data-mapa={conMapa(delante?.at ?? null)}>
+        <button
+          type="button"
+          className="chat__abrir"
+          aria-expanded={false}
+          aria-controls="el-chat"
+          onClick={() => setAbierto(true)}
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d={BOCADILLO} fillRule="evenodd" />
+          </svg>
+          <span>{c.abrir}</span>
+          {chat.trabajando && <span className="chat__latido" aria-hidden="true" />}
+        </button>
+      </div>
+    );
+
+  return (
+    <div className="chat" data-abierto="true" data-mapa={conMapa(delante?.at ?? null)}>
+      <section id="el-chat" className="chat__hoja" aria-label={c.abrir}>
+        <header className="chat__cabecera">
+          <span className="marca__sol" aria-hidden="true" />
+          <div className="chat__quien">
+            <b>{c.titulo}</b>
+            {pantalla !== null && <span className="dato">{c.ve(pantalla)}</span>}
+          </div>
+          <button
+            type="button"
+            className="chat__recoger"
+            aria-label={c.recoger}
+            aria-expanded={true}
+            aria-controls="el-chat"
+            onClick={() => setAbierto(false)}
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
+        </header>
+
+        {cuenta === undefined ? (
+          <div className="chat__vacio" />
+        ) : cuenta === "no_house" ? (
+          <div className="chat__vacio">
+            <p className="aviso">{c.sinCasa}</p>
+          </div>
+        ) : cuenta === null ? (
+          <div className="chat__vacio">
+            <p className="suave">{c.sinCuenta}</p>
+            <Link className="boton boton--chico" href={`/account${lang === null ? "" : `?lang=${lang}`}`}>
+              {c.entrar}
+            </Link>
+          </div>
+        ) : !conIa ? (
+          <div className="chat__vacio">
+            <p className="suave">{c.sinIa}</p>
+            <Link className="boton boton--chico" href={`/key${lang === null ? "" : `?lang=${lang}`}`}>
+              {c.ponerClave}
+            </Link>
+          </div>
+        ) : (
+          <>
+            <ol className="chat__lista" ref={lista} role="log" aria-live="polite" aria-label={c.titulo}>
+              {chat.hablado !== undefined && cuantos === 0 && (
+                <li className="chat__mensaje" data-quien="dorado">
+                  <span className="rotulo">{c.conductor}</span>
+                  <p className="chat__texto">{c.vacio}</p>
+                </li>
+              )}
+              {chat.hablado?.messages.map((m) => (
+                <ElMensaje
+                  key={m.n}
+                  t={t}
+                  idioma={idioma}
+                  m={m}
+                  trip={trip}
+                  lang={lang}
+                  ahora={ahora}
+                  pulsados={pulsados}
+                  alPulsar={pulsa}
+                />
+              ))}
+              {chat.trabajando && (
+                <li className="chat__trabaja">
+                  <SenalDeTrabajo key={chat.desde ?? 0} que={c.trabaja} desde={chat.desde ?? undefined} />
+                </li>
+              )}
+            </ol>
+            {chat.hablado === null && <p className="aviso chat__fallo">{c.noSeLee}</p>}
+            {chat.fallo !== null && (
+              <p className="aviso chat__fallo" role="alert">
+                {c.fallo(chat.fallo)}
+              </p>
+            )}
+            <form className="chat__caja" onSubmit={(e) => void manda(e)}>
+              <div className="chat__fila">
+                <textarea
+                  ref={caja}
+                  className="campo chat__escribe"
+                  rows={2}
+                  maxLength={LETRAS_DE_UN_MENSAJE}
+                  placeholder={c.escribe}
+                  aria-label={c.escribe}
+                  value={escrito}
+                  disabled={chat.mandando}
+                  onChange={(e) => setEscrito(e.target.value)}
+                  onKeyDown={alTeclear}
+                />
+                <button
+                  type="submit"
+                  className="boton boton--chico"
+                  disabled={chat.trabajando || chat.mandando || escrito.trim() === ""}
+                >
+                  {chat.mandando ? c.mandando : c.mandar}
+                </button>
+              </div>
+              {chat.trabajando && <p className="dato">{c.esperaTurno}</p>}
+              <p className="dato chat__gasta">
+                {c.gasta}{" "}
+                {gastado === null || gastado.usd === 0
+                  ? c.nada
+                  : c.llevas(gastoDeIA(gastado.usd, idioma), gastado.known)}
+              </p>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

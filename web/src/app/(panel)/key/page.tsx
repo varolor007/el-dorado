@@ -8,6 +8,7 @@ import { ponerClave, quitarClave, useCuenta, useGasto, type Fallo } from "../../
 import { diaCorto, gastoDeIA } from "../../../lib/formato.ts";
 import { TEXTOS } from "../../../lib/textos.ts";
 import { useIdioma } from "../../../lib/usar.ts";
+import { usePantalla } from "../../../lib/usarChat.ts";
 
 /** Lo que ha gastado cada viaje tuyo, el total y lo que costará la siguiente investigación, si ya se sabe. */
 function Gasto({ deLaCasa }: { deLaCasa: boolean }) {
@@ -62,6 +63,7 @@ function Gasto({ deLaCasa }: { deLaCasa: boolean }) {
 
 export default function Clave() {
   const t = TEXTOS[useIdioma()];
+  usePantalla(null, "key");
   const cuenta = useCuenta();
   const [clave, setClave] = useState("");
   const [fallo, setFallo] = useState<Fallo>(null);

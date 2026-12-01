@@ -494,6 +494,9 @@ test("la web solo le pasa a la casa lo que su puerta admite, con sus métodos", 
     ["GET", "viajes/2031-01-02-abc123/version"],
     ["GET", "viajes/2031-01-02-abc123/version/3"],
     ["POST", "vistazo"],
+    ["GET", "chat"],
+    ["POST", "chat"],
+    ["POST", "chat/botones/0a1b2c3d4e5f60718293a4b5"],
   ])
     assert.equal(admitida(metodo, ruta.split("/")), "ok", `${metodo} ${ruta}`);
   for (const ruta of [
@@ -506,6 +509,11 @@ test("la web solo le pasa a la casa lo que su puerta admite, con sus métodos", 
     "viajes/A",
     "viajes/a/version/0",
     "viajes/a/b/c/d",
+    "chat/botones",
+    "chat/botones/..",
+    "chat/botones/A",
+    "chat/botones/a/b",
+    "chat/otra",
   ])
     assert.equal(admitida("GET", ruta.split("/")), "not_found", ruta);
   for (const [metodo, ruta] of [
@@ -517,6 +525,9 @@ test("la web solo le pasa a la casa lo que su puerta admite, con sus métodos", 
     ["GET", "viajes/a/confirmar"],
     ["GET", "viajes/a/reintentar"],
     ["GET", "vistazo"],
+    ["DELETE", "chat"],
+    ["PUT", "chat"],
+    ["GET", "chat/botones/0a1b2c3d4e5f60718293a4b5"],
   ])
     assert.equal(admitida(metodo, ruta.split("/")), "method", `${metodo} ${ruta}`);
 });
@@ -605,6 +616,31 @@ test("lo que no viene de esta web, no es de la puerta o no es JSON no llega a la
   ]);
   assert.deepEqual(casa.llegadas, []);
   assert.equal(casaDe(CASA)?.url, "http://127.0.0.1:4320");
+});
+
+test("el chat pasa por la misma puerta: de esta web, en JSON, con tu sesión y tu viaje en la consulta", async () => {
+  const casa = casaDeMentira(() => ({ estado: 202, cuerpo: { n: 3 } }));
+  const cookie = `eldorado_session=${SESION}`;
+  const cuerpo = JSON.stringify({ trip: "2031-01-02-abc123", screen: { at: "day", ref: "2" }, said: "hola" });
+  const dice = await aLaCasa(deLaWeb("POST", "chat", { cookie }, cuerpo), CASA, casa.pedir);
+  assert.equal(dice.estado, 202);
+  assert.equal(casa.llegadas[0].url, "http://127.0.0.1:4320/chat");
+  assert.equal(casa.llegadas[0].cabeceras[CABECERA_DE_LA_SESION], SESION);
+  assert.equal(casa.llegadas[0].cuerpo, cuerpo);
+  const lee = { ...deLaWeb("GET", "chat", { cookie }), consulta: "?trip=2031-01-02-abc123" };
+  await aLaCasa(lee, CASA, casa.pedir);
+  assert.equal(casa.llegadas[1].url, "http://127.0.0.1:4320/chat?trip=2031-01-02-abc123");
+  await aLaCasa(deLaWeb("POST", "chat/botones/0a1b2c3d4e5f", { cookie }, '{"ceiling":null}'), CASA, casa.pedir);
+  assert.equal(casa.llegadas[2].url, "http://127.0.0.1:4320/chat/botones/0a1b2c3d4e5f");
+  // Tu botón y tu mensaje, solo desde esta web y en JSON: de otra página no llegan a la casa.
+  const otra = await aLaCasa(
+    deLaWeb("POST", "chat/botones/0a1b2c3d4e5f", { cookie, origen: "https://otra.example" }, "{}"),
+    CASA,
+    casa.pedir,
+  );
+  const plano = await aLaCasa(deLaWeb("POST", "chat", { cookie, tipo: "text/plain" }, "hola"), CASA, casa.pedir);
+  assert.deepEqual([otra.estado, plano.estado], [403, 415]);
+  assert.equal(casa.llegadas.length, 3);
 });
 
 test("si la casa no contesta, o no deja entrar a la web, al viajero se le dice que no se llega", async () => {
