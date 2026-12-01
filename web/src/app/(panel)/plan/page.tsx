@@ -15,6 +15,9 @@ import { fechasDe, repartir } from "../../../../../agent/scripts/ritmo.ts";
 import { Buscador, type Busqueda } from "../../../piezas/Buscador.tsx";
 import type { ClaveDeMotor } from "../../../../../agent/data/acciones.ts";
 import { LosRequisitos } from "../../../piezas/LosRequisitos.tsx";
+import { DondeDormir } from "../../../piezas/DondeDormir.tsx";
+import { respuestasDeLaBusqueda } from "../../../lib/alojamiento_suelto.ts";
+import type { DelAlojamiento } from "../../../../../agent/output/alojamiento_suelto.ts";
 import { motorDeLaWeb } from "../../../lib/motores.ts";
 import { respuestasDeLaConsulta, SIN_SITIO } from "../../../lib/requisitos.ts";
 import { Cargando } from "../../../piezas/Cargando.tsx";
@@ -111,6 +114,9 @@ export default function Planear() {
   const [motor, setMotor] = useState<ElMotor | null>(null);
   // Lo que se pone en la barra al volver al mundo desde una consulta sin sitio del mapa: para buscarlo.
   const [enLaBarra, setEnLaBarra] = useState<{ texto: string; entrada: string; salida: string } | null>(null);
+  // Lo que salió de una búsqueda del alojamiento suelto (17.3), para pintarlo en el mapa, y la ficha que abriste.
+  const [dormirSuelto, setDormirSuelto] = useState<{ n: number; d: DelAlojamiento } | null>(null);
+  const [fichaSuelta, setFichaSuelta] = useState<string | null>(null);
   const [lejos, setLejos] = useState<Camara | null>(null);
   const [pestana, setPestana] = useState<Pestana>("days");
   const [dia, setDia] = useState<number | null>(null);
@@ -266,6 +272,8 @@ export default function Planear() {
   };
   const abrirMotor = (m: ElMotor): void => {
     setMotor(m);
+    setDormirSuelto(null);
+    setFichaSuelta(null);
     setEtapa("motor");
     setLejos(null);
     aLaDireccion(m);
@@ -423,6 +431,35 @@ export default function Planear() {
       c !== null && c.west < c.east
         ? { encuadre: { oeste: c.west, sur: c.south, este: c.east, norte: c.north }, cerca: 12 }
         : { centro: motor.r.destino.centro, cerca: 9 };
+  }
+  // Lo que salió de una búsqueda del alojamiento suelto (17.3): cada uno con su precio, los que pasan los mínimos y,
+  // tenues, los que se quedaron fuera. Con su ficha abierta, la cámara va a él.
+  if (etapa === "motor" && motor?.clave === "lodging" && dormirSuelto !== null && dormirSuelto.n === motor.n) {
+    const d = dormirSuelto.d;
+    tenues = d.left_out.some.map((o) => o.point);
+    vivos = d.found.puntos.map((p) => p.punto);
+    for (const a of d.lodgings)
+      marcas.push({
+        id: `cama-${a.id}`,
+        punto: a.punto,
+        encima: a.id === fichaSuelta ? 6 : 4,
+        pieza: (
+          <button
+            type="button"
+            className="pin-cama"
+            data-elegida={a.id === fichaSuelta}
+            data-mirando={false}
+            title={a.nombre}
+            onClick={() => setFichaSuelta(a.id)}
+          >
+            {dinero(a.precio.total, a.precio.moneda, idioma)}
+          </button>
+        ),
+      });
+    const abierta = d.lodgings.find((a) => a.id === fichaSuelta);
+    const puntos = d.lodgings.map((a) => a.punto);
+    if (abierta !== undefined) camara = { centro: abierta.punto, cerca: 15.4 };
+    else if (puntos.length > 0) camara = { encuadre: encuadreDe(puntos), cerca: 15.5 };
   }
   if (etapa === "preguntas" && vistazoNuevo !== null) {
     vivos = vistazoNuevo.puntos.map((p) => p.punto);
@@ -650,6 +687,38 @@ export default function Planear() {
               const moneda = monedaDelNavegador(navigator.language);
               const deLaConsulta = c === null ? null : respuestasDeLaConsulta(c, { idioma, moneda });
               const pais = c === null ? r.destino.pais : ((c.asked.countries as string[] | undefined)?.[0] ?? null);
+              aViajeEntero(deLaConsulta ?? (r.destino.nombre !== "" && motor.n === null ? r : null), pais);
+            }}
+            alVolver={cerrarMotor}
+          />
+        </Hoja>
+      )}
+      {etapa === "motor" && motor !== null && motor.clave === "lodging" && (
+        <Hoja etiqueta={t.motores.partes[motor.clave] ?? motor.clave}>
+          <DondeDormir
+            // Una búsqueda pedida es la misma pantalla aunque llegue su sitio; sin pedir, otro sitio empieza de nuevo.
+            key={
+              motor.n !== null
+                ? `consulta-${motor.n}`
+                : `${motor.r.destino.nombre}|${motor.r.entrada}|${motor.r.salida}`
+            }
+            {...comun}
+            inicial={motor.r}
+            n={motor.n}
+            abierta={fichaSuelta}
+            alAbrir={setFichaSuelta}
+            alCambiar={(r) => setMotor((m) => (m === null || m.n !== null ? m : { ...m, r }))}
+            alConsulta={(c) => {
+              const deLaConsulta = respuestasDeLaBusqueda(c, { idioma, moneda: null });
+              if (deLaConsulta !== null) setMotor((m) => (m === null || m.n !== c.n ? m : { ...m, r: deLaConsulta }));
+              setDormirSuelto(c.lodgings != null ? { n: c.n, d: c.lodgings } : null);
+            }}
+            alPedida={(n, r) => abrirMotor({ clave: motor.clave, n, r })}
+            alOtraVez={(r) => abrirMotor({ clave: motor.clave, n: null, r })}
+            alEntero={(c, r) => {
+              const moneda = monedaDelNavegador(navigator.language);
+              const deLaConsulta = c === null ? null : respuestasDeLaBusqueda(c, { idioma, moneda });
+              const pais = c === null ? r.destino.pais : (c.place?.country ?? null);
               aViajeEntero(deLaConsulta ?? (r.destino.nombre !== "" && motor.n === null ? r : null), pais);
             }}
             alVolver={cerrarMotor}

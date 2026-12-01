@@ -103,7 +103,7 @@ import {
   type Escuchado,
 } from "./escuchar.ts";
 import { prepararMirar, recogerMirar, type Recogido } from "./mirar.ts";
-import { buscarConLoPedido, conLosGustosPedidos, reutilizarMiradas } from "./alojamiento.ts";
+import { buscarConLoPedido, conLosGustosPedidos, miradasDeUnaConsulta, reutilizarMiradas } from "./alojamiento.ts";
 import { conLosTuyos, tuyosDe } from "./tuyo.ts";
 import {
   celdasDe,
@@ -1235,7 +1235,8 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
     if (!hay(run, "mirar.json")) {
       // Si este run rehace el alojamiento (8.2), a quien ya se miró no se le vuelve a mirar, y de los nuevos solo a
       // los que caben; los demás se quedan sin mirar.
-      const reusadas = reutilizarMiradas(run, busqueda);
+      // Si a este run pasó una consulta suelta del alojamiento (17.3), lo que ya miró tampoco se vuelve a mirar.
+      const reusadas = reutilizarMiradas(run, busqueda) ?? miradasDeUnaConsulta(run, busqueda);
       const solo = reusadas === null ? {} : { solo: [...reusadas.reusadas, ...reusadas.nuevas] };
       const p = await prepararMirar(busqueda, run, { pasadas: 1, fotos: f.bajarFotos, ...solo });
       if (reusadas !== null && reusadas.sinMirar.length > 0)

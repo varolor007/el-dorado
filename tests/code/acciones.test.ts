@@ -117,6 +117,12 @@ const PEDIDO = {
   dates: { check_in: "2027-02-10", check_out: "2027-02-14" },
 };
 
+const PEDIDO_DE_ALOJAMIENTO = {
+  where: { name: "Villa Inventada", country: "ZZ", centre: { lat: 10, lon: 20 } },
+  dates: { check_in: "2027-02-10", check_out: "2027-02-14" },
+  who: { adults: 2, children: [], rooms: 1, passport: "YY", currency: "EUR" },
+};
+
 test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y de dónde sale lo que costaría", () => {
   const claves = ACCIONES.map((a) => a.clave);
   assert.equal(new Set(claves).size, claves.length, "una clave, una acción");
@@ -177,7 +183,7 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     MOTORES.map((m) => [m.clave, m.estado]),
     [
       ["requirements", "built"],
-      ["lodging", "to_build"],
+      ["lodging", "built"],
       ["activities", "to_build"],
     ],
   );
@@ -232,7 +238,7 @@ test("cada acción comprueba lo que dice: suya, su momento, sus campos, con qué
     assert.equal(no(puerta.acciones.comprobar("fly_me_to_the_moon", yo)), "unknown_action");
     assert.equal(
       no(puerta.acciones.comprobar("search_lodging", yo, { pedido: { where: {}, dates: {}, who: {} } })),
-      "not_built",
+      "bad_where",
     );
     assert.equal(
       no(puerta.acciones.comprobar("back_to_version", yo, { viaje: id, pedido: { version: "1" } })),
@@ -300,6 +306,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       close_go_on: { prices: "go_on" },
       guide: {},
       check_requirements: PEDIDO,
+      search_lodging: PEDIDO_DE_ALOJAMIENTO,
       // Lo tuyo (16.5): el conductor no lo hace; espera tu botón, con lo que costaría.
       add_own_lodging: { lodging: "Hotel Tres Estrellas Inventado", ceiling: 100 },
       add_own_flight: { screenshot: 1 },
@@ -328,6 +335,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       "add_own_lodging",
       "add_own_flight",
       "change_route",
+      "search_lodging",
     ]);
     // No se lanzó a nadie, ni se abrió ninguna investigación, ni hay consulta de los requisitos.
     await puerta.esperar();
@@ -339,8 +347,9 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
     const botones = ((espera as Extract<Hecho, { hecho: true }>).respuesta.cuerpo as any).buttons as {
       action: string;
     }[];
-    // Los de este viaje: el de los requisitos no es de ningún viaje.
-    assert.deepEqual(botones.map((b) => b.action).sort(), esperan.filter((c) => c !== "check_requirements").sort());
+    // Los de este viaje: los de los motores sueltos no son de ningún viaje.
+    const sueltos = ["check_requirements", "search_lodging"];
+    assert.deepEqual(botones.map((b) => b.action).sort(), esperan.filter((c) => !sueltos.includes(c)).sort());
   });
 });
 

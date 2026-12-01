@@ -3548,3 +3548,67 @@ select.toque {
 .viaje--consulta .viaje__lugar {
   font-size: 1.6rem;
 }
+
+/* ---------- el motor del alojamiento, suelto (17.3): la lista de dónde dormir, y lo que se quedó fuera */
+.dormir-suelto {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dormir-suelto__uno {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--raya);
+  border-radius: var(--radio-chico);
+  background: var(--papel);
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s var(--suave),
+    background 0.2s var(--suave);
+}
+.dormir-suelto__uno:hover,
+.dormir-suelto__uno:focus-visible {
+  border-color: var(--oro);
+  background: var(--papel-2);
+}
+.dormir-suelto__uno[data-novale="true"] {
+  opacity: 0.72;
+}
+.dormir-suelto__nombre {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dormir-suelto__precio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  font-family: var(--numeros);
+}
+.dormir-suelto__novale {
+  color: var(--ojo);
+}
+.dormir-suelto__fuera summary {
+  cursor: pointer;
+}
+.dormir-suelto__fuera ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

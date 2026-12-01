@@ -128,7 +128,7 @@ function centroDe(t: Omit<Trozo, "id">): Punto {
 }
 
 /** Del centro a una esquina, en metros: el radio del círculo que encierra el trozo. */
-function mediaDiagonal(t: Omit<Trozo, "id">): number {
+export function mediaDiagonal(t: Omit<Trozo, "id">): number {
   const c = centroDe(t);
   const esquinas = [
     { lat: t.norte, lon: longitud(t.este) },

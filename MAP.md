@@ -147,8 +147,16 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   web, lo que pide y lo que manda a la casa (`web/src/lib/requisitos.ts`) y su pieza, con la tabla de los papeles como
   en un viaje (`web/src/piezas/LosRequisitos.tsx`). Se abre en `/plan?engine=requirements` y, una consulta tuya, con
   `&check=<n>`.
-- **El del alojamiento (17.3) y el de las actividades (17.4)**: declarados en `MOTORES` y en `ACCIONES`, sin construir.
-  Cada uno entra con su archivo en `agent/launcher/`, su línea en `motores.ts` y su pieza en la web, sin tocar lo común.
+- **El motor del alojamiento (17.3)**: en la casa, `agent/launcher/alojamiento_suelto.ts` (`MOTOR_DEL_ALOJAMIENTO`, y
+  `buscarParaLaConsulta`, que busca con las fuentes antes de llevar la consulta: `ANTES_DE_LLEVAR`, en `motores.ts`),
+  con su búsqueda en la mesa (`consultas/<dueño>/alojamiento/<n>/`); lo que deja, en `agent/output/alojamiento_suelto.ts`;
+  y lo que miró pasa al run del viaje que pide lo mismo (`de_una_consulta/`, que lee `miradasDeUnaConsulta`, en
+  `agent/launcher/alojamiento.ts`). En la web, lo que pide y lo que manda a la casa
+  (`web/src/lib/alojamiento_suelto.ts`) y su pieza, con la lista y la ficha de cada uno como en un viaje
+  (`web/src/piezas/DondeDormir.tsx`); en el mapa, cada uno con su precio. Se abre en `/plan?engine=lodging`. Sus
+  pruebas, en `tests/code/motor_alojamiento.test.ts`.
+- **El de las actividades (17.4)**: declarado en `MOTORES` y en `ACCIONES`, sin construir. Entra con su archivo en
+  `agent/launcher/`, su línea en `motores.ts` y su pieza en la web, sin tocar lo común.
 
 ## Lo que aún no existe
 

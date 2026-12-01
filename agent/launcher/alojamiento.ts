@@ -127,7 +127,29 @@ export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_
     !r.cambio.every((c) => MIRADA_QUE_SIGUE.includes(c))
   )
     return null;
-  const desde = join(dirname(resolve(run)), String(r.de));
+  // Con uno tuyo, los que no se miraron antes se quedan sin mirar: el cambio es el tuyo, y solo a él se le mira.
+  return copiarLasMiradas(join(dirname(resolve(run)), String(r.de)), run, b, deUnoTuyo ? 0 : nuevos);
+}
+
+/** Dónde deja una consulta suelta del alojamiento (17.3) lo que miró, en el run del viaje al que pasa. */
+export const DE_UNA_CONSULTA = "de_una_consulta";
+
+/**
+ * En un run al que pasó una consulta suelta del alojamiento (17.3): a quien ya miró la consulta y sale ahora entre los
+ * finalistas no se le vuelve a mirar, como en un run que rehace. A los demás se les mira como siempre, todos. Null si
+ * a este run no pasó ninguna.
+ */
+export function miradasDeUnaConsulta(run: string, b: Busqueda): MiradasReusadas | null {
+  const desde = join(run, DE_UNA_CONSULTA);
+  if (!hay(desde, "como_es.json")) return null;
+  return copiarLasMiradas(desde, run, b, Number.POSITIVE_INFINITY);
+}
+
+/**
+ * Copia de otra carpeta con la forma de un run (`desde`) la mirada de cada finalista que ya se miró allí, pasó sus
+ * puertas y miró lo mismo; de los nuevos, los primeros `nuevos` se miran y los demás se quedan sin mirar.
+ */
+function copiarLasMiradas(desde: string, run: string, b: Busqueda, nuevos: number): MiradasReusadas {
   const deAntes = new Map<string, string>();
   const fichasDeAntes = new Map<string, Ficha>();
   if (hay(desde, "como_es.json") && hay(desde, "mirar.json") && hay(desde, "busqueda.json")) {
@@ -140,8 +162,6 @@ export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_
   }
   const hecho: MiradasReusadas = { reusadas: [], nuevas: [], sinMirar: [] };
   const tuyos = new Set(b.finalistas.filter((f) => f.tuyo !== undefined).map((f) => f.alojamiento.id));
-  // Con uno tuyo, los que no se miraron antes se quedan sin mirar: el cambio es el tuyo, y solo a él se le mira.
-  if (deUnoTuyo) nuevos = 0;
   for (const [i, ficha] of b.finalistas.entries()) {
     const id = ficha.alojamiento.id;
     let puesto = deAntes.get(id);
