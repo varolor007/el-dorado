@@ -53,6 +53,7 @@ import {
   BOTONES,
   CAMPOS_DEL_VIAJERO,
   resumenDeLoPedido,
+  TODAS_LAS_BASES,
   type Accion,
   type Campo,
   type Forma,
@@ -102,6 +103,11 @@ export type Hechuras<P> = {
   huellaDe: (p: P) => string | null;
   /** Los nombres de lo que se pide por su identificador (los alojamientos y los sitios del viaje), para el resumen. */
   nombres?: (p: P) => Readonly<Record<string, string>>;
+  /**
+   * Las bases del viaje de la acción, en su orden, con su nombre sacado del viaje (15.7): vacío en un viaje de una
+   * base o sin viaje. Con ellas, la que es de una base (`deUnaBase`) la lleva y se comprueba.
+   */
+  bases?: (p: P) => readonly { id: string; nombre: string }[];
 };
 
 /** Lo que vuelve de pedir una acción por el camino. */
@@ -163,6 +169,16 @@ export type Camino<P> = {
 };
 
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** La base de una acción de una base, ya comprobada: una de la lista del viaje, o todas; y cuántas tiene el viaje. */
+type BaseDeLaAccion = { todas: true; de: number } | { todas: false; de: number; id: string; nombre: string };
+
+/**
+ * Lo que el botón dice de las bases (15.7): la única que se toca, por su nombre, y cuántas tiene el viaje (las demás
+ * no se tocan); o que es en todas. Nada en un viaje de una base.
+ */
+const lasBasesDeCara = (b: BaseDeLaAccion | null): Record<string, unknown> =>
+  b === null ? {} : { bases: b.todas ? { of: b.de, all: true } : { of: b.de, only: { id: b.id, name: b.nombre } } };
 
 function deLaForma(v: unknown, forma: Forma): boolean {
   switch (forma) {
@@ -324,11 +340,36 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
     const p = h.peticion(a, quien, viaje, pedido);
     try {
       h.comprobar(a, p);
+      laBaseQueVale(a, p, pedido);
     } catch (error) {
       if (error instanceof FalloDeAccion) return { por: error.message, estado: error.estado, mas: error.mas };
       throw error;
     }
     return { a, p };
+  }
+
+  /**
+   * Con varias bases, la base de lo que es de una base (15.7): de la lista del viaje, nunca texto libre. Sin ella no
+   * se hace y se dice que falta, con las bases por su id y su nombre para preguntar cuál (no se adivina ni se lanza en
+   * todas); con una que no es del viaje, `bad_base`. Todas a la vez solo donde la fila lo deja. En un viaje de una base
+   * no se dice ninguna. Lo que no es de una base no se mira. Devuelve la base, o null.
+   */
+  function laBaseQueVale(a: Accion, p: P, pedido: Record<string, unknown>): BaseDeLaAccion | null {
+    const dicha = pedido.base;
+    if (h.bases === undefined || !a.pide.some((c) => c.campo === "base")) return null;
+    const bases = h.bases(p);
+    if (dicha === undefined || dicha === null) {
+      if (a.deUnaBase === undefined || bases.length <= 1) return null;
+      throw new FalloDeAccion(400, "base_needed", {
+        field: "base",
+        candidates: bases.map((b) => ({ id: b.id, name: b.nombre })),
+      });
+    }
+    if (bases.length > 1 && dicha === TODAS_LAS_BASES && a.deUnaBase === "una_o_todas")
+      return { todas: true, de: bases.length };
+    const base = bases.length > 1 ? bases.find((b) => b.id === dicha) : undefined;
+    if (base === undefined) throw new FalloDeAccion(400, "bad_base", { field: "base" });
+    return { todas: false, de: bases.length, id: base.id, nombre: base.nombre };
   }
 
   const rechazo = (clave: string, error: unknown): Hecho => {
@@ -375,9 +416,12 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
       }
       let huella: string | null;
       let nombres: Readonly<Record<string, string>>;
+      let base: BaseDeLaAccion | null;
       try {
         huella = h.huellaDe(p);
-        nombres = h.nombres?.(p) ?? {};
+        base = laBaseQueVale(a, p, soloLoSuyo(a, objeto(donde.pedido) ? donde.pedido : {}));
+        // La base, por su nombre sacado del viaje.
+        nombres = { ...(h.nombres?.(p) ?? {}), ...(base !== null && !base.todas ? { [base.id]: base.nombre } : {}) };
       } catch (error) {
         return rechazo(a.clave, error);
       }
@@ -395,7 +439,13 @@ export function caminoDeLasAcciones<P>(h: Hechuras<P>): Camino<P> {
         resumen: resumenDeLoPedido(a, pedido, nombres),
         huella,
         // Lo que no gasta lo dice: un cambio que no rehace a ningún asiento, o una acción que nunca gasta.
-        impacto: { action: clave, spends: imp.gasta, cost_from: a.gasta === "never" ? null : a.coste, ...imp.impacto },
+        impacto: {
+          action: clave,
+          spends: imp.gasta,
+          cost_from: a.gasta === "never" ? null : a.coste,
+          ...imp.impacto,
+          ...lasBasesDeCara(base),
+        },
         cuando: ahora.toISOString(),
         caduca: new Date(ahora.getTime() + BOTONES.minutos * 60_000).toISOString(),
       };

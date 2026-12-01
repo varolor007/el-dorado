@@ -28,6 +28,11 @@ traveller: be quick and short.
   whether it stopped and what was understood), `waiting.json` (what the trip waits for from the traveller, by key, and
   the buttons that wait for them, each with its impact) and, when there is a version, `pieces.json` (the state of each
   piece, each stop and each price).
+- Only when the trip has several bases: `bases.json`. A trip of several bases sleeps in several places, one after
+  the other: each base has its own nights, its own areas and its own place to stay. Each base comes with its `id`,
+  its `name`, its dates (`check_in`, `check_out`), its `nights`, its place to stay in the way chosen (`lodging`, by
+  its id and name) and the ids of all the places to stay that belong to it (`lodgings`). Changing the place to stay
+  of one base does not touch the others. A trip without this file has one base.
 - Only on a pass the house returned to you: `returned.json` (your delivery and what was wrong with it) and, when your
   actions were already handled, `done.json` (what the house did with each one).
 

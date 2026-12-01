@@ -72,7 +72,7 @@ export function TuAlojamiento(x: Props) {
       <DormirAqui {...x} />
       <TusGustos {...x} />
       <BuscarOtraVez {...x} />
-      <UnoTuyo t={x.t} idioma={x.idioma} id={x.id} />
+      <UnoTuyo t={x.t} idioma={x.idioma} id={x.id} viaje={x.viaje} />
       <Preguntar {...x} />
     </>
   );
@@ -346,7 +346,7 @@ function BuscarOtraVez({ t, idioma, id, viaje, a, gustos }: Props) {
       </div>
       <label className="buscar__campo buscar__campo--ancho">
         <span className="rotulo">
-          {m.tope} ({m.enMoneda(a.precio.moneda)})
+          {base === null ? m.tope : m.topeDeLaBase(base.nombre)} ({m.enMoneda(a.precio.moneda)})
         </span>
         <input
           className="campo"

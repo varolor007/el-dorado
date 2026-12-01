@@ -371,6 +371,23 @@ export function costeDelBoton(impacto: Record<string, unknown>): CosteDelBoton {
   return { como: "suelto", usd: usdQueVale(impacto.usd) };
 }
 
+/** De qué bases es lo que espera tu botón, en un viaje de varias: la única que cambia, por su nombre, o todas. */
+export type BasesDelBoton = { de: number; sola: { id: string; nombre: string } } | { de: number; todas: true };
+
+/**
+ * Lo que dice el botón de las bases (arreglo del bloque 15): la casa deja `bases` en el impacto de lo que es de una
+ * base, con cuántas tiene el viaje y la única que se toca (`only`, por su id y su nombre) o que es en todas (`all`).
+ * Null si no lo lleva (un viaje de una base) o no tiene su forma.
+ */
+export function basesDelBoton(impacto: Record<string, unknown>): BasesDelBoton | null {
+  const b = impacto.bases;
+  if (!objeto(b) || typeof b.of !== "number" || !Number.isInteger(b.of) || b.of < 2) return null;
+  if (b.all === true) return { de: b.of, todas: true };
+  const o = b.only;
+  if (!objeto(o) || !texto(o.id) || !texto(o.name)) return null;
+  return { de: b.of, sola: { id: o.id, nombre: o.name } };
+}
+
 /**
  * Lo que se manda al leer la captura de tu vuelo: su número y para cuántos es el precio si lo has dicho tú. Sin nada
  * elegido, nada: si la captura no lo dice, la casa contesta que no lo sabe, y lo dices (1-dic).

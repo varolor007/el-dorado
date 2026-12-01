@@ -30,6 +30,11 @@ export type PedidoDeAlojamiento = {
    */
   base?: string | null;
   /**
+   * Con varias bases, en todas a la vez (arreglo del bloque 15): solo otros mínimos o tus gustos, que valen en cada
+   * base; una zona o un tope son de una base. Solo lo pide el viajero con sus palabras.
+   */
+  todas?: true;
+  /**
    * Con varias bases: lo pedido en cada base que sigue valiendo, por su id, con lo de `base` dentro. Lo junta la casa
    * con lo de las versiones de antes (`conLoPedidoDeAntes`), y lo lee la búsqueda de cada base.
    */
@@ -117,18 +122,39 @@ export function comprobarPedido(
 }
 
 /**
+ * Lo pedido en todas las bases a la vez (arreglo del bloque 15): otros mínimos o tus gustos, que valen en cada base.
+ * Una zona o un tope son de una base, y no valen aquí. Lo que no vale lanza `PedidoQueNoVale` con su campo.
+ */
+export function comprobarPedidoEnTodas(crudo: unknown): PedidoDeAlojamiento {
+  if (!objeto(crudo)) throw new PedidoQueNoVale("search");
+  for (const campo of ["zone", "max_price"]) if (crudo[campo] != null) throw new PedidoQueNoVale(campo);
+  const { base: _base, ...resto } = crudo;
+  const p = comprobarPedido(resto, { lat: 0, lon: 0 });
+  return { ...p, todas: true };
+}
+
+/**
  * Lo pedido desde la ficha en un viaje de varias bases, con lo de antes (15.7): lo que se pide ahora para su base
  * pisa lo que se pidió antes para ella, y lo de las demás bases sigue. Los gustos son del viaje entero: los de ahora,
- * como en un viaje de una base. Sin base (solo tus gustos), lo de cada base sigue tal cual. En un viaje de una base,
- * lo pedido tal cual.
+ * como en un viaje de una base. Sin base (solo tus gustos), lo de cada base sigue tal cual. En todas a la vez (sus
+ * `ids`), sus mínimos en cada una, con la zona y el tope que cada una tenía. En un viaje de una base, lo pedido tal
+ * cual.
  */
 export function conLoPedidoDeAntes(
   ahora: PedidoDeAlojamiento,
   antes: PedidoDeAlojamiento | null,
   variasBases: boolean,
+  ids: readonly string[] = [],
 ): PedidoDeAlojamiento {
   if (!variasBases) return ahora;
   const porBase: Record<string, LoPedidoDeUnaBase> = { ...(antes?.porBase ?? {}) };
+  if (ahora.todas === true && ahora.minimums !== null)
+    for (const id of ids)
+      porBase[id] = {
+        zone: porBase[id]?.zone ?? null,
+        minimums: ahora.minimums,
+        max_price: porBase[id]?.max_price ?? null,
+      };
   if (ahora.base != null)
     porBase[ahora.base] = { zone: ahora.zone, minimums: ahora.minimums, max_price: ahora.max_price };
   return { zone: null, minimums: null, max_price: null, tastes: ahora.tastes, base: ahora.base ?? null, porBase };
