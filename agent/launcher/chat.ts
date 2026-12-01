@@ -36,6 +36,7 @@ import {
 } from "../gates/puerta_chat.ts";
 import { numerosDe } from "../gates/textos.ts";
 import { FalloDeAccion, paraElConductor, type Camino, type Hecho, type Quien } from "./acciones.ts";
+import { accionDe } from "../data/acciones.ts";
 import { recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { lanzarConOtraLlamada } from "./llamadas.ts";
 import { guardarJson } from "./mesa.ts";
@@ -68,6 +69,8 @@ export type AccionDeCara = {
   state: "done" | "refused" | "your_button";
   why: string | null;
   button: { id: string; impact: Record<string, unknown>; expires: string } | null;
+  /** Entre qué se puede elegir, si no se hizo porque había varios (16.6): el id y el nombre de cada uno. */
+  options?: { id: string; name: string }[];
 };
 
 export type Respuesta = { text: string | null; keys: ClaveDelChat[]; actions: AccionDeCara[]; cuando: string };
@@ -219,7 +222,12 @@ function loHablado(chat: string, antesDe: number): unknown[] {
         who: "you",
         shown: r.text,
         keys: r.keys,
-        actions: r.actions.map((a) => ({ key: a.key, state: a.state, why: a.why })),
+        actions: r.actions.map((a) => ({
+          key: a.key,
+          state: a.state,
+          why: a.why,
+          ...(a.options === undefined ? {} : { options: a.options }),
+        })),
       });
   }
   return mensajes.slice(-CHAT.habladoQueVe);
@@ -283,7 +291,35 @@ function deCara(key: string, h: Hecho): AccionDeCara {
       why: null,
       button: { id: h.espera.button, impact: h.espera.impact, expires: h.espera.expires },
     };
-  return { key, state: "refused", why: h.por, button: null };
+  const candidatos = "mas" in h ? h.mas.candidates : undefined;
+  const opciones = Array.isArray(candidatos)
+    ? candidatos.flatMap((c: unknown) =>
+        typeof c === "object" &&
+        c !== null &&
+        typeof (c as { id?: unknown }).id === "string" &&
+        typeof (c as { name?: unknown }).name === "string"
+          ? [{ id: (c as { id: string }).id.slice(0, 80), name: (c as { name: string }).name.slice(0, 80) }]
+          : [],
+      )
+    : [];
+  return { key, state: "refused", why: h.por, button: null, ...(opciones.length > 0 ? { options: opciones } : {}) };
+}
+
+/** Sin mayúsculas ni espacios de más: para mirar si unas palabras están tal cual en lo que escribió el viajero. */
+const llano = (t: string): string => t.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Si lo que el conductor pone como palabras del viajero (el campo `cita` de la acción, 16.6) está tal cual en lo que
+ * escribió en este mensaje. Si no, la acción no se hace: la cita tiene que ser suya.
+ */
+export function esSuCita(dicho: string, a: { key: string; fields?: unknown }): boolean {
+  const cita = accionDe(a.key)?.cita;
+  if (cita === undefined) return true;
+  const campos = typeof a.fields === "object" && a.fields !== null ? (a.fields as Record<string, unknown>) : {};
+  const v = campos[cita];
+  if (typeof v !== "string") return true;
+  const suya = llano(v);
+  return suya !== "" && llano(dicho).includes(suya);
 }
 
 /** El texto de todo el material de un puesto, tal cual: de ahí salen los números y los enlaces que puede decir. */
@@ -399,7 +435,9 @@ export async function llevarMensaje(
   for (const a of v.acciones as AccionPedida[]) {
     let h: Hecho;
     try {
-      h = await acciones.hacer(a.key, quien, { viaje: p.viaje, pedido: a.fields });
+      h = esSuCita(p.dicho, a)
+        ? await acciones.hacer(a.key, quien, { viaje: p.viaje, pedido: a.fields })
+        : { hecho: false, clave: a.key, por: "not_your_words", estado: 400, mas: {} };
     } catch {
       h = { hecho: false, clave: a.key, por: "house", estado: 500, mas: {} };
     }

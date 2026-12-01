@@ -404,7 +404,7 @@ test("una parada dice cuántas veces se intentó arreglar, sin nombres de asient
   }
 });
 
-test("un botón se ofrece solo si vale: pulsado, caducado o ya usado lo dice; sin la lista de la casa, por su hora", () => {
+test("un botón se ofrece solo si vale: pulsado, caducado o ya usado lo dice; sin la lista, por su hora", () => {
   const b = { id: "abc123", impact: {}, expires: "2031-01-02T10:30:00Z" };
   const ahora = Date.parse("2031-01-02T10:10:00Z");
   assert.equal(comoEstaElBoton(b, ahora, new Set(["abc123"]), false), "vale");

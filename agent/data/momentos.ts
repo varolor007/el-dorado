@@ -100,6 +100,8 @@ export const CLASES_DE_CAMBIO = [
   "flight",
   "new_country",
   "tickets",
+  "route",
+  "sight",
 ] as const;
 export type ClaseDeCambio = (typeof CLASES_DE_CAMBIO)[number];
 
@@ -186,6 +188,12 @@ export const CAMBIOS: Record<ClaseDeCambio, { pasos: IdDePaso[]; quizas: IdDePas
   // Mirar las entradas de unos sitios que no se miraron, con tu botón (14.7): el de las entradas, solo para ellos; lo
   // demás de las entradas se queda como estaba. Los días se vuelven a repartir con sus horarios, y la cuenta.
   tickets: { pasos: ["tickets"], quizas: [] },
+  // La ruta con un mensaje tuyo (16.6): la ruta otra vez, con lo que dijiste, y lo que sale de ella (por `LEE`). Los
+  // sitios de los datos abiertos, los papeles y el calendario no: es el mismo destino y las mismas fechas.
+  route: { pasos: ["route"], quizas: [] },
+  // Un sitio tuyo que no estaba entre tus paradas (16.6): los días otra vez, con él, en código. Sus entradas no se
+  // miran solas: se miran con tu botón, como lo que añades (14.7).
+  sight: { pasos: ["days"], quizas: [] },
 };
 
 /**

@@ -141,15 +141,16 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     "research_progress",
     "spent",
     "waiting_for_you",
+    // La ruta y los sitios, con un mensaje (16.6).
+    "change_route",
+    "add_sight",
+    "remove_sight",
   ])
     assert.equal(accionDe(clave)?.estado, "built", clave);
-  // Lo de 16.5 y 16.6, con su hueco y su punto.
+  // Lo de 16.5, con su hueco y su punto.
   for (const [clave, punto] of [
     ["add_own_lodging", "16.5"],
     ["add_own_flight", "16.5"],
-    ["change_route", "16.6"],
-    ["add_sight", "16.6"],
-    ["remove_sight", "16.6"],
   ])
     assert.deepEqual([accionDe(clave)?.estado, accionDe(clave)?.punto], ["to_build", punto], clave);
   for (const a of ACCIONES) {
@@ -226,7 +227,10 @@ test("cada acción comprueba lo que dice: suya, su momento, sus campos, con qué
     const yo = quien(ana);
     const no = (h: ReturnType<Puerta["acciones"]["comprobar"]>): string => (h.vale ? "vale" : h.por);
     assert.equal(no(puerta.acciones.comprobar("fly_me_to_the_moon", yo)), "unknown_action");
-    assert.equal(no(puerta.acciones.comprobar("change_route", yo, { viaje: id, pedido: { said: "x" } })), "not_built");
+    assert.equal(
+      no(puerta.acciones.comprobar("search_lodging", yo, { pedido: { where: {}, dates: {}, who: {} } })),
+      "not_built",
+    );
     assert.equal(
       no(puerta.acciones.comprobar("back_to_version", yo, { viaje: id, pedido: { version: "1" } })),
       "bad_request",
@@ -286,6 +290,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       choose_transport: { search: 1, option: "x" },
       // El botón y el techo que pone quien pide no valen: son del viajero.
       day_message: { said: "more markets", day: null, go: true, ceiling: 100 },
+      change_route: { said: "not the castle, please", go: true, ceiling: 100 },
       // Con todas las entradas ya miradas, no hay nada que mirar: se dice por su clave, y tampoco se hace.
       look_tickets: { go: true },
       close: {},
@@ -314,6 +319,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       "day_message",
       "close",
       "check_requirements",
+      "change_route",
     ]);
     // No se lanzó a nadie, ni se abrió ninguna investigación, ni hay consulta de los requisitos.
     await puerta.esperar();

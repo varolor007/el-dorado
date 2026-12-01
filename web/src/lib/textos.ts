@@ -1185,6 +1185,8 @@ const en = {
       flight: "other tickets for the same days",
       new_country: "a new country on the way",
       tickets: "the tickets of the stops not looked at yet",
+      route: "the route, with your words",
+      sight: "a place you added",
     } as Record<string, string>,
     piezas: {
       lodging: "where you sleep",
@@ -1687,12 +1689,20 @@ const en = {
               stale_button: "Your trip has changed since. Ask again to see what it would do now.",
               go_ahead_needed: "It needs your go-ahead first.",
               key_rejected: "Your AI key was not accepted. Check it in your key.",
+              several_sights: "There are several places with that name: say which one.",
+              no_such_sight: "That place is not in the open data near your destination.",
+              not_in_your_trip: "That place is not one of the stops of your trip.",
+              not_your_words: "Say it in your own words, in your message, and it will be done.",
+              bad_sight: "That is not the name of a place.",
+              long_sight: "That name is too long.",
+              bad_day: "That day is not one of your trip.",
+              bad_choice: "With that, your days would not fit.",
             } as Record<string, string>
-          )[
-            clave !== null && clave.startsWith("bad_") && clave !== "bad_ceiling" && clave !== "bad_version"
-              ? "bad_request"
-              : (clave ?? "")
-          ]) ?? "The house did not allow it right now.",
+          )[clave ?? ""]) ??
+      // Una clave de un campo que no vale, sin frase propia, como la de algo que no vale.
+      (clave !== null && clave.startsWith("bad_")
+        ? "Something in what was asked is not valid."
+        : "The house did not allow it right now."),
     claves: {
       // Las que manda la casa del chat (`CLAVES_DEL_CHAT`, en `agent/data/chat.ts`); una prueba mira que estén todas.
       words_not_shown: "What El Dorado wrote did not pass its check, so it is not shown. What it did is below.",
@@ -2804,6 +2814,8 @@ const es: Textos = {
       flight: "otros billetes para los mismos días",
       new_country: "un país nuevo en el camino",
       tickets: "las entradas de las paradas aún sin mirar",
+      route: "la ruta, con tus palabras",
+      sight: "un sitio que has añadido",
     },
     piezas: {
       lodging: "dónde duermes",
@@ -3293,12 +3305,19 @@ const es: Textos = {
               stale_button: "Tu viaje ha cambiado desde entonces. Vuelve a pedirlo para ver lo que haría ahora.",
               go_ahead_needed: "Antes hace falta tu adelante.",
               key_rejected: "Tu clave de IA no se aceptó. Mírala en tu clave.",
+              several_sights: "Hay varios sitios con ese nombre: di cuál.",
+              no_such_sight: "Ese sitio no está en los datos abiertos cerca de tu destino.",
+              not_in_your_trip: "Ese sitio no es una de las paradas de tu viaje.",
+              not_your_words: "Dilo con tus palabras, en tu mensaje, y se hace.",
+              bad_sight: "Eso no es el nombre de un sitio.",
+              long_sight: "Ese nombre es demasiado largo.",
+              bad_day: "Ese día no es de tu viaje.",
+              bad_choice: "Con eso, tus días no cabrían.",
             } as Record<string, string>
-          )[
-            clave !== null && clave.startsWith("bad_") && clave !== "bad_ceiling" && clave !== "bad_version"
-              ? "bad_request"
-              : (clave ?? "")
-          ]) ?? "La casa no lo ha dejado hacer ahora.",
+          )[clave ?? ""]) ??
+      (clave !== null && clave.startsWith("bad_")
+        ? "Algo de lo pedido no vale."
+        : "La casa no lo ha dejado hacer ahora."),
     claves: {
       words_not_shown: "Lo que escribió El Dorado no pasó su comprobación, así que no se enseña. Lo que hizo, debajo.",
       language_not_shown: "El Dorado todavía no puede enseñar sus palabras en este idioma. Lo que hizo, debajo.",

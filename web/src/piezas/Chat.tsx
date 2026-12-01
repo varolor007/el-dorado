@@ -119,6 +119,10 @@ function LaAccion({
           <span className="rotulo">{c.rechazada}</span>
           <span>{nombre}</span>
           <span className="suave chat__porque">{c.porQue(a.why)}</span>
+          {/* Si había varios con el mismo nombre (16.6): cuáles, para que digas uno. */}
+          {a.options !== undefined && a.options.length > 0 && (
+            <span className="suave chat__porque">{a.options.map((o) => o.name).join(", ")}</span>
+          )}
         </span>
       </div>
     );

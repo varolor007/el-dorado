@@ -109,6 +109,11 @@ export type Accion = {
   punto?: string;
   /** Por dónde la pide hoy la web, si la pide: el método y la ruta de la puerta. */
   ruta?: string;
+  /**
+   * El campo de lo pedido que son las palabras del viajero (16.6): pedido por el conductor, tiene que estar tal cual en
+   * lo que escribió en ese mensaje. Así la cita es suya, y no lo que el conductor diga que dijo.
+   */
+  cita?: string;
 };
 
 const TECHO: Campo = {
@@ -813,47 +818,72 @@ export const ACCIONES: readonly Accion[] = [
     estado: "to_build",
     punto: "16.5",
   },
+  // La ruta y los sitios, con un mensaje (16.6): construidas.
   {
     clave: "change_route",
-    que: "Change the route with a message (a place to skip, another to pass through); redo only what stops being valid",
+    que: "Change the route with the traveller's words (a place to skip, one to sleep in); redo what stops being valid",
     necesita: "trip",
-    pide: [{ campo: "said", forma: "text", obligatorio: true, que: "The traveller's words" }, TECHO],
+    pide: [
+      {
+        campo: "said",
+        forma: "text",
+        obligatorio: true,
+        que: "The traveller's words about the route, as they wrote them",
+      },
+      TECHO,
+    ],
     momentos: CON_VERSION,
     comprueba: [...QUE_GASTA, "daily_cap", "fields"],
     gasta: "always",
     coste: "impact",
-    deja: "A new version with the route redone",
+    boton: "go",
+    deja: "A new version with the route redone, and what comes out of it; the open data sights and the papers stay",
     lee: false,
-    estado: "to_build",
-    punto: "16.6",
+    estado: "built",
+    ruta: "POST /viajes/<id>/ruta",
+    cita: "said",
   },
   {
     clave: "add_sight",
-    que: "Add a sight the traveller has seen, from any screen",
+    que: "Add a sight the traveller has seen, by its name, to their days; free. Several with that name: they choose",
     necesita: "trip",
-    pide: [{ campo: "sight", forma: "text", obligatorio: true, que: "The sight" }, TECHO],
-    momentos: CON_VERSION,
-    comprueba: [...QUE_GASTA, "fields"],
-    gasta: "per_impact",
-    coste: "impact",
-    deja: "A new version with the sight",
+    pide: [
+      {
+        campo: "sight",
+        forma: "text",
+        obligatorio: true,
+        que: "The name of the sight, or its id to choose among several",
+      },
+      {
+        campo: "day",
+        forma: "integer",
+        obligatorio: false,
+        nulo: true,
+        que: "Which day, from 0; none is the best one",
+      },
+    ],
+    momentos: EN_EL_MAPA,
+    comprueba: [...DE_UN_VIAJE, "daily_cap", "fields"],
+    gasta: "never",
+    coste: null,
+    deja: "The sight in the traveller's days, chosen by them; its tickets are looked at with their button",
     lee: false,
-    estado: "to_build",
-    punto: "16.6",
+    estado: "built",
+    ruta: "POST /viajes/<id>/sitios",
   },
   {
     clave: "remove_sight",
-    que: "Remove a sight of the trip, from any screen",
+    que: "Remove a sight from the traveller's days, by its name or id; free, and it does not come back on its own",
     necesita: "trip",
-    pide: [{ campo: "sight", forma: "text", obligatorio: true, que: "The id of the sight" }, TECHO],
-    momentos: CON_VERSION,
-    comprueba: [...QUE_GASTA, "fields"],
-    gasta: "per_impact",
-    coste: "impact",
-    deja: "A new version without the sight",
+    pide: [{ campo: "sight", forma: "text", obligatorio: true, que: "The name or the id of one of the trip's sights" }],
+    momentos: EN_EL_MAPA,
+    comprueba: [...DE_UN_VIAJE, "fields"],
+    gasta: "never",
+    coste: null,
+    deja: "The sight out of the traveller's days, as removed by them",
     lee: false,
-    estado: "to_build",
-    punto: "16.6",
+    estado: "built",
+    ruta: "POST /viajes/<id>/sitios/quitar",
   },
   // Los dos motores por construir, cada uno con su acción suelta.
   {

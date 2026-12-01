@@ -14,6 +14,15 @@ import type { Textos } from "../lib/textos.ts";
 
 type Comun = { t: Textos; idioma: string };
 
+/** Unos nombres en una lista, como se dice en cada idioma: «A, B y C». */
+function enLista(nombres: string[], idioma: string): string {
+  try {
+    return new Intl.ListFormat(idioma, { style: "long", type: "conjunction" }).format(nombres);
+  } catch {
+    return nombres.join(", ");
+  }
+}
+
 /** Un gasto de IA, con sus céntimos: suele ser de unos pocos dólares o menos. */
 const conCentimos = (usd: number, moneda: string, idioma: string): string =>
   new Intl.NumberFormat(idioma, { style: "currency", currency: moneda, maximumFractionDigits: 2 }).format(usd);
@@ -73,10 +82,12 @@ export function TusVersiones({ t, idioma, id, versiones }: Comun & { id: string;
  */
 export function TuCambioParado({
   t,
+  idioma,
   id,
   cambio,
   sePuede,
-}: Comun & { id: string; cambio: { run: number; changes: string[] }; sePuede: boolean }) {
+  bases = null,
+}: Comun & { id: string; cambio: { run: number; changes: string[] }; sePuede: boolean; bases?: string[] | null }) {
   const clave = `eldorado:cambio-parado:${id}:${cambio.run}`;
   const [dejado, setDejado] = useState(true);
   const [mandando, setMandando] = useState(false);
@@ -111,8 +122,20 @@ export function TuCambioParado({
     <div className="grupo cambio-parado" role="status">
       <h2 className="titulo">{m.parado.titulo}</h2>
       <p className="suave">{m.parado.texto(cambio.changes.map((c) => m.cambios[c] ?? c).join(", "))}</p>
+      {/* Un cambio que lleva a varias bases (16.6): se dice como siempre, y se ofrece dormir en un solo sitio. */}
+      {bases !== null && bases.length > 1 && (
+        <>
+          <p>{t.casa.variasBases(bases.length, enLista(bases, idioma))}</p>
+          <p className="suave">{t.casa.unSitioTexto}</p>
+        </>
+      )}
       <p className="dato">{sePuede ? m.parado.gasta : m.parado.otraVezNo}</p>
       <div className="pie-columna">
+        {bases !== null && bases.length > 1 && (
+          <a className="boton boton--ancho" href={`/plan?trip=${id}&at=change&one_place=1&lang=${idioma}`}>
+            {t.casa.salidas.one_place}
+          </a>
+        )}
         {sePuede && (
           <button type="button" className="boton boton--ancho" disabled={mandando} onClick={() => void otraVez()}>
             {mandando ? m.parado.mandando : m.parado.otraVez}

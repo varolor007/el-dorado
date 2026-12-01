@@ -68,7 +68,14 @@ export function pantallaDelPlan(p: EnElPlan): { at: ClaveDePantalla; ref: string
 
 export type EstadoDeAccion = "done" | "refused" | "your_button";
 export type BotonDelChat = { id: string; impact: Record<string, unknown>; expires: string };
-export type AccionDelChat = { key: string; state: EstadoDeAccion; why: string | null; button: BotonDelChat | null };
+export type AccionDelChat = {
+  key: string;
+  state: EstadoDeAccion;
+  why: string | null;
+  button: BotonDelChat | null;
+  /** Entre qué se puede elegir, si no se hizo porque había varios con el mismo nombre (16.6). */
+  options?: { id: string; name: string }[];
+};
 export type Mensaje = {
   n: number;
   who: "you" | "dorado";
@@ -98,7 +105,19 @@ function accionQueVale(x: unknown): AccionDelChat | null {
   const b = x.button;
   if (objeto(b) && texto(b.id) && ID.test(b.id) && texto(b.expires) && !Number.isNaN(Date.parse(b.expires)))
     button = { id: b.id, impact: objeto(b.impact) ? b.impact : {}, expires: b.expires };
-  return { key: x.key, state: x.state as EstadoDeAccion, why: texto(x.why) ? x.why : null, button };
+  const options = Array.isArray(x.options)
+    ? x.options
+        .filter((o): o is { id: string; name: string } => objeto(o) && texto(o.id) && texto(o.name))
+        .slice(0, 5)
+        .map((o) => ({ id: o.id.slice(0, 80), name: o.name.slice(0, 80) }))
+    : [];
+  return {
+    key: x.key,
+    state: x.state as EstadoDeAccion,
+    why: texto(x.why) ? x.why : null,
+    button,
+    ...(options.length > 0 ? { options } : {}),
+  };
 }
 
 function mensajeQueVale(x: unknown): Mensaje | null {
