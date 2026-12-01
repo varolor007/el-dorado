@@ -120,7 +120,8 @@ export function admitida(metodo: string, partes: string[]): "ok" | "not_found" |
 
 /**
  * Quién pide, resumido: la primera dirección de `x-forwarded-for` (la que pone el servidor de la web delante),
- * mezclada con la llave para que no se pueda deshacer. Sin dirección, nadie: solo cuenta el tope de toda la casa.
+ * mezclada con la llave para que no se pueda deshacer. Sin dirección, nadie: solo cuenta el tope de toda la casa;
+ * al abrir un viaje compartido, la casa lo cuenta como un cliente sin nombre, con su mismo freno.
  */
 export function clienteDe(direccion: string | null | undefined, llave: string): string | null {
   const primera = (direccion ?? "").split(",")[0].trim();

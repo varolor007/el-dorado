@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DIAS_DE_UN_ENLACE, LO_QUE_NO_SALE, LO_QUE_SALE } from "../../agent/data/compartir.ts";
 import { ACCIONES } from "../../agent/data/acciones.ts";
+import { FRENOS_DE_LA_PUERTA } from "../../agent/data/frenos.ts";
 import { AVISOS } from "../../agent/data/palabras.ts";
 import { sesionDe } from "../../agent/launcher/cuentas.ts";
 import {
@@ -30,6 +31,7 @@ import {
 } from "../../agent/launcher/puerta_a_la_web.ts";
 import { fotoCompartida, type Compartido } from "../../agent/output/compartido.ts";
 import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
+import type { Elecciones } from "../../agent/scripts/elecciones.ts";
 import { repartirPorBases } from "../../web/src/lib/bases.ts";
 import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
 import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
@@ -359,6 +361,29 @@ test("la foto se arma campo a campo: un campo nuevo del viaje no sale aunque lo 
   assert.ok(LO_QUE_SALE.length > 5 && LO_QUE_NO_SALE.length > 5);
 });
 
+test("un alojamiento tuyo o tu vuelo de una captura, si son lo elegido, salen sin su marca ni su captura", () => {
+  const v = viajeConSecretos();
+  const deCaptura = { ...structuredClone(v.transportes[0]), id: "t-de-tu-captura", tuyo: { cuando: "2027-01-01" } };
+  v.transportes.push(deCaptura);
+  const tuyo = v.alojamientos[0];
+  const elecciones = { way: null, lodging: tuyo.id, transport: deCaptura.id, pace: null } as unknown as Elecciones;
+  const c = fotoCompartida(v, elecciones, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  // La pieza elegida sale: quien viaja contigo tiene que ver dónde se duerme y cómo se llega.
+  assert.equal(c.elegido.alojamiento, tuyo.id);
+  assert.equal(c.elegido.transporte, deCaptura.id);
+  assert.ok(c.viaje.alojamientos.some((a) => a.id === tuyo.id));
+  assert.ok(c.viaje.transportes.some((t) => t.id === deCaptura.id));
+  // Lo que no sale es la marca de tuyo, lo que no cumple, ni nada de la captura.
+  const texto = JSON.stringify(c);
+  assert.ok(!texto.includes('"tuyo"'));
+  assert.ok(!texto.includes('"noCumple"'));
+  assert.ok(!texto.includes(CITA));
+  // Y la lista de lo que no sale lo dice así: la marca y la captura, no la pieza elegida.
+  const dice = LO_QUE_NO_SALE.find((x) => x.includes("screenshot"));
+  assert.ok(dice !== undefined && /mark/.test(dice) && /chosen/.test(dice), dice);
+});
+
 test("lo que eligió el dueño va en la foto, solo con lo que es del viaje y sin sus gustos", () => {
   const v = viajeInventado();
   const c = fotoCompartida(
@@ -462,6 +487,121 @@ test("un viaje a medias, o sin mapa todavía, se dice y no se enseña nada más"
   });
 });
 
+test("cada hoja de la foto pasa por su forma: un objeto donde iba un texto o un número no sale nunca", () => {
+  // El viaje de una base, con todo lo que puede llevar puesto; y el de varias bases, como es.
+  const una = structuredClone(viajeInventado()) as Viaje & Record<string, unknown>;
+  const primera = una.paradas[0];
+  primera.mejorHora = "morning";
+  primera.reservar = true;
+  Object.assign(una.alojamientos[0], { zona: "Centro", andando: 12, aPie: true, puntos: 8.1 });
+  una.zonasDeLaRuta = [{ id: "z1", nombre: "Centro" }];
+  una.caminos = {
+    fuente: "inventada",
+    visto: "2026-11-23T10:00:00.000Z",
+    caminos: [{ de: primera.punto, a: una.paradas[1].punto, aPie: { metros: 800, minutos: 10 } }],
+  };
+  una.entradas = {
+    sitios: [
+      {
+        parada: primera.id,
+        precios: null,
+        horarios: [
+          {
+            desde: "2027-01-01",
+            hasta: "2027-12-31",
+            franjas: [{ dias: ["mon", "tue"], abre: "09:00", cierra: "18:00" }],
+            cierra: ["2027-02-13"],
+            fuente: { url: "https://horarios.example/", visto: "2026-11-23" },
+          },
+        ],
+        reservar: null,
+        web: null,
+        mirado: true,
+      },
+    ],
+    falta: null,
+  };
+  una.cierre = {
+    cuando: "2027-01-02T10:00:00.000Z",
+    manera: "cheapest",
+    moneda: "EUR",
+    total: { antes: 400, hoy: 410 },
+  } as unknown as Viaje["cierre"];
+  const elecciones = {
+    way: "cheapest",
+    lodging: una.alojamientos[0].id,
+    transport: una.transportes[0]?.id ?? null,
+    pace: "calm",
+    removed: [primera.id],
+    added: [una.paradas[1].id],
+    moved: { [primera.id]: 1 },
+    tastes: [],
+  } as unknown as Elecciones;
+
+  /** Los caminos a cada hoja (un texto, un número, un sí o un null) de lo que se le da. */
+  const hojas = (x: unknown, camino: (string | number)[] = []): (string | number)[][] =>
+    typeof x === "object" && x !== null
+      ? Object.entries(x).flatMap(([k, y]) => hojas(y, [...camino, Array.isArray(x) ? Number(k) : k]))
+      : [camino];
+  const poner = (raiz: unknown, camino: (string | number)[], valor: unknown): void => {
+    let x = raiz as Record<string | number, unknown>;
+    for (const k of camino.slice(0, -1)) x = x[k] as Record<string | number, unknown>;
+    x[camino[camino.length - 1]] = valor;
+  };
+  const marcaDe = (n: number): { marca: string; toString: () => string } => {
+    const marca = `MARCA-QUE-NO-SALE-${n}`;
+    return { marca, toString: () => marca };
+  };
+
+  let n = 0;
+  for (const original of [una, viajeDeBasesInventado()]) {
+    for (const camino of hojas(original)) {
+      const v = structuredClone(original);
+      const marca = marcaDe(n++);
+      poner(v, camino, marca);
+      let c: Compartido;
+      try {
+        c = fotoCompartida(v, elecciones, "2027-02-01T00:00:00.000Z");
+      } catch (e) {
+        assert.fail(`${camino.join(".")}: la foto se rompe (${String(e)})`);
+      }
+      assert.ok(!JSON.stringify(c).includes(marca.marca), camino.join("."));
+    }
+    // Y en lo que eligió el dueño.
+    for (const camino of hojas(elecciones)) {
+      const e = structuredClone(elecciones);
+      const marca = marcaDe(n++);
+      poner(e, camino, marca);
+      assert.ok(!JSON.stringify(fotoCompartida(original, e, "2027-02-01T00:00:00.000Z")).includes(marca.marca));
+    }
+  }
+  assert.ok(n > 300, `solo se cambiaron ${n} hojas`);
+
+  // Las fotos de un alojamiento, solo direcciones seguras; y lo que sí tiene su forma, sale tal cual.
+  const conFotos = structuredClone(una);
+  conFotos.alojamientos[0].fotos = ["http://fotos.invalid/a.jpg", "javascript:alert(1)", "https://fotos.invalid/b.jpg"];
+  conFotos.alojamientos[0].fotosDeHabitacion = 3;
+  const sale = fotoCompartida(conFotos, elecciones, "2027-02-01T00:00:00.000Z");
+  assert.ok(sale.listo);
+  const suyo = sale.viaje.alojamientos.find((a) => a.id === una.alojamientos[0].id)!;
+  assert.deepEqual(suyo.fotos, ["https://fotos.invalid/b.jpg"]);
+  assert.equal(suyo.fotosDeHabitacion, 1);
+  assert.equal(suyo.zona, "Centro");
+  assert.equal(sale.viaje.entradas?.sitios[0].horarios?.[0].franjas[0].abre, "09:00");
+  assert.deepEqual(sale.cerrado, { manera: "cheapest", total: 410, moneda: "EUR", cuando: "2027-01-02" });
+  assert.equal(sale.elegido.ritmo, "calm");
+  assert.deepEqual(sinFrases(comprobarViaje(sale.viaje)), []);
+});
+
+test("comprobar un viaje no se rompe si de dónde sale una parada no es un texto: da su pega", () => {
+  const v = structuredClone(viajeInventado());
+  (v.paradas[0].origen as { fuente: unknown }).fuente = { marca: 1 };
+  (v.paradas[1] as { porQue: unknown }).porQue = 7;
+  const pegas = comprobarViaje(v);
+  assert.ok(pegas.some((p) => p.donde === `paradas.${v.paradas[0].id}` && p.que === "no dice de dónde sale"));
+  assert.ok(pegas.some((p) => p.donde === `paradas.${v.paradas[1].id}` && p.que === "no dice por qué ir"));
+});
+
 // ---------- 6. el freno
 
 test("quien prueba enlaces se frena, por cliente y en toda la casa, sin frenar a los demás", async () => {
@@ -494,14 +634,119 @@ test("quien prueba enlaces se frena, por cliente y en toda la casa, sin frenar a
       for (let i = 0; i < 3; i++)
         assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: muchos })).estado, 200);
       assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: muchos })).estado, 429);
-      // Toda la casa junta: con su tope lleno, ocupada para todos.
-      for (let i = 0; i < 5; i++) await pide("POST", "/compartido", { cuerpo: { secret: malo } });
-      const llena = await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "uno-nuevo-del-todo" });
+      // Toda la casa junta cuenta solo los fallos: con su tope lleno, quien falla espera, y quien abre, no.
+      for (let i = 0; i < 4; i++)
+        assert.equal(
+          (await pide("POST", "/compartido", { cuerpo: { secret: malo }, cliente: `otro-que-prueba-${i}` })).estado,
+          404,
+        );
+      const llena = await pide("POST", "/compartido", { cuerpo: { secret: malo }, cliente: "uno-nuevo-del-todo" });
       assert.equal(llena.estado, 503);
       assert.equal(llena.cuerpo.error, "busy");
+      assert.ok((llena.cuerpo.wait as number) > 0);
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "uno-nuevo-del-todo" })).estado,
+        200,
+      );
     },
-    { compartidos: { porCliente: 3, fallosPorCliente: 2, enLaCasa: 11 } },
+    { compartidos: { porCliente: 3, fallosPorCliente: 2, enLaCasa: 6 } },
   );
+});
+
+test("los aciertos no llenan el tope de la casa, y uno bueno abre aunque esté lleno de fallos", async () => {
+  await conCasa(
+    async ({ mesa, pide, cuenta }) => {
+      const enlace = async (correo: string): Promise<string> => {
+        const c = await cuenta(correo);
+        const v = enElMapa(mesa, c.id);
+        const r = await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: c.sesion });
+        return (r.cuerpo.link as { secret: string }).secret;
+      };
+      const deAna = await enlace("ana@inventado.example");
+      const deBea = await enlace("bea@inventado.example");
+      // Muchas familias abren el suyo muchas veces: más aciertos que el tope de la casa.
+      for (let familia = 0; familia < 4; familia++)
+        for (let i = 0; i < 5; i++)
+          assert.equal(
+            (await pide("POST", "/compartido", { cuerpo: { secret: deAna }, cliente: `familia-de-ana-${familia}` }))
+              .estado,
+            200,
+          );
+      // Otra familia, con el suyo, abre.
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: deBea }, cliente: "familia-de-bea" })).estado,
+        200,
+      );
+      // Con el tope lleno de fallos, desde muchos sitios, un fallo más espera; uno bueno, no.
+      for (let i = 0; i < 6; i++)
+        await pide("POST", "/compartido", { cuerpo: { secret: "C".repeat(43) }, cliente: `quien-prueba-${i}` });
+      const otroFallo = await pide("POST", "/compartido", { cuerpo: { secret: "D".repeat(43) }, cliente: "nuevo-1" });
+      assert.equal(otroFallo.estado, 503);
+      assert.equal(otroFallo.cuerpo.error, "busy");
+      const abre = await pide("POST", "/compartido", { cuerpo: { secret: deBea }, cliente: "familia-de-bea" });
+      assert.equal(abre.estado, 200);
+      assert.equal((abre.cuerpo.shared as { listo: boolean }).listo, true);
+    },
+    { compartidos: { porCliente: 100, fallosPorCliente: 3, enLaCasa: 6 } },
+  );
+});
+
+test("sin cliente, quien abre enlaces cuenta como uno solo de la casa, con el mismo freno que cualquiera", async () => {
+  await conCasa(
+    async ({ mesa, pide, cuenta }) => {
+      const ana = await cuenta("ana@inventado.example");
+      const v = enElMapa(mesa, ana.id);
+      const bueno = (
+        (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as {
+          secret: string;
+        }
+      ).secret;
+      const malo = "E".repeat(43);
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: malo } })).estado, 404);
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: malo } })).estado, 404);
+      // Sin cliente, a los dos fallos ya espera, como cualquier otro.
+      const frenado = await pide("POST", "/compartido", { cuerpo: { secret: bueno } });
+      assert.equal(frenado.estado, 429);
+      assert.equal(frenado.cuerpo.error, "too_many_attempts");
+      // Una cabecera que no tiene la forma de un cliente es lo mismo que ninguna.
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "x" })).estado, 429);
+      // Y no frena a quien sí dice quién es.
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "un-cliente-con-nombre" })).estado,
+        200,
+      );
+    },
+    { compartidos: { porCliente: 5, fallosPorCliente: 2, enLaCasa: 100 } },
+  );
+});
+
+test("de partida, una familia tras la misma wifi abre su enlace muchas veces, y sus fallos, pocos", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const bueno = (
+      (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as {
+        secret: string;
+      }
+    ).secret;
+    const wifi = "la-wifi-de-la-familia";
+    // Seis que viajan juntos, cada uno abriendo y recargando unas cuarenta veces en un cuarto de hora.
+    for (let i = 0; i < 240; i++)
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: wifi })).estado,
+        200,
+        `${i}`,
+      );
+    // Los fallos siguen con su tope corto, el de partida.
+    const otra = "quien-prueba-desde-otra";
+    for (let i = 0; i < FRENOS_DE_LA_PUERTA.compartidos.fallosPorCliente; i++)
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: "F".repeat(43) }, cliente: otra })).estado,
+        404,
+      );
+    assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: otra })).estado, 429);
+    assert.equal(FRENOS_DE_LA_PUERTA.compartidos.fallosPorCliente, 10);
+  });
 });
 
 // ---------- 7. el conductor

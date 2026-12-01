@@ -100,8 +100,11 @@ quitar y abrir; en la mesa, solo la huella del secreto: `compartidos/<huella>.js
 30 días y las listas de lo que sale y lo que no) y el freno `compartidos` de `agent/data/frenos.ts`; sus rutas, en un
 bloque propio de la puerta: `POST /compartido`, antes de mirar ninguna sesión, y `/viajes/<id>/compartir`. En la web:
 `web/src/piezas/Compartir.tsx`, `ViajeCompartido.tsx` y `web/src/app/shared/` (el secreto va detrás de la almohadilla).
-Sus pruebas, en `tests/code/compartir.test.ts` y `compartir_web.test.ts`. Es la primera ruta de un viaje que se abre
-sin sesión: la miran los adversarios con el bloque 15.
+Sus pruebas, en `tests/code/compartir.test.ts` y `compartir_web.test.ts`. Revisado por un adversario de seguridad y arreglado (batería, 1.386):
+el tope de la casa cuenta solo los fallos, y un secreto que abre se sirve siempre; sin cliente cuenta como `anonimo`;
+cada hoja de la foto pasa por `texto` o `numero`; la página guarda el secreto en la memoria de la pestaña y lo quita
+de la dirección; `/shared` lleva sus cabeceras en `web/next.config.mjs`; y el freno por cliente deja 600 aperturas
+buenas en 15 minutos, con 10 fallos.
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con
