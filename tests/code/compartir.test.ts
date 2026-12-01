@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DIAS_DE_UN_ENLACE, LO_QUE_NO_SALE, LO_QUE_SALE } from "../../agent/data/compartir.ts";
 import { ACCIONES } from "../../agent/data/acciones.ts";
+import { FRENOS_DE_LA_PUERTA } from "../../agent/data/frenos.ts";
 import { AVISOS } from "../../agent/data/palabras.ts";
 import { sesionDe } from "../../agent/launcher/cuentas.ts";
 import {
@@ -717,6 +718,35 @@ test("sin cliente, quien abre enlaces cuenta como uno solo de la casa, con el mi
     },
     { compartidos: { porCliente: 5, fallosPorCliente: 2, enLaCasa: 100 } },
   );
+});
+
+test("con los frenos de partida, una familia tras la misma wifi abre su enlace muchas veces; sus fallos, pocos", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const bueno = (
+      (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as {
+        secret: string;
+      }
+    ).secret;
+    const wifi = "la-wifi-de-la-familia";
+    // Seis que viajan juntos, cada uno abriendo y recargando unas cuarenta veces en un cuarto de hora.
+    for (let i = 0; i < 240; i++)
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: wifi })).estado,
+        200,
+        `${i}`,
+      );
+    // Los fallos siguen con su tope corto, el de partida.
+    const otra = "quien-prueba-desde-otra";
+    for (let i = 0; i < FRENOS_DE_LA_PUERTA.compartidos.fallosPorCliente; i++)
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: "F".repeat(43) }, cliente: otra })).estado,
+        404,
+      );
+    assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: otra })).estado, 429);
+    assert.equal(FRENOS_DE_LA_PUERTA.compartidos.fallosPorCliente, 10);
+  });
 });
 
 // ---------- 7. el conductor
