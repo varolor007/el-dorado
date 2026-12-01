@@ -29,13 +29,14 @@
 //   límites, que aquí no hay. Se le vuelve a lanzar, que es una llamada. Lo que pasa son las entradas que se miraron
 //   de verdad, por sitio: lo que cuesta y cuándo abre un sitio en unas fechas, para un grupo, no depende de la ruta, y
 //   así lo reutiliza ya un run que rehace otro (14.7). Solo si el viaje pide lo mismo: el mismo sitio, las mismas
-//   fechas, lo mismo que buscas, el mismo grupo y el mismo idioma, y la consulta tiene menos de los días de su tope.
-//   Los días se reparten otra vez, desde donde duermes.
+//   fechas y el mismo grupo, comparados como en los otros motores (`motor.ts`), lo mismo que buscas y el mismo idioma,
+//   y la consulta tiene menos de los días de su tope. Los días se reparten otra vez, desde donde duermes.
 //
 // Las fuentes (los sitios, sus datos abiertos y sus fotos) se traen fuera del paso (`traerLoQueFalta`), porque un paso
-// de la forma común no espera a nada: cuando le falta algo de fuera, se queda en `working` sin puesto, y quien lleva la
-// consulta (`llevarLasActividades`) lo trae y vuelve a llevarla. Este archivo no llama a ninguna IA: lanza a los
-// asientos con el lanzador que se le pase.
+// de la forma común no espera a nada: cuando le falta algo de fuera, se queda en `working` sin puesto, y lo común lo
+// trae con lo que este motor hace con las fuentes (`conLasFuentes`) y sigue. Las tandas del de las entradas van a la
+// vez, como en un viaje (`aLaVez`), dentro del tope de asientos de la casa. Este archivo no llama a ninguna IA: lanza a
+// los asientos con el lanzador que se le pase.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +50,6 @@ import { CAJA_DE_PARTIDA, cajaAlrededor, enUnaLinea } from "../scripts/empezar.t
 import type { Entendido, EntregaDeSitios } from "../scripts/formas.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
 import type { Sitio } from "../tools/sitios.ts";
-import type { Lanzador } from "./asiento.ts";
 import { ABIERTOS, ENTRADAS, ENTRADAS_DE_UNA_CONSULTA, traerLosAbiertos } from "./capa_entradas.ts";
 import { capaDelRun } from "./capas.ts";
 import { sitiosQueSeDan } from "./dia_a_dia.ts";
@@ -69,9 +69,11 @@ import {
   datosDelMotor,
   FalloDelMotor,
   leer,
-  llevarConsulta,
+  loQueCostaria,
+  mismasFechas,
+  mismoGrupo,
+  mismoSitio,
   pararConsulta,
-  type AlLlevarUnaConsulta,
   type ConsultaPedida as ConsultaPedidaComun,
   type Lugar,
   type MotorSuelto,
@@ -337,7 +339,8 @@ function siguePaso(carpeta: string, pedida: ConsultaPedida): Paso {
   if (!existsSync(join(carpeta, ENTRADAS))) {
     const { abiertos } = leer<{ abiertos: [] }>(carpeta, ABIERTOS) ?? { abiertos: [] };
     const esperan = lasEntradasConLosAbiertos(carpeta, viaje, eleccion, abiertos, {});
-    if (esperan.length > 0) return { estado: "working", espera: esperan[0] };
+    // Todas sus tandas a la vez, como en un viaje: el tope de asientos de la casa lo guarda cada lanzamiento.
+    if (esperan.length > 0) return { estado: "working", espera: esperan[0], aLaVez: esperan };
   }
 
   // Los días, desde el centro del sitio, sin poner un sitio el día que se sabe que cierra.
@@ -414,50 +417,24 @@ export async function traerLoQueFalta(
 /** Cuántas veces como mucho hay que traer algo de fuera: los sitios, los datos abiertos y las fotos. */
 const TRAIDAS = 3;
 
-/**
- * Lleva una consulta hasta su resultado o hasta que se para: trae lo de fuera que le falte y la lleva con lo común
- * (`llevarConsulta`, con el botón del viajero y su techo), las veces que haga falta. Sigue desde lo que hay en el
- * disco.
- */
-export async function llevarLasActividades(
-  carpeta: string,
-  lanzador: Lanzador,
-  f: Pick<Fuentes, "sitios" | "resumenes" | "fotos" | "abiertos">,
-  o: AlLlevarUnaConsulta = {},
-): Promise<Paso> {
-  for (let vuelta = 0; vuelta <= TRAIDAS; vuelta++) {
-    await traerLoQueFalta(carpeta, f);
-    const e = await llevarConsulta(MOTOR_DE_LAS_ACTIVIDADES, carpeta, lanzador, o);
-    if (e.estado !== "working") return e;
-  }
-  return pararConsulta(carpeta, [{ donde: "house", que: "no salió en sus vueltas" }], "house");
-}
-
 /** El resultado de una consulta, como lo enseña la web; null si aún no está. */
 const resultadoDeCara = (carpeta: string): DeLasActividades | null => leer<DeLasActividades>(carpeta, ACTIVIDADES);
 
 /**
- * Si una consulta pide lo mismo que un viaje que empieza: el mismo sitio (su nombre, su país y su centro), las mismas
- * fechas, lo mismo que buscas, el mismo grupo (cuántos adultos y las edades de los niños) y el mismo idioma. El ritmo
- * no cuenta: los días se reparten otra vez.
+ * Si una consulta pide lo mismo que un viaje que empieza: el mismo sitio, las mismas fechas y el mismo grupo, como en
+ * los otros motores (`motor.ts`); lo mismo que buscas y el mismo idioma. El ritmo no cuenta: los días se reparten otra
+ * vez.
  */
 export function pideLoMismo(pedida: ConsultaPedida, viaje: Entendido): boolean {
   const p = pedida.pedido;
   const l = pedida.lugar;
   if (l == null) return false;
-  const d = viaje.destination;
-  const cerca = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
-  const ordenadas = (xs: readonly (string | number)[]): string => JSON.stringify([...xs].map(String).sort());
+  const ordenadas = (xs: readonly string[]): string => JSON.stringify([...xs].sort());
   return (
-    enUnaLinea(l.name) === enUnaLinea(d.name) &&
-    (l.country ?? "") === d.country.toUpperCase() &&
-    cerca(l.centre.lat, d.centre.lat) &&
-    cerca(l.centre.lon, d.centre.lon) &&
-    p.dates.check_in === viaje.dates.check_in &&
-    p.dates.check_out === viaje.dates.check_out &&
+    mismoSitio(l, viaje) &&
+    mismasFechas(p.dates, viaje) &&
+    mismoGrupo(p.travellers, viaje) &&
     ordenadas(p.looking_for) === ordenadas(viaje.looking_for.map((f) => enUnaLinea(f))) &&
-    p.travellers.adults === viaje.travellers.adults &&
-    ordenadas(p.travellers.children) === ordenadas(viaje.travellers.children) &&
     p.language === viaje.language.toLowerCase()
   );
 }
@@ -478,16 +455,20 @@ export function llevarAlRun(carpeta: string, pedida: ConsultaPedida, run: string
   return true;
 }
 
-/** Cuántas llamadas al de las entradas como mucho: una por tanda de sitios, hasta su tope por viaje. */
-const TANDAS = Math.ceil(SITIOS_EN_TOTAL / SITIOS_POR_LLAMADA);
-
-/** Lo que suelen costar dos asientos, juntos: sin saber uno, no se sabe. */
-function juntos(
-  a: { usd: number | null; from: number },
-  b: { usd: number | null; from: number },
-): { usd: number | null; from: number } {
-  return { usd: a.usd === null || b.usd === null ? null : a.usd + b.usd, from: Math.min(a.from, b.from) };
+/**
+ * Cuántas llamadas como mucho: una al del día a día, y al de las entradas una por tanda de lo elegido, que no pasa de
+ * los sitios que se dan a elegir para esas noches ni de su tope por viaje. Sin lo pedido, las más.
+ */
+function llamadasDe(pedido: PedidoDeActividades | null): Record<string, number> {
+  const sitios =
+    pedido === null
+      ? SITIOS_EN_TOTAL
+      : Math.min(cuantosSitios(nochesEntre(pedido.dates.check_in, pedido.dates.check_out)), SITIOS_EN_TOTAL);
+  return { "sights-picker": 1, tickets: Math.ceil(sitios / SITIOS_POR_LLAMADA) };
 }
+
+/** Cuántas llamadas al de las entradas como mucho en una consulta: una por tanda de sitios, hasta su tope por viaje. */
+const TANDAS = Math.ceil(SITIOS_EN_TOTAL / SITIOS_POR_LLAMADA);
 
 /** El motor de las actividades, con la forma común de un motor suelto (`motor.ts`). */
 export const MOTOR_DE_LAS_ACTIVIDADES: MotorSuelto<PedidoDeActividades> = {
@@ -495,18 +476,20 @@ export const MOTOR_DE_LAS_ACTIVIDADES: MotorSuelto<PedidoDeActividades> = {
   comprobar: comprobarPedidoDeActividades,
   sigue: (carpeta, pedida) => siguePaso(carpeta, pedida),
   resultado: resultadoDeCara,
+  llamadas: llamadasDe,
   // Lo que va a mirar, antes de tu botón: cuántos sitios se dan a elegir como mucho, cuántos se miran sus entradas y
-  // en cuántas llamadas, y lo que suele costar cada asiento.
-  impacto: (pedido, deUnAsiento) => ({
-    // Lo que suele costar, junto, como el de un asiento: el del día a día y una llamada del de las entradas.
-    seat: juntos(deUnAsiento("sights-picker"), deUnAsiento("tickets")),
-    seats: { "sights-picker": deUnAsiento("sights-picker"), tickets: deUnAsiento("tickets") },
+  // en cuántas llamadas, y lo que costaría entero, con lo que suele costar una llamada de cada asiento.
+  impacto: (pedido, deUnaLlamada) => ({
+    seat: loQueCostaria(llamadasDe(pedido), deUnaLlamada),
+    seats: { "sights-picker": deUnaLlamada("sights-picker"), tickets: deUnaLlamada("tickets") },
     sights_at_most: cuantosSitios(nochesEntre(pedido.dates.check_in, pedido.dates.check_out)),
     tickets_at_most: SITIOS_EN_TOTAL,
-    ticket_calls_at_most: TANDAS,
+    ticket_calls_at_most: llamadasDe(pedido).tickets,
     days: nochesEntre(pedido.dates.check_in, pedido.dates.check_out) + 1,
   }),
   // El del día a día y cada tanda de las entradas, cada uno con su vuelta y sus dos de vuelta, y uno más para recoger.
   pasos: (VUELTAS + 1) * (1 + TANDAS) + 1,
+  conLasFuentes: { traer: traerLoQueFalta, veces: TRAIDAS },
+  pideLoMismo,
   alViaje: (carpeta, pedida, run, viaje) => llevarAlRun(carpeta, pedida, run, viaje),
 };

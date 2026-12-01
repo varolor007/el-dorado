@@ -9,7 +9,13 @@
 import type { ReactNode } from "react";
 import type { ClaveDeMotor } from "../../../agent/data/acciones.ts";
 import { gastoDeIA } from "../lib/formato.ts";
-import { MOTORES_DE_LA_WEB, type Consulta, type CosteDeUnMotor, type MotorDeLaWeb } from "../lib/motores.ts";
+import {
+  loQueCostariaUnaConsulta,
+  MOTORES_DE_LA_WEB,
+  type Consulta,
+  type CosteDeUnMotor,
+  type MotorDeLaWeb,
+} from "../lib/motores.ts";
 import type { Textos } from "../lib/textos.ts";
 import { SenalDeTrabajo } from "./Carrusel.tsx";
 
@@ -46,14 +52,10 @@ export function ElegirQue({ t, alElegir }: { t: Textos; alElegir: (motor: ClaveD
   );
 }
 
-/** Lo que costaría una consulta, con lo que gastó de media cada asiento del motor en tu cuenta. */
+/** Lo que costaría una consulta, con lo que costó de media una llamada de cada asiento del motor en tu cuenta. */
 export function LoQueCostaria({ t, idioma, coste }: Comun & { coste: CosteDeUnMotor | undefined }) {
   const x = t.motores;
-  const sabidos = (coste ?? []).filter((c) => c.usd !== null);
-  const usd =
-    sabidos.length > 0 && sabidos.length === (coste ?? []).length
-      ? sabidos.reduce((s, c) => s + (c.usd ?? 0), 0)
-      : null;
+  const usd = loQueCostariaUnaConsulta(coste);
   return <span className="dato">{usd === null ? x.noSeSabe : x.costaria(gastoDeIA(usd, idioma))}</span>;
 }
 
@@ -131,7 +133,7 @@ export function PantallaDeLaConsulta(p: Props) {
                 <button type="button" className="boton boton--ancho" onClick={p.alEntero}>
                   {x.hacerEntero}
                 </button>
-                <p className="dato">{x.hacerEnteroTexto}</p>
+                <p className="dato">{x.hacerEnteroTexto[clave]}</p>
               </>
             )}
             {p.enTuViaje !== null && (

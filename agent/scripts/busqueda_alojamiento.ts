@@ -65,6 +65,8 @@ export type Busqueda = {
   avisos: string[];
   /** Cómo se llegó hasta aquí: cada escalón de mínimos y cada ensanche, en su orden. El primero es el de partida. */
   pasos?: Paso[];
+  /** Cuántos de los que pasan los mínimos se quedaron sin pedir su precio, por el tope (`Opciones.precios`). */
+  sinPedir?: number;
 };
 
 export type Opciones = {
@@ -81,6 +83,12 @@ export type Opciones = {
    * no entra en los que tienen precio, y se dice cuántos.
    */
   tope?: number | null;
+  /**
+   * A cuántos alojamientos se pide precio como mucho, en toda la búsqueda (el motor del alojamiento suelto, 17.3; como
+   * el primer vistazo): con una ciudad grande, el primer escalón lo pasan cientos. Se pide a los más opinados primero,
+   * y los que se quedan sin pedir se cuentan (`sinPedir`). Sin esto, a todos.
+   */
+  precios?: number;
 };
 
 function mensaje(e: unknown): string {
@@ -177,8 +185,16 @@ export async function buscarDondeHaya(
 
   // Cada precio se pide una vez, se pregunte las veces que se pregunte por ese alojamiento.
   const precios = new Map<string, Precio | null>();
+  const topeDePrecios = o.precios ?? Infinity;
   const conSuPrecio = async (lista: Alojamiento[]): Promise<ConPrecio[]> => {
-    const sinPedir = lista.filter((a) => !precios.has(a.id)).map((a) => a.id);
+    // Con su tope, a los más opinados primero; los demás se quedan sin pedir.
+    const sinPedir = lista
+      .filter((a) => !precios.has(a.id))
+      .sort(
+        (a, b) => (b.opiniones ?? 0) - (a.opiniones ?? 0) || (b.nota ?? 0) - (a.nota ?? 0) || a.id.localeCompare(b.id),
+      )
+      .slice(0, Math.max(0, topeDePrecios - precios.size))
+      .map((a) => a.id);
     if (sinPedir.length > 0) {
       const llegados = await fuente.precios(sinPedir, e);
       for (const id of sinPedir) precios.set(id, llegados.find((x) => x.id === id) ?? null);
@@ -259,8 +275,10 @@ export async function buscarDondeHaya(
     avisos.push(`la fuente devolvió ${fuera.length - sinDeclarar} que no cumplen los mínimos; descartados`);
   if (sinDeclarar > 0) avisos.push(`${sinDeclarar} cumplen los mínimos y no declaran lo imprescindible; descartados`);
   if (caros.size > 0) avisos.push(`${caros.size} pasan del tope de gasto del viajero; fuera`);
-  if (conPrecio.length + caros.size < dentro.length)
-    avisos.push(`${dentro.length - conPrecio.length - caros.size} sin precio para esas noches`);
+  const noPedidos = dentro.filter((a) => !precios.has(a.id)).length;
+  if (noPedidos > 0) avisos.push(`${noPedidos} pasan los mínimos y se quedaron sin pedir precio, por su tope`);
+  if (conPrecio.length + caros.size + noPedidos < dentro.length)
+    avisos.push(`${dentro.length - conPrecio.length - caros.size - noPedidos} sin precio para esas noches`);
 
   // A quién se mira de cerca. Primero, lo de la zona de la ruta: con varias zonas, el más barato de cada una, para
   // que cada una tenga quien la represente, y el resto por la regla de todos. Lo que solo salió al ensanchar entra
@@ -292,6 +310,7 @@ export async function buscarDondeHaya(
     finalistas: await fichasDe(fuente, elegidos, o),
     avisos,
     pasos,
+    ...(noPedidos > 0 ? { sinPedir: noPedidos } : {}),
   };
 }
 

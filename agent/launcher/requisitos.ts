@@ -38,6 +38,8 @@ import {
   FalloDelMotor,
   leer,
   llevarConsulta,
+  loQueCostaria,
+  mismasFechas,
   numerosDe,
   pedirConsulta,
   sigueConsulta,
@@ -241,13 +243,7 @@ export function papelesParaElViaje(
   const tabla = leer<DeLosPapelesGuardado>(carpeta, PAPELES);
   if (pedida === null || tabla === null || tabla.falta !== null || tabla.entrega === null) return null;
   if (hoy.getTime() - Date.parse(tabla.cuando) > REQUISITOS.diasQueVale * 86_400_000) return null;
-  const suyo = entendidoDeLosRequisitos(pedida.pedido);
-  const mismo = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-  const filas = (e: Entendido) => filasDe(e).map((f) => [f.passport, f.age]);
-  const fechas = (e: Entendido) => [e.dates.check_in, e.dates.check_out];
-  const paises = (e: Entendido, mas: readonly string[]) => [...paisesDe(e, mas)].sort();
-  if (!mismo(filas(suyo), filas(viaje)) || !mismo(fechas(suyo), fechas(viaje))) return null;
-  if (!mismo(paises(suyo, deMasDe(pedida.pedido)), paises(viaje, deMas))) return null;
+  if (!pideLoMismo(pedida, viaje, deMas)) return null;
   // Cuántos viajan en cada fila es del viaje: se cuenta con el suyo, como cuando un run conserva sus papeles.
   const viajeros = filasDe(viaje).map((f) => ({
     pasaporte: f.passport,
@@ -255,6 +251,26 @@ export function papelesParaElViaje(
     cuantos: f.count,
   }));
   return { ...tabla, viajeros, sigue: false };
+}
+
+/**
+ * Si una consulta pide lo mismo que un viaje: las mismas fechas, como en los otros motores (`motor.ts`); el mismo
+ * grupo, aquí por sus filas (cada pasaporte con cada edad), porque lo que se pide para entrar es de cada viajero y no
+ * de cuántos van; y los mismos países, que son su sitio: no tiene un punto en el mapa.
+ */
+export function pideLoMismo(pedida: ConsultaPedida, viaje: Entendido, deMas: readonly string[] = []): boolean {
+  const suyo = entendidoDeLosRequisitos(pedida.pedido);
+  const mismo = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const filas = (e: Entendido) =>
+    filasDe(e)
+      .map((f) => JSON.stringify([f.passport, f.age]))
+      .sort();
+  const paises = (e: Entendido, mas: readonly string[]) => [...paisesDe(e, mas)].sort();
+  return (
+    mismasFechas(suyo.dates, viaje) &&
+    mismo(filas(suyo), filas(viaje)) &&
+    mismo(paises(suyo, deMasDe(pedida.pedido)), paises(viaje, deMas))
+  );
 }
 
 /**
@@ -281,13 +297,16 @@ export const MOTOR_DE_LOS_REQUISITOS: MotorSuelto<PedidoDeRequisitos> = {
   comprobar: comprobarPedidoDeRequisitos,
   sigue: siguePaso,
   resultado: tablaDeCara,
-  impacto: (pedido, deUnAsiento) => ({
-    seat: deUnAsiento("papers"),
+  // Una llamada al de los papeles.
+  llamadas: () => ({ papers: 1 }),
+  impacto: (pedido, deUnaLlamada) => ({
+    seat: loQueCostaria({ papers: 1 }, deUnaLlamada),
     questions: celdasDe(entendidoDeLosRequisitos(pedido), deMasDe(pedido)).length,
   }),
   // Una vuelta por puesto (la primera y dos de vuelta) y una más para recoger.
   pasos: VUELTAS + 2,
   // Un viaje que empieza no tiene aún transporte elegido: sin países de más.
+  pideLoMismo: (pedida, viaje) => pideLoMismo(pedida, viaje),
   alViaje: (carpeta, _pedida, run, viaje, hoy) => llevarAlRun(carpeta, run, viaje, [], hoy),
 };
 

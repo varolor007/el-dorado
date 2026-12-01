@@ -21,14 +21,18 @@ import type { Hecho, Quien } from "../../agent/launcher/acciones.ts";
 import {
   ACTIVIDADES,
   comprobarPedidoDeActividades,
-  llevarLasActividades,
   MOTOR_DE_LAS_ACTIVIDADES,
   pideLoMismo,
 } from "../../agent/launcher/actividades.ts";
 import { ENTRADAS_DE_UNA_CONSULTA } from "../../agent/launcher/capa_entradas.ts";
 import { sesionDe, type Cuenta } from "../../agent/launcher/cuentas.ts";
 import type { Fuentes } from "../../agent/launcher/investigar.ts";
-import { carpetaDeUnaConsulta, pedirConsulta, type ConsultaPedida } from "../../agent/launcher/motor.ts";
+import {
+  carpetaDeUnaConsulta,
+  llevarConsulta,
+  pedirConsulta,
+  type ConsultaPedida,
+} from "../../agent/launcher/motor.ts";
 import { MOTORES_SUELTOS } from "../../agent/launcher/motores.ts";
 import { CABECERA_DE_LA_SESION, puertaALaWeb, type Puerta } from "../../agent/launcher/puerta_a_la_web.ts";
 import { respuestasDe } from "../../agent/scripts/empezar.ts";
@@ -42,7 +46,12 @@ import {
   respuestasDeLaConsulta,
 } from "../../web/src/lib/actividades.ts";
 import { pantallaDelPlan } from "../../web/src/lib/chat.ts";
-import { consultaQueVale, dondeSeVeLaConsulta, motorDeLaWeb } from "../../web/src/lib/motores.ts";
+import {
+  consultaQueVale,
+  dondeSeVeLaConsulta,
+  loQueCostariaUnaConsulta,
+  motorDeLaWeb,
+} from "../../web/src/lib/motores.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
 
 const LLAVE = "una-llave-larga-e-inventada-para-la-web";
@@ -210,6 +219,15 @@ test("de principio a fin, sin viaje: elige, mira las entradas y reparte los día
       lista.each.activities.map((x: any) => x.seat),
       ["sights-picker", "tickets"],
     );
+    // Lo que suele costar ya se sabe, con lo que gastó esta consulta: una llamada de cada asiento, por las que hace.
+    assert.deepEqual(
+      lista.each.activities.map((x: any) => [x.seat, x.usd !== null, x.calls]),
+      [
+        ["sights-picker", true, 1],
+        ["tickets", true, Math.ceil(SITIOS_EN_TOTAL / SITIOS_POR_LLAMADA)],
+      ],
+    );
+    assert.ok((loQueCostariaUnaConsulta(lista.each.activities) ?? 0) > 0);
     assert.equal((await pide("GET", "/actividades/9", ana)).estado, 404);
   });
 });
@@ -315,10 +333,12 @@ test("pedir lo mismo: el mismo sitio, las mismas fechas, lo que buscas, el mismo
   };
   const p = pedida as never;
   assert.equal(pideLoMismo(p, ENTENDIDO), true);
-  // El ritmo no cuenta: los días se reparten otra vez.
+  // El ritmo no cuenta: los días se reparten otra vez. El nombre del sitio tampoco: cambia con el idioma, y el sitio
+  // es su país y su centro, como en los otros motores.
   assert.equal(pideLoMismo(p, { ...ENTENDIDO, pace: "full" }), true);
+  assert.equal(pideLoMismo(p, { ...ENTENDIDO, destination: { ...ENTENDIDO.destination, name: "Otra Villa" } }), true);
   for (const otro of [
-    { ...ENTENDIDO, destination: { ...ENTENDIDO.destination, name: "Otra Villa" } },
+    { ...ENTENDIDO, destination: { ...ENTENDIDO.destination, country: "YY" } },
     { ...ENTENDIDO, destination: { ...ENTENDIDO.destination, centre: { lat: 10.1, lon: 20 } } },
     { ...ENTENDIDO, dates: { ...ENTENDIDO.dates, check_out: "2027-03-09" } },
     { ...ENTENDIDO, looking_for: ["comer bien"] },
@@ -376,7 +396,10 @@ test("llevarla a mano sigue desde el disco: sin botón no lanza nada", async () 
     const carpeta = carpetaDeUnaConsulta(mesa, "u-ana", MOTOR_DE_LAS_ACTIVIDADES.datos, pedida.n);
     rmSync(join(carpeta, "adelante.json"));
     const lanzador = lanzadorDeMentira();
-    const e = await llevarLasActividades(carpeta, lanzador, fuentesInventadas(), { hoy: () => new Date(DESDE) });
+    const e = await llevarConsulta(MOTOR_DE_LAS_ACTIVIDADES, carpeta, lanzador, {
+      hoy: () => new Date(DESDE),
+      fuentes: fuentesInventadas(),
+    });
     assert.deepEqual([e.estado, e.estado === "stopped" ? e.por : null], ["stopped", "no_button"]);
     assert.equal(lanzador.ordenes.length, 0);
     assert.equal(existsSync(join(carpeta, ACTIVIDADES)), false);

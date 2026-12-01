@@ -2,11 +2,10 @@
 // (`POST /alojamiento`), y de una búsqueda tuya a las respuestas de un viaje entero, para «Hacer el viaje entero con
 // esto». Los mismos topes que la casa.
 
-import { FINALISTAS } from "../../../agent/data/cribas.ts";
 import { NOCHES_DE_UN_VIAJE, VIAJEROS } from "../../../agent/data/viaje.ts";
 import type { GustoMarcado } from "../../../agent/scripts/alojamiento.ts";
 import { respuestasDe, type Respuestas } from "../../../agent/scripts/empezar.ts";
-import { lugarDe, sitioDelLugar, type Consulta, type CosteDeUnMotor, type LugarDeLaConsulta } from "./motores.ts";
+import { lugarDe, sitioDelLugar, type Consulta, type LugarDeLaConsulta } from "./motores.ts";
 
 /** Por qué aún no se puede pedir, por su clave en los textos del motor. */
 export type FaltaDelAlojamiento =
@@ -75,10 +74,6 @@ export function pedidoDelAlojamiento(
     },
   };
 }
-
-/** Lo que costaría una búsqueda: mirar a cada finalista, como mucho los de un viaje, con lo que costó de media uno. */
-export const costeDeUnaBusqueda = (coste: CosteDeUnMotor | undefined): CosteDeUnMotor | undefined =>
-  coste === undefined || coste.length === 0 ? coste : Array.from({ length: FINALISTAS }, () => coste[0]);
 
 /**
  * Las respuestas de un viaje entero con lo que pediste en una búsqueda: el sitio del mapa, las fechas, quiénes van,

@@ -14,14 +14,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ALOJAMIENTO_SUELTO, MOTORES } from "../../agent/data/acciones.ts";
-import { FINALISTAS, RADIO_MAXIMO } from "../../agent/data/cribas.ts";
+import {
+  CANDIDATOS_QUE_BASTAN,
+  ESCALERA_DE_MINIMOS,
+  ESCALERA_DE_RADIO,
+  FINALISTAS,
+  RADIO_MAXIMO,
+} from "../../agent/data/cribas.ts";
 import { PANTALLAS_DEL_CHAT } from "../../agent/data/chat.ts";
 import type { Hecho, Quien } from "../../agent/launcher/acciones.ts";
 import { DE_UNA_CONSULTA } from "../../agent/launcher/alojamiento.ts";
 import {
-  buscarParaLaConsulta,
   comprobarPedidoDeAlojamiento,
   fueraPor,
+  loQueSale,
   MOTOR_DEL_ALOJAMIENTO,
   pideLoMismo,
   zonasDelPedido,
@@ -39,14 +45,12 @@ import type { Entendido } from "../../agent/scripts/formas.ts";
 import { respuestasDe } from "../../agent/scripts/empezar.ts";
 import { fuentesInventadas, lanzadorDeMentira, leerJson } from "../cases/inventado/asientos.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
-import { ESTANCIA } from "../cases/inventado/inventado.ts";
-import {
-  costeDeUnaBusqueda,
-  pedidoDelAlojamiento,
-  respuestasDeLaBusqueda,
-} from "../../web/src/lib/alojamiento_suelto.ts";
+import { ALOJAMIENTOS, ESTANCIA, fuenteInventada, PRECIOS, precioPara } from "../cases/inventado/inventado.ts";
+import { buscarDondeHaya } from "../../agent/scripts/busqueda_alojamiento.ts";
+import type { FuenteAlojamiento } from "../../agent/tools/fuentes/tipos.ts";
+import { pedidoDelAlojamiento, respuestasDeLaBusqueda } from "../../web/src/lib/alojamiento_suelto.ts";
 import { dondeSeVe, pantallaDelPlan } from "../../web/src/lib/chat.ts";
-import { consultaQueVale, MOTORES_DE_LA_WEB } from "../../web/src/lib/motores.ts";
+import { consultaQueVale, loQueCostariaUnaConsulta, MOTORES_DE_LA_WEB } from "../../web/src/lib/motores.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
 
 const LLAVE = "una-llave-larga-e-inventada-para-la-web";
@@ -144,8 +148,10 @@ const miradasPagadas = (carpeta: string): string[] =>
 async function hechaAMano(mesa: string, dueno: string, cuando: Date, pedido: unknown = COMO_EL_VIAJE): Promise<string> {
   const c = pedirConsulta({ motor: MOTOR_DEL_ALOJAMIENTO, mesa, dueno, pedido, techo: null, hoy: cuando });
   const carpeta = carpetaDeUnaConsulta(mesa, dueno, MOTOR_DEL_ALOJAMIENTO.datos, c.n);
-  await buscarParaLaConsulta(carpeta, fuentesInventadas());
-  await llevarConsulta(MOTOR_DEL_ALOJAMIENTO, carpeta, lanzadorDeMentira(), { hoy: () => cuando });
+  await llevarConsulta(MOTOR_DEL_ALOJAMIENTO, carpeta, lanzadorDeMentira(), {
+    hoy: () => cuando,
+    fuentes: fuentesInventadas(),
+  });
   return carpeta;
 }
 
@@ -373,6 +379,58 @@ test("su tope por cuenta y el de mirar, y solo la ve su dueño", async () => {
   });
 });
 
+test("con una ciudad grande, pide precio a cien como mucho, los más opinados, y dice a cuántos no", async () => {
+  const base = fuenteInventada();
+  const muchos = Array.from({ length: 300 }, (_, i) => ({ ...ALOJAMIENTOS[0], id: `c${i}`, opiniones: 300 + i }));
+  const preguntados: string[] = [];
+  const fuente: FuenteAlojamiento = {
+    ...base,
+    lista: async () => muchos.map((a) => ({ ...a })),
+    async precios(ids, e) {
+      preguntados.push(...ids);
+      return ids.map((id) => ({ ...precioPara(PRECIOS[0], e), id }));
+    },
+    detalle: async (id) => ({ ...(await base.detalle("a1")), id }),
+  };
+  const p = comprobarPedidoDeAlojamiento(COMO_EL_VIAJE, "2027-01-01");
+  const b = await buscarDondeHaya(
+    fuente,
+    ESTANCIA,
+    zonasDelPedido(p),
+    {
+      minimos: ESCALERA_DE_MINIMOS,
+      bastan: CANDIDATOS_QUE_BASTAN,
+      radios: ESCALERA_DE_RADIO,
+      radioMaximo: RADIO_MAXIMO,
+    },
+    { finalistas: FINALISTAS, precios: ALOJAMIENTO_SUELTO.precios },
+  );
+  assert.equal(ALOJAMIENTO_SUELTO.precios, 100);
+  assert.equal(preguntados.length, 100);
+  // Los más opinados primero.
+  assert.deepEqual(
+    [...preguntados].sort(),
+    muchos
+      .slice(200)
+      .map((a) => a.id)
+      .sort(),
+  );
+  assert.equal(b.sinPedir, 200);
+  assert.ok(b.avisos.some((x) => x.includes("200 pasan los mínimos y se quedaron sin pedir precio")));
+  const sale = loQueSale(b, null, p);
+  assert.deepEqual([sale.not_asked, sale.without_price], [200, 0]);
+  // Sin su tope, como en un viaje, a todos.
+  preguntados.length = 0;
+  const todos = await buscarDondeHaya(fuente, ESTANCIA, zonasDelPedido(p), {
+    minimos: ESCALERA_DE_MINIMOS,
+    bastan: CANDIDATOS_QUE_BASTAN,
+    radios: ESCALERA_DE_RADIO,
+    radioMaximo: RADIO_MAXIMO,
+  });
+  assert.equal(preguntados.length, 300);
+  assert.equal(todos.sinPedir, undefined);
+});
+
 // ---------- 3. pasa a un viaje que pide lo mismo, y no a otro
 
 test("lo mirado pasa al viaje que pide lo mismo, sin volver a mirar ni a pagar", async () => {
@@ -543,8 +601,11 @@ test("la web: lo que pide la pantalla de dónde dormir, lo que falta, su pantall
   );
   assert.equal(respuestasDeLaBusqueda({ asked: {}, place: null }, { idioma: "es", moneda: null }), null);
   // Lo que costaría: lo de una mirada, por cada finalista que se mira como mucho.
-  assert.equal(costeDeUnaBusqueda([{ seat: "lodging-viewer", usd: 0.75, from: 2 }])?.length, FINALISTAS);
-  assert.equal(costeDeUnaBusqueda(undefined), undefined);
+  assert.equal(
+    loQueCostariaUnaConsulta([{ seat: "lodging-viewer", usd: 0.75, from: 2, calls: FINALISTAS }]),
+    0.75 * FINALISTAS,
+  );
+  assert.equal(loQueCostariaUnaConsulta(undefined), null);
   // Su pantalla, para el chat, con el número de su búsqueda.
   const plan = { pestana: "days", dia: null, parada: null, ficha: null, transporte: false, cambios: false } as const;
   assert.deepEqual(pantallaDelPlan({ ...plan, etapa: "motor", motor: { clave: "lodging", n: 2 } }), {

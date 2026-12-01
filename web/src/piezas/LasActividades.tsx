@@ -291,7 +291,6 @@ export function LasActividades(p: Props) {
             <p className="dato">{x.actividades.echaEnFaltaTexto}</p>
           </div>
         )}
-        <p className="dato">{x.actividades.alViaje}</p>
       </>
     );
 

@@ -7,12 +7,13 @@
 // totales con vuelo), y lo que se quedó fuera de los mínimos y por qué. Su botón gasta, y nada empieza sin él.
 
 import { useEffect, useMemo, useState } from "react";
+import { ALOJAMIENTO_SUELTO } from "../../../agent/data/acciones.ts";
 import { FINALISTAS } from "../../../agent/data/cribas.ts";
 import { MONEDA_DE } from "../../../agent/data/monedas.ts";
 import type { DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
 import type { GustoMarcado } from "../../../agent/scripts/alojamiento.ts";
 import type { Respuestas } from "../../../agent/scripts/empezar.ts";
-import { costeDeUnaBusqueda, pedidoDelAlojamiento, type PedidoDelAlojamiento } from "../lib/alojamiento_suelto.ts";
+import { pedidoDelAlojamiento, type PedidoDelAlojamiento } from "../lib/alojamiento_suelto.ts";
 import { diaCorto, dinero } from "../lib/formato.ts";
 import { motorDeLaWeb, type Consulta } from "../lib/motores.ts";
 import type { Textos } from "../lib/textos.ts";
@@ -154,6 +155,7 @@ function LoQueSale({
           </>
         )}
         {d.without_price > 0 && <p className="dato">{x.sinPrecio(d.without_price)}</p>}
+        {(d.not_asked ?? 0) > 0 && <p className="dato">{x.sinPedir(d.not_asked ?? 0, ALOJAMIENTO_SUELTO.precios)}</p>}
       </div>
       {fuera.total > 0 && (
         <details className="grupo dormir-suelto__fuera">
@@ -310,7 +312,7 @@ export function DondeDormir({
       }
       resultado={d !== null ? <LoQueSale t={t} idioma={idioma} d={d} abierta={abierta} alAbrir={alAbrir} /> : null}
       boton={{
-        coste: costeDeUnaBusqueda(tuyas?.each.lodging),
+        coste: tuyas?.each.lodging,
         listo: "pedido" in listo,
         falta,
         fallo,

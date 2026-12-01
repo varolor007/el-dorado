@@ -1178,10 +1178,11 @@ export const REQUISITOS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7, viajeros
 
 /**
  * Los topes del motor del alojamiento, de partida (el PM, 1-dic): cuántas búsquedas por cuenta en unas horas, y
- * cuántos días vale una para pasar a un viaje (los precios cambian); y el radio con que se busca alrededor de un punto
- * si no se dice otro, el mismo que en un viaje.
+ * cuántos días vale una para pasar a un viaje (los precios cambian); el radio con que se busca alrededor de un punto
+ * si no se dice otro, el mismo que en un viaje; y a cuántos se pide precio como mucho, los mismos que en el primer
+ * vistazo (`PRECIOS_DEL_VISTAZO`): con una ciudad grande, pasan el primer escalón cientos.
  */
-export const ALOJAMIENTO_SUELTO = { deUnaCuenta: 10, horas: 24, diasQueVale: 2, radioDePartida: 1500 };
+export const ALOJAMIENTO_SUELTO = { deUnaCuenta: 10, horas: 24, diasQueVale: 2, radioDePartida: 1500, precios: 100 };
 
 /**
  * La forma común de un motor suelto (17.1), en datos. Lo que hace cada uno está en su archivo de la casa, y lo común

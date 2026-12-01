@@ -98,7 +98,7 @@ import {
   sesionDe,
   type Cuenta,
 } from "./cuentas.ts";
-import { gastoDeLaCuenta, gastoPorAsiento } from "./gasto.ts";
+import { gastoDeLaCuenta, gastoPorAsiento, gastoPorLlamada } from "./gasto.ts";
 import {
   estadoDelViaje,
   guardarElecciones,
@@ -231,10 +231,10 @@ import {
   llevarLasConsultasAlRun,
   pedirConsulta,
   type AlLlevarUnaConsulta,
+  type DeUnaLlamada,
   type MotorSuelto,
 } from "./motor.ts";
-import { ANTES_DE_LLEVAR, construidos, motorSuelto } from "./motores.ts";
-import { llevarLasActividades } from "./actividades.ts";
+import { construidos, motorSuelto } from "./motores.ts";
 
 /** Lo más que pesa lo que manda la web en una petición, los viajes que puede tener un dueño y los que le escuchan. */
 export const PESO_DE_UNA_PETICION = 64 * 1024;
@@ -2040,11 +2040,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
    * `/<ruta del motor>/<n>`.
    */
   const pedirUnaConsulta =
-    (
-      clave: string,
-      // Cómo se lleva, si su motor trae algo de fuera entre sus pasos (el de las actividades, 17.4); si no, lo común.
-      llevar?: (carpeta: string, lanzador: Lanzador, al: AlLlevarUnaConsulta) => Promise<unknown>,
-    ) =>
+    (clave: string) =>
     (p: Peticion): Respuesta => {
       const motor = motorDeLaAccion(clave);
       const dueno = p.dueno;
@@ -2073,13 +2069,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
           ? (o.lanzadorDeLaCasa as Lanzador)
           : (o.lanzador as (clave: string) => Lanzador)(clave_ as string);
       const carpeta = carpetaDeUnaConsulta(o.mesa, dueno, motor.datos, n);
-      // Lo que el motor hace antes con las fuentes, sin gastar IA (17.3: el del alojamiento busca); después, lo común.
-      const antes = ANTES_DE_LLEVAR[motor.datos.clave];
-      const al = { hoy, ...o.alLlevarLosRequisitos };
-      const marcha = (antes === undefined ? Promise.resolve() : antes(carpeta, o.fuentes()))
-        .then(() =>
-          llevar === undefined ? llevarConsulta(motor, carpeta, lanzador, al) : llevar(carpeta, lanzador, al),
-        )
+      // Lo común, con las fuentes de la casa para el motor que las usa (`conLasFuentes`).
+      const marcha = llevarConsulta(motor, carpeta, lanzador, { hoy, fuentes: o.fuentes(), ...o.alLlevarLosRequisitos })
         .then(() => undefined)
         .catch(() => undefined)
         .finally(() => {
@@ -2135,21 +2126,26 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const suyo = { language: e.language, currency: e.currency, ...cuerpo, place };
     return { ...p, cuerpo: suyo };
   };
-  /** Pedir una consulta al motor de las actividades: lo común, con sus fuentes de datos abiertos entre sus pasos. */
-  const pedirLasActividades = (p: Peticion): Respuesta =>
-    pedirUnaConsulta("find_activities", (carpeta, lanzador, al) =>
-      llevarLasActividades(carpeta, lanzador, o.fuentes(), al),
-    )(conElSitioDelViaje(p));
+  /** Pedir una consulta al motor de las actividades: lo común, con el sitio de tu viaje si lo pide el conductor. */
+  const pedirLasActividades = (p: Peticion): Respuesta => pedirUnaConsulta("find_activities")(conElSitioDelViaje(p));
 
   /**
-   * Tus consultas sueltas, de todos los motores, de la más nueva a la más vieja (17.1), sin su resultado; y lo que
-   * costó de media una de cada motor en tu cuenta, para decirlo antes de tu botón.
+   * Tus consultas sueltas, de todos los motores, de la más nueva a la más vieja (17.1), sin su resultado; y, de cada
+   * motor, lo que costó de media en tu cuenta una llamada de cada asiento suyo y cuántas le hace como mucho, para decir
+   * antes de tu botón lo que costaría.
    */
   function lasConsultas(p: Peticion): Respuesta {
     const motores = construidos();
     const checks = consultasDeLaCuenta(o.mesa, p.dueno, motores, (m, n) => enMarchaLaConsulta(p.dueno, m, n));
     const each = Object.fromEntries(
-      motores.map((m) => [m.datos.clave, m.datos.asientos.map((a) => ({ seat: a, ...deUnAsiento(p, a) }))]),
+      motores.map((m) => {
+        // Cada asiento, con lo que costó una llamada suya y cuántas le hace el motor como mucho: la web las suma.
+        const llamadas = m.llamadas(null);
+        return [
+          m.datos.clave,
+          m.datos.asientos.map((a) => ({ seat: a, ...deUnaLlamada(p, a), calls: llamadas[a] ?? 0 })),
+        ];
+      }),
     );
     return { estado: 200, cuerpo: { checks, each, running: consultas.has(p.dueno) } };
   }
@@ -2157,6 +2153,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   /** Lo que se ha estimado que cuesta un asiento en esta cuenta, de media; null si no ha trabajado nunca en ella. */
   const deUnAsiento = (p: Peticion, asiento: string): { usd: number | null; from: number } => {
     const g = gastoPorAsiento(p.dueno, o.mesa)[asiento];
+    return { usd: g?.usd ?? null, from: g?.de ?? 0 };
+  };
+
+  /** Lo que costó de media una llamada de ese asiento en tu cuenta, en tus viajes y en tus consultas sueltas. */
+  const deUnaLlamada = (p: Peticion, asiento: string): DeUnaLlamada => {
+    const g = gastoPorLlamada(p.dueno, o.mesa)[asiento];
     return { usd: g?.usd ?? null, from: g?.de ?? 0 };
   };
 
@@ -2172,7 +2174,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       if (error instanceof FalloDelMotor) throw new Fallo(400, error.message);
       throw error;
     }
-    return { gasta: true, impacto: motor.impacto(pedido, (a) => deUnAsiento(p, a)) };
+    return { gasta: true, impacto: motor.impacto(pedido, (a) => deUnaLlamada(p, a)) };
   };
 
   /** Sigue la investigación en marcha: lo gastado y el techo que se dio al empezar. */

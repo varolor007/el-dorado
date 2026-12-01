@@ -1949,8 +1949,15 @@ const en = {
     gastado: (dinero: string, sabido: boolean) => (sabido ? `AI spent: ${dinero}.` : `AI spent: at least ${dinero}.`),
     otraVez: "Ask again",
     hacerEntero: "Make the whole trip with this",
-    hacerEnteroTexto:
-      "It opens a new trip with these dates and travellers. When you start it, what this found goes with it and is not paid twice.",
+    // Lo que pasa de verdad de cada motor a un viaje que empiezas pidiendo lo mismo.
+    hacerEnteroTexto: {
+      requirements:
+        "It opens a new trip with these dates and travellers. If you start it asking the same, the table of your papers goes with it and is not paid twice.",
+      lodging:
+        "It opens a new trip with this place, these dates and this group. If you start it asking the same, the places looked at closely here are not looked at or paid again; the search and its prices are made again.",
+      activities:
+        "It opens a new trip with this place and these dates. If you start it asking the same, the tickets read here are not paid twice; what to see is chosen again, with where you sleep.",
+    } as Record<string, string>,
     enTuViaje: "Open the trip it went to",
     volver: "Back to the map",
     noEsTuya: "This check is not yours, or it is no longer there.",
@@ -2019,6 +2026,8 @@ const en = {
       mirados: (n: number, de: number) => `${EN.cifra(n)} of ${EN.cifra(de)} looked at closely.`,
       sinMirar: "Not looked at closely",
       sinPrecio: (n: number) => `${EN.cifra(n)} reach the minimums and have no price for those nights.`,
+      sinPedir: (n: number, tope: number) =>
+        `${EN.cifra(n)} more reach the minimums: prices were asked for the ${EN.cifra(tope)} with most reviews.`,
       fuera: (n: number) => `${EN.cifra(n)} left out by the minimums`,
       porque: (por: string, dato: string): string =>
         ({
@@ -2053,8 +2062,6 @@ const en = {
       noVan: (n: number) => (n === 1 ? "Not worth your time" : `Not worth your time (${EN.cifra(n)})`),
       echaEnFalta: "What is missing for what you look for",
       echaEnFaltaTexto: "Open data has none of this here, and it was not looked for elsewhere.",
-      alViaje:
-        "In a whole trip, what to see is chosen again with where you sleep, and the tickets read here are not paid twice.",
     },
     tusConsultas: "Your checks",
     tusConsultasSub: "Each one made on its own, without a whole trip. It stays here.",
@@ -3894,8 +3901,15 @@ const es: Textos = {
       sabido ? `IA gastada: ${dinero}.` : `IA gastada: al menos ${dinero}.`,
     otraVez: "Pedirla otra vez",
     hacerEntero: "Hacer el viaje entero con esto",
-    hacerEnteroTexto:
-      "Abre un viaje nuevo con estas fechas y estos viajeros. Al empezarlo, lo que encontró esto va con él y no se paga dos veces.",
+    // Lo que pasa de verdad de cada motor a un viaje que empiezas pidiendo lo mismo.
+    hacerEnteroTexto: {
+      requirements:
+        "Abre un viaje nuevo con estas fechas y estos viajeros. Si lo empiezas pidiendo lo mismo, la tabla de tus papeles va con él y no se paga dos veces.",
+      lodging:
+        "Abre un viaje nuevo con este sitio, estas fechas y este grupo. Si lo empiezas pidiendo lo mismo, los alojamientos mirados de cerca aquí no se vuelven a mirar ni a pagar; la búsqueda y sus precios se hacen otra vez.",
+      activities:
+        "Abre un viaje nuevo con este sitio y estas fechas. Si lo empiezas pidiendo lo mismo, las entradas leídas aquí no se pagan dos veces; qué ver se elige otra vez, con dónde duermes.",
+    } as Record<string, string>,
     enTuViaje: "Abrir el viaje al que pasó",
     volver: "Volver al mapa",
     noEsTuya: "Esta consulta no es tuya, o ya no está.",
@@ -3961,6 +3975,8 @@ const es: Textos = {
       mirados: (n: number, de: number) => `${ES.cifra(n)} de ${ES.cifra(de)} mirados de cerca.`,
       sinMirar: "Sin mirar de cerca",
       sinPrecio: (n: number) => `${ES.cifra(n)} llegan a los mínimos y no tienen precio para esas noches.`,
+      sinPedir: (n: number, tope: number) =>
+        `${ES.cifra(n)} más llegan a los mínimos: se pidió precio a los ${ES.cifra(tope)} con más opiniones.`,
       fuera: (n: number) => `${ES.cifra(n)} fuera por los mínimos`,
       porque: (por: string, dato: string): string =>
         ({
@@ -3996,8 +4012,6 @@ const es: Textos = {
       noVan: (n: number) => (n === 1 ? "No merece tu tiempo" : `No merecen tu tiempo (${ES.cifra(n)})`),
       echaEnFalta: "Lo que falta para lo que buscas",
       echaEnFaltaTexto: "Los datos abiertos no tienen nada de esto aquí, y no se ha buscado en otra parte.",
-      alViaje:
-        "En un viaje entero, qué ver se elige otra vez con dónde duermes, y las entradas leídas aquí no se pagan dos veces.",
     },
     tusConsultas: "Tus consultas",
     tusConsultasSub: "Cada una hecha suelta, sin un viaje entero. Se queda aquí.",
