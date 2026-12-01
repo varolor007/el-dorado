@@ -30,7 +30,10 @@ const MOTOR = motorDeLaWeb("lodging")!;
 /** Las monedas que conoce la casa, una vez cada una, por orden. */
 const MONEDAS = [...new Set(MONEDA_DE.values())].sort();
 
-/** Lo que pediste en una búsqueda, en palabras: dónde, cuándo, quiénes y lo que te importa. */
+/**
+ * Lo que pediste en una búsqueda, en palabras: dónde, cuándo, quiénes, con qué pasaporte sale el precio, en qué moneda
+ * y lo que te importa (o que nada en concreto).
+ */
 function LoPedido({ t, idioma, c }: Comun & { c: Consulta }) {
   const x = t.motores.alojamiento;
   const a = c.asked as Partial<PedidoDelAlojamiento>;
@@ -57,16 +60,28 @@ function LoPedido({ t, idioma, c }: Comun & { c: Consulta }) {
           <dd>{x.quienes(a.who.adults, a.who.children.length, a.who.rooms)}</dd>
         </div>
       )}
-      {gustos.length > 0 && (
+      {a.who !== undefined && /^[A-Z]{2}$/.test(a.who.passport) && (
         <div>
-          <dt className="dato">{x.pedido.tastes}</dt>
-          <dd>
-            {gustos
-              .map((g) => `${t.alojamiento.cosas[g.thing] ?? g.thing}: ${t.alojamiento.pesos[g.weight]}`)
-              .join(", ")}
-          </dd>
+          <dt className="dato">{x.pedido.passport}</dt>
+          <dd>{new Intl.DisplayNames(idioma, { type: "region" }).of(a.who.passport) ?? a.who.passport}</dd>
         </div>
       )}
+      {a.who !== undefined && /^[A-Z]{3}$/.test(a.who.currency) && (
+        <div>
+          <dt className="dato">{x.pedido.currency}</dt>
+          <dd>{a.who.currency}</dd>
+        </div>
+      )}
+      <div>
+        <dt className="dato">{x.pedido.tastes}</dt>
+        <dd>
+          {gustos.length === 0
+            ? t.motores.actividades.nadaEnConcreto
+            : gustos
+                .map((g) => `${t.alojamiento.cosas[g.thing] ?? g.thing}: ${t.alojamiento.pesos[g.weight]}`)
+                .join(", ")}
+        </dd>
+      </div>
     </dl>
   );
 }

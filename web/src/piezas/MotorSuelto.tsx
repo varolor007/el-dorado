@@ -17,7 +17,7 @@ import {
   type MotorDeLaWeb,
 } from "../lib/motores.ts";
 import type { Textos } from "../lib/textos.ts";
-import { SenalDeTrabajo } from "./Carrusel.tsx";
+import { CarruselDeCartas, SenalDeTrabajo } from "./Carrusel.tsx";
 
 type Comun = { t: Textos; idioma: string };
 
@@ -114,7 +114,13 @@ export function PantallaDeLaConsulta(p: Props) {
         <PieDelBoton {...p} />
       ) : c === undefined || c === null ? null : c.state === "working" ? (
         <div className="grupo consulta__espera">
-          <SenalDeTrabajo key={c.when} que={x.trabaja[clave] ?? null} desde={Date.parse(c.when)} />
+          <CarruselDeCartas
+            key={c.when}
+            t={t}
+            cartas={c.cards}
+            que={x.trabaja[clave] ?? null}
+            desde={Date.parse(c.when)}
+          />
           <p className="dato">{x.tarda[clave]}</p>
         </div>
       ) : c.state === "stopped" ? (

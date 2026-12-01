@@ -7,6 +7,7 @@
 // lo que pide y lo que sale, y sus textos en `motores` (`lib/textos.ts`), en inglés y en español.
 
 import { MOTORES, type ClaveDeMotor } from "../../../agent/data/acciones.ts";
+import { cartasQueValen, type Carta } from "../../../agent/scripts/carrusel.ts";
 import { CLASES_DE_DESTINO } from "../../../agent/scripts/formas.ts";
 import type { SitioElegido } from "../../../agent/scripts/empezar.ts";
 import type { DeLosPapeles } from "../../../agent/output/viaje.ts";
@@ -73,6 +74,11 @@ export type Consulta = {
   why: PorQueSeParo | null;
   spent: { usd: number; known: boolean };
   trips: string[];
+  /**
+   * Mientras trabaja, las cartas para mirar (el PM, 27-nov): sitios de verdad del sitio, con su foto, su autor y una
+   * curiosidad, como el carrusel de un viaje. Las da la casa si las tiene; si no, ninguna.
+   */
+  cards: Carta[];
   /** Lo del de los requisitos: su tabla, con la forma de la de un viaje. */
   papers?: DeLosPapeles | null;
   /** Lo del alojamiento (17.3): cada alojamiento con su ficha, como en un viaje, y lo que se quedó fuera. */
@@ -119,6 +125,8 @@ export function consultaQueVale(x: unknown): Consulta | null {
     why: ["no_button", "ceiling", "house", "cut"].includes(x.why as string) ? (x.why as PorQueSeParo) : null,
     spent: { usd: spent.usd as number, known: spent.known !== false },
     trips: Array.isArray(x.trips) ? x.trips.filter((t): t is string => typeof t === "string" && ID.test(t)) : [],
+    // Lo que llega se vuelve a mirar aquí, como en un viaje: solo cartas con su forma, con fotos y enlaces https.
+    cards: x.state === "working" ? cartasQueValen({ cartas: x.cards }) : [],
     ...(objeto(x.papers) ? { papers: x.papers as unknown as DeLosPapeles } : {}),
     ...(objeto(x.lodgings) && Array.isArray(x.lodgings.lodgings) && objeto(x.lodgings.stay)
       ? { lodgings: x.lodgings as unknown as DelAlojamiento }

@@ -7,6 +7,7 @@
 // suponga nada.
 
 import type { Transporte } from "../../../agent/output/viaje.ts";
+import { MOTORES } from "../../../agent/data/acciones.ts";
 
 export const IDIOMAS = ["en", "es"] as const;
 export type Idioma = (typeof IDIOMAS)[number];
@@ -27,6 +28,11 @@ function numeros(idioma: Idioma) {
 }
 
 const EN = numeros("en");
+/**
+ * El tope de consultas sueltas: tantas de cada motor en unas horas corridas, contadas hacia atrás desde ahora (`tope`,
+ * en `MOTORES`). Todos tienen hoy el mismo; la prueba de la web lo comprueba.
+ */
+const TOPE_DE_CONSULTAS = MOTORES[0].tope;
 const ES = numeros("es");
 
 /** Las noches del viaje, cuando se nombran sin contarlas: «for your nights», o «for your night» si es una sola. */
@@ -1928,7 +1934,9 @@ const en = {
       activities: "Find what to see",
     } as Record<string, string>,
     gasta: "It spends your AI. Nothing starts without this button.",
-    costaria: (dinero: string) => `It usually costs about ${dinero} of your AI.`,
+    // Con las llamadas que puede hacer el motor, a lo que costó de media cada una: ni lo típico ni un máximo.
+    costaria: (dinero: string) =>
+      `About ${dinero} of your AI if it makes every call it may need, at what each call has cost you on average.`,
     noSeSabe: "What it costs is not known yet: it will be after your first one.",
     trabaja: {
       requirements: "Reading the official sources",
@@ -1954,7 +1962,7 @@ const en = {
       requirements:
         "It opens a new trip with these dates and travellers. If you start it asking the same, the table of your papers goes with it and is not paid twice.",
       lodging:
-        "It opens a new trip with this place, these dates and this group. If you start it asking the same, the places looked at closely here are not looked at or paid again; the search and its prices are made again.",
+        "It opens a new trip with this place, these dates and this group. If you start it asking the same, the places looked at closely here are not looked at or paid again; the search and its prices are made again. What you marked as mattering does not go with it: you can mark it again in where to sleep, in your trip.",
       activities:
         "It opens a new trip with this place and these dates. If you start it asking the same, the tickets read here are not paid twice; what to see is chosen again, with where you sleep.",
     } as Record<string, string>,
@@ -1997,6 +2005,8 @@ const en = {
         where: "Where",
         dates: "Dates",
         who: "Who",
+        passport: "Passport for the price",
+        currency: "Prices in",
         tastes: "What matters",
       } as Record<string, string>,
       quienes: (adultos: number, ninos: number, habitaciones: number) =>
@@ -2085,7 +2095,16 @@ const en = {
         bad_travellers: "Say how many adults go, and the age of each child.",
         bad_looking_for: "Say what you look for in fewer words.",
         bad_pace: "Pick a pace.",
-        too_many_checks: "You have made many checks today. Try again tomorrow.",
+        bad_language: "The language of the check is not valid. Pick yours again.",
+        bad_request: "What was asked does not have its form. Ask again from this screen.",
+        bad_ceiling: "The most to spend has to be an amount above zero.",
+        bad_trip: "That trip is not valid. Open it again from your trips.",
+        not_built: "That part is not ready yet.",
+        not_found: "That is not yours, or it is no longer there.",
+        too_many_checks:
+          `You can make up to ${EN.cifra(TOPE_DE_CONSULTAS.deUnaCuenta)} checks of each kind in any ` +
+          `${EN.cifra(TOPE_DE_CONSULTAS.horas)} hours, and you have made them. Try again when your oldest one of ` +
+          `this kind is ${EN.cifra(TOPE_DE_CONSULTAS.horas)} hours old.`,
         already_running: "Another check of yours is still running. Wait until it ends.",
         no_key: "Put your AI key first.",
         no_ai: "There is no AI to do it right now.",
@@ -3879,7 +3898,8 @@ const es: Textos = {
       activities: "Buscar qué ver",
     } as Record<string, string>,
     gasta: "Gasta de tu IA. Nada empieza sin este botón.",
-    costaria: (dinero: string) => `Suele costar unos ${dinero} de tu IA.`,
+    costaria: (dinero: string) =>
+      `Unos ${dinero} de tu IA si hace todas las llamadas que puede necesitar, a lo que te ha costado de media cada una.`,
     noSeSabe: "Aún no se sabe lo que cuesta: se sabrá después de la primera.",
     trabaja: {
       requirements: "Leyendo las fuentes oficiales",
@@ -3906,7 +3926,7 @@ const es: Textos = {
       requirements:
         "Abre un viaje nuevo con estas fechas y estos viajeros. Si lo empiezas pidiendo lo mismo, la tabla de tus papeles va con él y no se paga dos veces.",
       lodging:
-        "Abre un viaje nuevo con este sitio, estas fechas y este grupo. Si lo empiezas pidiendo lo mismo, los alojamientos mirados de cerca aquí no se vuelven a mirar ni a pagar; la búsqueda y sus precios se hacen otra vez.",
+        "Abre un viaje nuevo con este sitio, estas fechas y este grupo. Si lo empiezas pidiendo lo mismo, los alojamientos mirados de cerca aquí no se vuelven a mirar ni a pagar; la búsqueda y sus precios se hacen otra vez. Lo que marcaste como importante no va con él: puedes marcarlo otra vez en dónde dormir, en tu viaje.",
       activities:
         "Abre un viaje nuevo con este sitio y estas fechas. Si lo empiezas pidiendo lo mismo, las entradas leídas aquí no se pagan dos veces; qué ver se elige otra vez, con dónde duermes.",
     } as Record<string, string>,
@@ -3947,6 +3967,8 @@ const es: Textos = {
         where: "Dónde",
         dates: "Fechas",
         who: "Quiénes",
+        passport: "Pasaporte del precio",
+        currency: "Precios en",
         tastes: "Lo que importa",
       } as Record<string, string>,
       quienes: (adultos: number, ninos: number, habitaciones: number) =>
@@ -4035,7 +4057,16 @@ const es: Textos = {
         bad_travellers: "Di cuántos adultos vais y la edad de cada niño.",
         bad_looking_for: "Di lo que buscas con menos palabras.",
         bad_pace: "Elige un ritmo.",
-        too_many_checks: "Hoy has hecho muchas consultas. Prueba mañana.",
+        bad_language: "El idioma de la consulta no vale. Elige otra vez el tuyo.",
+        bad_request: "Lo pedido no tiene su forma. Pídelo otra vez desde esta pantalla.",
+        bad_ceiling: "Lo más que gastar tiene que ser una cantidad mayor que cero.",
+        bad_trip: "Ese viaje no vale. Ábrelo otra vez desde tus viajes.",
+        not_built: "Esa parte aún no está hecha.",
+        not_found: "Eso no es tuyo, o ya no está.",
+        too_many_checks:
+          `Puedes hacer hasta ${ES.cifra(TOPE_DE_CONSULTAS.deUnaCuenta)} consultas de cada clase en ` +
+          `${ES.cifra(TOPE_DE_CONSULTAS.horas)} horas seguidas, y ya las has hecho. Prueba otra vez cuando la más ` +
+          `antigua de esta clase cumpla ${ES.cifra(TOPE_DE_CONSULTAS.horas)} horas.`,
         already_running: "Otra consulta tuya sigue en marcha. Espera a que acabe.",
         no_key: "Pon antes tu clave de IA.",
         no_ai: "Ahora no hay IA que lo haga.",
