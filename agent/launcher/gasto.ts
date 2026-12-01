@@ -15,7 +15,8 @@ import { hayContrato } from "./capas.ts";
 import { REHECHO } from "../data/momentos.ts";
 import { viajesDe, type ViajeEnLaMesa } from "./mesa.ts";
 import { gastoDelChat } from "./chat.ts";
-import { gastoDeLasConsultas } from "./requisitos.ts";
+import { gastoDeLasConsultas } from "./motor.ts";
+import { construidos } from "./motores.ts";
 import { gastoDe, trabajosDe } from "./trabajos.ts";
 
 export type GastoDeUnViaje = {
@@ -151,7 +152,7 @@ export function gastoDeLaCuenta(dueno: string, mesa: string): GastoDeLaCuenta {
     });
   }
   viajes.sort((a, b) => (b.ultima ?? "").localeCompare(a.ultima ?? ""));
-  const consultas = gastoDeLasConsultas(mesa, dueno);
+  const consultas = gastoDeLasConsultas(mesa, dueno, construidos());
   const chat = gastoDelChat(mesa, dueno);
   return {
     viajes,

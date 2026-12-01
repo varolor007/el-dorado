@@ -6,7 +6,8 @@
 //
 // Con forma de motor (el PM, 30-nov): cada acción pide lo mínimo que necesita, y no exige un viaje entero si no le
 // hace falta. Abajo van los tres motores que se pueden usar sueltos, con lo mínimo que pide cada uno: los requisitos
-// (hecho), el alojamiento y las actividades (declarados, por construir). Los vuelos no son un motor (3.7).
+// (hecho), el alojamiento y las actividades (declarados, por construir). Los vuelos no son un motor (3.7). Lo común a
+// los tres, con su receta, en `agent/launcher/motor.ts`.
 //
 // Sin nada de Node: la web y el conductor la pueden leer igual.
 
@@ -135,6 +136,18 @@ const TECHO: Campo = {
 };
 
 /** Lo que comprueba toda acción de un viaje que cambia algo: que es suyo, su momento y que no hay nada en marcha. */
+/**
+ * El sitio que el viajero eligió en el mapa para un motor suelto (17.1): solo para enseñarlo y para hacer con él el
+ * viaje entero. Ningún asiento lo lee, y no lo pone el conductor: va en `CAMPOS_DEL_VIAJERO`.
+ */
+const LUGAR: Campo = {
+  campo: "place",
+  forma: "object",
+  obligatorio: false,
+  nulo: true,
+  que: "The place picked on the map: { name, country, kind, centre, box }; given by the web",
+};
+
 const DE_UN_VIAJE: readonly Comprobacion[] = ["owner", "trip_state", "nothing_running"];
 /** Y si gasta: con qué pensar, su techo y el botón del viajero. */
 const QUE_GASTA: readonly Comprobacion[] = [...DE_UN_VIAJE, "ai", "ceiling", "your_button"];
@@ -825,6 +838,7 @@ export const ACCIONES: readonly Accion[] = [
       },
       { campo: "countries", forma: "list", de: "country", obligatorio: true, que: "The countries, two letters" },
       { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }, as YYYY-MM-DD" },
+      LUGAR,
       TECHO,
     ],
     comprueba: ["ai", "ceiling", "your_button", "daily_cap", "fields"],
@@ -836,6 +850,21 @@ export const ACCIONES: readonly Accion[] = [
     motor: "requirements",
     estado: "built",
     ruta: "POST /requisitos",
+  },
+  // ---------- las consultas sueltas de todos los motores (17.1)
+  {
+    clave: "list_checks",
+    que: "The traveller's checks made with an engine on its own (the papers), newest first, and what one costs",
+    necesita: "account",
+    pide: [],
+    comprueba: [],
+    gasta: "never",
+    coste: null,
+    deja: "Each check: its engine, its number, what was asked, its state and what it spent",
+    lee: true,
+    cambia: false,
+    estado: "built",
+    ruta: "GET /consultas",
   },
   {
     clave: "requirements_state",
@@ -1068,6 +1097,18 @@ export const ACCIONES: readonly Accion[] = [
 export const CLAVES_DE_MOTOR = ["requirements", "lodging", "activities"] as const;
 export type ClaveDeMotor = (typeof CLAVES_DE_MOTOR)[number];
 
+/**
+ * Los topes del motor de los requisitos, de partida: cuántas consultas por cuenta en unas horas, y cuántos días vale
+ * una consulta para pasar a un viaje (los requisitos cambian: una de hace más no se reutiliza); y lo que admite lo
+ * pedido.
+ */
+export const REQUISITOS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7, viajeros: 9, paises: 5, diasDeViaje: 366 };
+
+/**
+ * La forma común de un motor suelto (17.1), en datos. Lo que hace cada uno está en su archivo de la casa, y lo común
+ * (dónde vive una consulta, su estado, su tope, su botón y cómo pasa a un viaje), en `agent/launcher/motor.ts`, con su
+ * receta.
+ */
 export type Motor = {
   clave: ClaveDeMotor;
   que: string;
@@ -1075,9 +1116,19 @@ export type Motor = {
   pide: readonly string[];
   /** Los asientos que trabajan en él (y el código que les da el material). */
   asientos: readonly string[];
-  /** Sus acciones, por su clave. */
+  /** Sus acciones, por su clave: la que pide una consulta (gasta, con el botón del viajero) y la que la mira. */
   acciones: readonly string[];
   estado: "built" | "to_build";
+  /** Su punto del plan, si está por construir. */
+  punto?: string;
+  /** Su carpeta en la mesa, dentro de las consultas de cada dueño: `consultas/<dueño>/<carpeta>/<n>/`. */
+  carpeta: string;
+  /** Su pantalla, como se la dice la web al conductor (`PANTALLAS_DEL_CHAT`): `ref` es el número de la consulta. */
+  pantalla: string;
+  /** El campo de lo que deja, con la misma forma que su parte de un viaje entero. */
+  deja: string;
+  /** Cuántas consultas por cuenta en unas horas, y cuántos días vale una hecha para pasar a un viaje. */
+  tope: { deUnaCuenta: number; horas: number; diasQueVale: number };
 };
 
 export const MOTORES: readonly Motor[] = [
@@ -1088,6 +1139,10 @@ export const MOTORES: readonly Motor[] = [
     asientos: ["papers"],
     acciones: ["check_requirements", "requirements_state"],
     estado: "built",
+    carpeta: "requisitos",
+    pantalla: "requirements",
+    deja: "papers",
+    tope: { deUnaCuenta: REQUISITOS.deUnaCuenta, horas: REQUISITOS.horas, diasQueVale: REQUISITOS.diasQueVale },
   },
   {
     clave: "lodging",
@@ -1096,6 +1151,11 @@ export const MOTORES: readonly Motor[] = [
     asientos: ["lodging-viewer"],
     acciones: ["search_lodging"],
     estado: "to_build",
+    punto: "17.3",
+    carpeta: "alojamiento",
+    pantalla: "lodging_search",
+    deja: "lodgings",
+    tope: { deUnaCuenta: 10, horas: 24, diasQueVale: 2 },
   },
   {
     clave: "activities",
@@ -1104,14 +1164,16 @@ export const MOTORES: readonly Motor[] = [
     asientos: ["sights-picker", "tickets"],
     acciones: ["find_activities"],
     estado: "to_build",
+    punto: "17.4",
+    carpeta: "actividades",
+    pantalla: "activities_search",
+    deja: "activities",
+    tope: { deUnaCuenta: 10, horas: 24, diasQueVale: 7 },
   },
 ];
 
-/**
- * Los topes del motor de los requisitos, de partida: cuántas consultas por cuenta al día, y cuántos días vale una
- * consulta para pasar a un viaje (los requisitos cambian: una de hace más no se reutiliza).
- */
-export const REQUISITOS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7, viajeros: 9, paises: 5, diasDeViaje: 366 };
+/** Un motor por su clave, o null. */
+export const motorDe = (clave: string): Motor | null => MOTORES.find((m) => m.clave === clave) ?? null;
 
 /**
  * El botón que espera: lo que pidió el conductor y gasta queda guardado con su impacto hasta que el viajero lo pulsa,
@@ -1124,10 +1186,10 @@ export const accionDe = (clave: string): Accion | null => ACCIONES.find((a) => a
 
 /**
  * Los campos de lo pedido que son del viajero y van con su botón: el techo, el botón mismo y, de un vuelo suyo, para
- * cuántos es el precio («si la captura no dice para cuántos es el precio, lo dice el viajero», 1-dic). El conductor no
- * los pone: la casa se los quita.
+ * cuántos es el precio («si la captura no dice para cuántos es el precio, lo dice el viajero», 1-dic); y el sitio que
+ * eligió en el mapa para un motor suelto (17.1). El conductor no los pone: la casa se los quita.
  */
-export const CAMPOS_DEL_VIAJERO: readonly string[] = ["ceiling", "go", "go_ahead", "price_for"];
+export const CAMPOS_DEL_VIAJERO: readonly string[] = ["ceiling", "go", "go_ahead", "price_for", "place"];
 
 /**
  * La cita del viajero (16.6): su mensaje entero o una frase suya entera, de signo a signo, y con un largo mínimo, en

@@ -960,6 +960,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   guarda texto de una IA, sino reglas de una lista cerrada de la casa; la frase del conductor escrita antes de saber qué
   pasó con una acción no se enseña; y el conductor no habla de requisitos de entrada.
 
+- **El suelo de los motores sueltos (17.1) y el de los requisitos (17.2), juntos** (1-dic). Lo que decidió su sesión, a
+  la vista del PM: la pantalla de un motor suelto vive en la misma página del mapa, como una etapa más; la elección «el
+  viaje entero o una parte» va al empezar, con el viaje entero marcado de partida; una consulta pasa sola al viaje que
+  empiezas si pide lo mismo y no ha caducado; y las rutas de los requisitos sueltos se abren en el servidor ahora que
+  tienen pantalla. Números de partida de los motores que faltan, del PM: diez consultas al día, dos días de validez para
+  el alojamiento y siete para las actividades.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

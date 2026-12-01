@@ -1,40 +1,51 @@
-// El motor de los requisitos, suelto (16.2): mirar los papeles para entrar en unos países con unos pasaportes y unas
-// fechas, sin un viaje entero. Es el mismo asiento (el de los papeles), con el mismo material, la misma puerta 2 y las
-// mismas cuentas de plazos que en la investigación (`papeles.ts`); solo cambia de dónde sale lo que se le da (lo
-// pedido, en vez de lo entendido de un viaje) y dónde se guarda.
+// El motor de los requisitos, suelto (16.2, sobre la forma común del 17.1): mirar los papeles para entrar en unos
+// países con unos pasaportes y unas fechas, sin un viaje entero. Es el mismo asiento (el de los papeles), con el mismo
+// material, la misma puerta 2 y las mismas cuentas de plazos que en la investigación (`papeles.ts`); solo cambia de
+// dónde sale lo que se le da (lo pedido, en vez de lo entendido de un viaje) y dónde se guarda.
 //
-// Dónde se guarda: en la mesa, aparte de los viajes y por su dueño, una carpeta por consulta:
+// Lo común a los motores sueltos (dónde vive una consulta, su estado, su tope, su botón y cómo pasa a un viaje) está en
+// `motor.ts`, con su receta. Aquí va solo lo suyo, en `MOTOR_DE_LOS_REQUISITOS`:
 //
 //   consultas/<dueño>/requisitos/<n>/
-//     pedida.json      lo pedido (pasaportes, edades de los niños, países y fechas) y cuándo
-//     adelante.json    el botón del viajero, con su techo
-//     sellos/, puestos  el puesto del de los papeles, una vuelta por puesto, como en un run
-//     trabajos.json    cada vez que se lanzó, con lo que gastó (cuenta en el gasto de la cuenta)
+//     pedida.json      lo pedido (pasaportes, edades de los niños, países y fechas), el sitio del mapa y cuándo
 //     papeles.json     la tabla, con las cuentas del código y si algo bloquea; o por qué falta
-//     parada.json      si se paró sin tabla (sin adelante, el techo o la casa)
+//     sellos/, puestos el puesto del de los papeles, una vuelta por puesto, como en un run
 //
 // Cómo pasa a ser parte de un viaje: la tabla tiene la misma forma que la de un run (`papeles.json`). Si un viaje del
 // mismo dueño pide lo mismo (las mismas filas de pasaporte y edad, los mismos países y las mismas fechas) y la
-// consulta es reciente, se copia a su run antes de lanzar nada, y la investigación no vuelve a lanzar al de los
-// papeles: es lo que ya hace con un run que conserva sus papeles (`deLosPapeles`, en `investigar.ts`). Si cambia algo,
-// no vale, y se mira otra vez. Copiarla al empezar un viaje (`llevarAlRun`) todavía no se hace sola: es del PM.
+// consulta es reciente, se copia a su run al empezarlo, antes de lanzar nada (`llevarLasConsultasAlRun`, en
+// `motor.ts`), y la investigación no vuelve a lanzar al de los papeles: es lo que ya hace con un run que conserva sus
+// papeles (`deLosPapeles`, en `investigar.ts`). Si cambia algo, no vale, y se mira otra vez.
 //
 // Este archivo no llama a ninguna IA: lanza al asiento con el lanzador que se le pase.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { REQUISITOS } from "../data/acciones.ts";
-import { TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import { puertaPapeles } from "../gates/puerta_papeles.ts";
 import type { DeLosPapeles } from "../output/viaje.ts";
 import type { Entendido, EntregaDeLosPapeles } from "../scripts/formas.ts";
 import { ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { diasEntre } from "./calendario.ts";
-import { adelanteDe, darElAdelante } from "./casa.ts";
 import { VUELTAS } from "./investigar.ts";
-import { lanzarConOtraLlamada } from "./llamadas.ts";
 import { guardarJson } from "./mesa.ts";
+import {
+  carpetaDeLasConsultas,
+  carpetaDeUnaConsulta,
+  consultaDeCara as consultaDeCaraComun,
+  datosDelMotor,
+  FalloDelMotor,
+  leer,
+  llevarConsulta,
+  numerosDe,
+  pedirConsulta,
+  sigueConsulta,
+  type ConsultaDeCara as ConsultaDeCaraComun,
+  type ConsultaPedida as ConsultaPedidaComun,
+  type MotorSuelto,
+  type Paso,
+} from "./motor.ts";
 import {
   celdasDe,
   filasDe,
@@ -46,7 +57,7 @@ import {
   type DeLosPapelesGuardado,
 } from "./papeles.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
-import { acaboSinEntregar, gastoDe, trabajosDe } from "./trabajos.ts";
+import { acaboSinEntregar } from "./trabajos.ts";
 
 /** Lo que pide el motor: lo mínimo para llenar la tabla de los papeles. */
 export type PedidoDeRequisitos = {
@@ -59,13 +70,11 @@ export type PedidoDeRequisitos = {
   dates: { check_in: string; check_out: string };
 };
 
-export type ConsultaPedida = { n: number; pedido: PedidoDeRequisitos; cuando: string };
+export type ConsultaPedida = ConsultaPedidaComun<PedidoDeRequisitos>;
 
 /** Por qué no vale lo pedido, o por qué no se puede ahora, por su clave. */
-export class FalloDeLosRequisitos extends Error {}
+export class FalloDeLosRequisitos extends FalloDelMotor {}
 
-/** El dueño, como entra en una ruta del disco: sin puntos ni barras. */
-const DUENO = /^[A-Za-z0-9_-]{1,128}$/;
 const PAIS = /^[A-Za-z]{2}$/;
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const esFecha = (v: unknown): v is string =>
@@ -76,7 +85,7 @@ const esFecha = (v: unknown): v is string =>
 
 /**
  * Lo pedido, mirado campo a campo. Lo que no vale lanza `FalloDeLosRequisitos` con la clave de su campo, y fuera de
- * estos campos (y del techo) no se acepta nada.
+ * estos campos (y del techo) no se acepta nada. El sitio del mapa lo mira lo común (`motor.ts`).
  */
 export function comprobarPedidoDeRequisitos(crudo: unknown, hoy: string): PedidoDeRequisitos {
   if (!objeto(crudo)) throw new FalloDeLosRequisitos("bad_request");
@@ -139,64 +148,6 @@ export function entendidoDeLosRequisitos(p: PedidoDeRequisitos): Entendido {
 /** Los países de más que se miran, además del destino: los demás de lo pedido. */
 const deMasDe = (p: PedidoDeRequisitos): string[] => p.countries.slice(1);
 
-export function carpetaDeConsultas(mesa: string, dueno: string): string {
-  if (!DUENO.test(dueno)) throw new FalloDeLosRequisitos("not_found");
-  return join(resolve(mesa), "consultas", dueno, "requisitos");
-}
-
-export function carpetaDeLaConsulta(mesa: string, dueno: string, n: number): string {
-  if (!Number.isInteger(n) || n < 1) throw new FalloDeLosRequisitos("not_found");
-  return join(carpetaDeConsultas(mesa, dueno), String(n));
-}
-
-function leer<T>(carpeta: string, nombre: string): T | null {
-  try {
-    return JSON.parse(readFileSync(join(carpeta, nombre), "utf8")) as T;
-  } catch {
-    return null;
-  }
-}
-
-/** Las consultas de un dueño, de la primera a la última. */
-export function consultasDe(mesa: string, dueno: string): number[] {
-  const carpeta = carpetaDeConsultas(mesa, dueno);
-  if (!existsSync(carpeta)) return [];
-  return readdirSync(carpeta)
-    .filter((x) => /^[1-9]\d*$/.test(x) && existsSync(join(carpeta, x, "pedida.json")))
-    .map(Number)
-    .sort((a, b) => a - b);
-}
-
-/**
- * Abre una consulta con el adelante del viajero: mira lo pedido y su tope al día, guarda lo pedido y el botón con su
- * techo, y devuelve su número. No lanza nada: eso es `llevarRequisitos`.
- */
-export function pedirRequisitos(o: {
-  mesa: string;
-  dueno: string;
-  pedido: unknown;
-  techo: number | null;
-  hoy: Date;
-}): ConsultaPedida {
-  const pedido = comprobarPedidoDeRequisitos(o.pedido, o.hoy.toISOString().slice(0, 10));
-  const desde = o.hoy.getTime() - REQUISITOS.horas * 3_600_000;
-  const hechas = consultasDe(o.mesa, o.dueno).map((n) =>
-    leer<ConsultaPedida>(carpetaDeLaConsulta(o.mesa, o.dueno, n), "pedida.json"),
-  );
-  if (hechas.filter((c) => c !== null && Date.parse(c.cuando) >= desde).length >= REQUISITOS.deUnaCuenta)
-    throw new FalloDeLosRequisitos("too_many_checks");
-  const n = (consultasDe(o.mesa, o.dueno).at(-1) ?? 0) + 1;
-  const carpeta = carpetaDeLaConsulta(o.mesa, o.dueno, n);
-  mkdirSync(carpeta, { recursive: true, mode: 0o700 });
-  const pedida: ConsultaPedida = { n, pedido, cuando: o.hoy.toISOString() };
-  darElAdelante(carpeta, o.techo, o.hoy);
-  guardarJson(join(carpeta, "pedida.json"), pedida);
-  return pedida;
-}
-
-export type EstadoDeLaConsulta =
-  { estado: "working"; espera: string | null } | { estado: "ready" } | { estado: "stopped"; rojos: Rojo[] };
-
 const ID_DEL_PUESTO = /^papeles-v\d+$/;
 
 function puestoDe(carpeta: string): Puesto | null {
@@ -211,11 +162,6 @@ function montar(carpeta: string, piezas: Pieza[], vuelta: number): Puesto {
   return puesto;
 }
 
-function parar(carpeta: string, rojos: Rojo[]): EstadoDeLaConsulta {
-  guardarJson(join(carpeta, "parada.json"), { rojos });
-  return { estado: "stopped", rojos };
-}
-
 const json = (dato: unknown): string => JSON.stringify(dato, null, 2);
 
 /**
@@ -224,16 +170,12 @@ const json = (dato: unknown): string => JSON.stringify(dato, null, 2);
  * de todos y la puerta 2, y de vuelta a su asiento con lo que estaba mal, dos veces como mucho. Si no entrega, o no
  * pasa tras sus vueltas, se guarda que falta: sin saber, no se dice que nada bloquee.
  */
-export function sigueRequisitos(carpeta: string, hoy: Date): EstadoDeLaConsulta {
-  const parada = leer<{ rojos: Rojo[] }>(carpeta, "parada.json");
-  if (parada !== null) return { estado: "stopped", rojos: parada.rojos };
+function siguePaso(carpeta: string, pedida: ConsultaPedida, hoy: Date): Paso {
   if (existsSync(join(carpeta, PAPELES))) return { estado: "ready" };
-  const pedida = leer<ConsultaPedida>(carpeta, "pedida.json");
-  if (pedida === null) return parar(carpeta, [{ donde: "house", que: "falta lo pedido" }]);
   const viaje = entendidoDeLosRequisitos(pedida.pedido);
   const deMas = deMasDe(pedida.pedido);
   const dia = hoy.toISOString().slice(0, 10);
-  const guardar = (tabla: DeLosPapelesGuardado): EstadoDeLaConsulta => {
+  const guardar = (tabla: DeLosPapelesGuardado): Paso => {
     guardarJson(join(carpeta, PAPELES), tabla);
     return { estado: "ready" };
   };
@@ -276,93 +218,12 @@ export function sigueRequisitos(carpeta: string, hoy: Date): EstadoDeLaConsulta 
   return { estado: "working", espera: montar(carpeta, [...piezas, devuelto], vuelta + 1).id };
 }
 
-export type AlLlevarLosRequisitos = { tope?: Tope; hoy?: () => Date };
-
-/**
- * Lleva una consulta hasta su tabla o hasta que se para: lanza al de los papeles con el adelante del viajero, sin
- * pasar de su techo, y lo recoge. Se puede llamar las veces que haga falta: sigue desde lo que hay en el disco.
- */
-export async function llevarRequisitos(
-  carpeta: string,
-  lanzador: Lanzador,
-  o: AlLlevarLosRequisitos = {},
-): Promise<EstadoDeLaConsulta> {
-  const ahora = o.hoy ?? ((): Date => new Date());
-  for (let vuelta = 0; vuelta <= VUELTAS + 1; vuelta++) {
-    const e = sigueRequisitos(carpeta, ahora());
-    if (e.estado !== "working" || e.espera === null) return e;
-    // Nada que gaste arranca sin el botón del viajero, ni por encima de lo que aceptó gastar.
-    const adelante = adelanteDe(carpeta);
-    if (adelante === null) return parar(carpeta, [{ donde: "button", que: "no hay adelante del viajero" }]);
-    const gastado = gastoDe(carpeta);
-    if (adelante.techo !== null && (!gastado.sabido || gastado.usd >= adelante.techo))
-      return parar(carpeta, [{ donde: "spend", que: "lo gastado llegó al techo que aceptó el viajero, o no se sabe" }]);
-    const puesto = puestosDe(carpeta).find((p) => p.id === e.espera);
-    if (puesto === undefined) throw new Error(`falta el puesto ${e.espera}`);
-    // Si no entrega por algo que se pasa solo, se le llama otra vez, con lo mismo y bajo el mismo techo (16.1).
-    const puedeGastar = (): boolean => {
-      const g = gastoDe(carpeta);
-      return adelante.techo === null || (g.sabido && g.usd < adelante.techo);
-    };
-    await lanzarConOtraLlamada(carpeta, puesto, lanzador, {
-      ahora,
-      tope: o.tope ?? topeDe("papers", TOPE_DE_UN_ASIENTO),
-      puedeGastar,
-    });
-  }
-  const e = sigueRequisitos(carpeta, ahora());
-  return e.estado === "working" ? parar(carpeta, [{ donde: "house", que: "la tabla no salió en sus vueltas" }]) : e;
-}
-
-/** Cómo está una consulta, para su dueño: lo pedido, por dónde va, su tabla y lo gastado. Ningún rojo ni frase. */
-export type ConsultaDeCara = {
-  n: number;
-  asked: PedidoDeRequisitos;
-  when: string;
-  state: "working" | "ready" | "stopped";
-  papers: DeLosPapeles | null;
-  spent: { usd: number; known: boolean };
-};
-
-export function consultaDeCara(mesa: string, dueno: string, n: number, enMarcha: boolean): ConsultaDeCara | null {
-  if (!consultasDe(mesa, dueno).includes(n)) return null;
-  const carpeta = carpetaDeLaConsulta(mesa, dueno, n);
-  const pedida = leer<ConsultaPedida>(carpeta, "pedida.json") as ConsultaPedida;
+/** La tabla de una consulta, como la enseña la web: sin lo que entregó el asiento ni cuándo. */
+function tablaDeCara(carpeta: string): DeLosPapeles | null {
   const tabla = leer<DeLosPapelesGuardado>(carpeta, PAPELES);
-  const state =
-    tabla !== null ? "ready" : existsSync(join(carpeta, "parada.json")) || !enMarcha ? "stopped" : "working";
-  const gasto = gastoDe(carpeta);
-  let papers: DeLosPapeles | null = null;
-  if (tabla !== null) {
-    const { entrega: _entrega, cuando: _cuando, ...suya } = tabla;
-    papers = suya;
-  }
-  return {
-    n,
-    asked: pedida.pedido,
-    when: pedida.cuando,
-    state,
-    papers,
-    spent: { usd: gasto.usd, known: gasto.sabido },
-  };
-}
-
-/** Lo que gastaron las consultas de un dueño: lo que apuntó cada trabajo, como en un run. */
-export function gastoDeLasConsultas(
-  mesa: string,
-  dueno: string,
-): { usd: number; llamadas: number; sabido: boolean; deCortados: number } {
-  const suma = { usd: 0, llamadas: 0, sabido: true, deCortados: 0 };
-  if (!DUENO.test(dueno)) return suma;
-  for (const n of consultasDe(mesa, dueno)) {
-    const carpeta = carpetaDeLaConsulta(mesa, dueno, n);
-    const g = gastoDe(carpeta);
-    suma.usd += g.usd;
-    suma.llamadas += trabajosDe(carpeta).filter((t) => t.estado !== "queued").length;
-    suma.sabido &&= g.sabido;
-    suma.deCortados += g.deCortados;
-  }
-  return suma;
+  if (tabla === null) return null;
+  const { entrega: _entrega, cuando: _cuando, ...suya } = tabla;
+  return suya;
 }
 
 /**
@@ -413,3 +274,64 @@ export function llevarAlRun(
   guardarJson(join(run, PAPELES), tabla);
   return true;
 }
+
+/** El motor de los requisitos, con la forma común de un motor suelto (`motor.ts`). */
+export const MOTOR_DE_LOS_REQUISITOS: MotorSuelto<PedidoDeRequisitos> = {
+  datos: datosDelMotor("requirements"),
+  comprobar: comprobarPedidoDeRequisitos,
+  sigue: siguePaso,
+  resultado: tablaDeCara,
+  impacto: (pedido, deUnAsiento) => ({
+    seat: deUnAsiento("papers"),
+    questions: celdasDe(entendidoDeLosRequisitos(pedido), deMasDe(pedido)).length,
+  }),
+  // Una vuelta por puesto (la primera y dos de vuelta) y una más para recoger.
+  pasos: VUELTAS + 2,
+  // Un viaje que empieza no tiene aún transporte elegido: sin países de más.
+  alViaje: (carpeta, _pedida, run, viaje, hoy) => llevarAlRun(carpeta, run, viaje, [], hoy),
+};
+
+// ---------- lo de antes del 17.1, con su nombre: las pruebas y la puerta lo llaman así
+
+export function carpetaDeConsultas(mesa: string, dueno: string): string {
+  return carpetaDeLasConsultas(mesa, dueno, MOTOR_DE_LOS_REQUISITOS.datos);
+}
+
+export function carpetaDeLaConsulta(mesa: string, dueno: string, n: number): string {
+  return carpetaDeUnaConsulta(mesa, dueno, MOTOR_DE_LOS_REQUISITOS.datos, n);
+}
+
+/** Las consultas de un dueño, de la primera a la última. */
+export const consultasDe = (mesa: string, dueno: string): number[] =>
+  numerosDe(mesa, dueno, MOTOR_DE_LOS_REQUISITOS.datos);
+
+/**
+ * Abre una consulta con el adelante del viajero: mira lo pedido y su tope al día, guarda lo pedido y el botón con su
+ * techo, y devuelve su número. No lanza nada: eso es `llevarRequisitos`.
+ */
+export function pedirRequisitos(o: {
+  mesa: string;
+  dueno: string;
+  pedido: unknown;
+  techo: number | null;
+  hoy: Date;
+}): ConsultaPedida {
+  return pedirConsulta({ motor: MOTOR_DE_LOS_REQUISITOS, ...o });
+}
+
+export type EstadoDeLaConsulta = Paso;
+
+export const sigueRequisitos = (carpeta: string, hoy: Date): Paso =>
+  sigueConsulta(MOTOR_DE_LOS_REQUISITOS, carpeta, hoy);
+
+export type AlLlevarLosRequisitos = { tope?: Tope; hoy?: () => Date };
+
+/** Lleva una consulta hasta su tabla o hasta que se para (`llevarConsulta`). */
+export const llevarRequisitos = (carpeta: string, lanzador: Lanzador, o: AlLlevarLosRequisitos = {}): Promise<Paso> =>
+  llevarConsulta(MOTOR_DE_LOS_REQUISITOS, carpeta, lanzador, o);
+
+/** Cómo está una consulta, para su dueño: lo pedido, por dónde va, su tabla (`papers`) y lo gastado. */
+export type ConsultaDeCara = ConsultaDeCaraComun & { asked: PedidoDeRequisitos; papers: DeLosPapeles | null };
+
+export const consultaDeCara = (mesa: string, dueno: string, n: number, enMarcha: boolean): ConsultaDeCara | null =>
+  consultaDeCaraComun(MOTOR_DE_LOS_REQUISITOS, mesa, dueno, n, enMarcha) as ConsultaDeCara | null;

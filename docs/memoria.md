@@ -8,6 +8,14 @@ Al día el 1-dic-2026. Lo que hace falta para seguir sin la conversación de ant
 todavía con IA de verdad ni está en el servidor del PM. Lo siguiente es la tanda 9, los motores sueltos (bloque 17). El
 estado, punto a punto, en [plan.md](plan.md), en su «Estamos aquí».
 
+**La tanda 9, los motores sueltos, en marcha (1-dic).** Hechos y juntos su suelo (17.1) y el motor de los requisitos con
+su pantalla (17.2): lo común, en `agent/launcher/motor.ts` (con su receta en la cabecera) y `motores.ts`, y en la web
+`web/src/piezas/MotorSuelto.tsx`, `web/src/lib/motores.ts` y `usarMotores.ts`; los requisitos, en
+`agent/launcher/requisitos.ts` y `web/src/piezas/LosRequisitos.tsx`; sus pruebas, en `tests/code/motores.test.ts`. La
+batería, en 1.188. En obra, a la vez: el del alojamiento (17.3, rama `claude/eldorado-17-3-alojamiento`) y el de las
+actividades (17.4, rama `claude/eldorado-17-4-actividades`). Después: sus tres adversarios, y la tanda 10, los viajes de
+varias bases (bloque 15).
+
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con
 lo construido el 1-dic. La hoja ya no va por momentos: sus once columnas son lo que haces en El Dorado (la portada y tu

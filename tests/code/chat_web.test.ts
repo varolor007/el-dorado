@@ -159,8 +159,13 @@ test("lo hecho se ve donde está: el día, dónde dormir, el transporte, cerrar 
   // Sin viaje, o con uno que no tiene su forma, una acción de un viaje no lleva a ninguna parte.
   assert.equal(dondeSeVe("day_message", null), null);
   assert.equal(dondeSeVe("day_message", "../cuenta"), null);
-  // Un motor suelto aún no tiene su pantalla (bloque 17), ni una clave que no está en la lista.
+  // Una consulta suelta (17.1) se ve en su pantalla, por su número; sin él, no hay dónde. Una clave que no está en la
+  // lista, tampoco.
   assert.equal(dondeSeVe("check_requirements", null), null);
+  assert.equal(dondeSeVe("check_requirements", null, "es", "3"), "/plan?engine=requirements&check=3&lang=es");
+  assert.equal(dondeSeVe("requirements_state", VIAJE, null, "12"), "/plan?engine=requirements&check=12");
+  assert.equal(dondeSeVe("requirements_state", null, null, "../1"), null);
+  assert.equal(dondeSeVe("list_checks", null), "/trips");
   assert.equal(dondeSeVe("otra_cosa", VIAJE), null);
 });
 

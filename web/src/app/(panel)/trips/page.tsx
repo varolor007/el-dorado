@@ -16,6 +16,9 @@ import { diaCorto, dinero, gastoDeIA, noches } from "../../../lib/formato.ts";
 import { TEXTOS } from "../../../lib/textos.ts";
 import { useGrabado, useIdioma } from "../../../lib/usar.ts";
 import { useCambiosDelChat, usePantalla } from "../../../lib/usarChat.ts";
+import { dondeSeVeLaConsulta, type Consulta } from "../../../lib/motores.ts";
+import { useTusConsultas } from "../../../lib/usarMotores.ts";
+import { useCuenta } from "../../../lib/cuenta.ts";
 
 /** El viaje, dibujado en pequeño: cada día, una línea, y cada parada, un punto. Sin mapa debajo: solo su forma. */
 function Dibujo({ viaje }: { viaje: Viaje }) {
@@ -91,6 +94,43 @@ function Tuyo({ resumen, gasto }: { resumen: ResumenDeViaje; gasto: GastoDeUnVia
   );
 }
 
+/**
+ * Una consulta tuya hecha con un motor suelto (17.1): de qué motor, a dónde y cuándo, cómo está y lo que gastó. Se
+ * abre en su pantalla, sobre el mapa.
+ */
+function TuConsulta({ c }: { c: Consulta }) {
+  const idioma = useIdioma();
+  const t = TEXTOS[idioma];
+  const x = t.motores;
+  const a = c.asked as { countries?: string[]; dates?: { check_in: string; check_out: string } };
+  const pais = new Intl.DisplayNames(idioma, { type: "region" });
+  const donde = c.place?.name ?? (a.countries ?? []).map((p) => pais.of(p) ?? p).join(", ");
+  const lang = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("lang");
+  return (
+    <Link className="viaje viaje--consulta" href={dondeSeVeLaConsulta(c.engine, c.n, lang)}>
+      <span className="viaje__texto">
+        <span className="rotulo">
+          {x.partes[c.engine] ?? c.engine}, {x.estados[c.state] ?? c.state}
+        </span>
+        <b className="viaje__lugar">{donde || (x.titulo[c.engine] ?? c.engine)}</b>
+        <span className="cabecera__linea">
+          {a.dates !== undefined && (
+            <span className="pastilla">
+              {diaCorto(a.dates.check_in, idioma)} → {diaCorto(a.dates.check_out, idioma)}
+            </span>
+          )}
+          {c.spent.usd > 0 && (
+            <span className="pastilla">
+              {t.panel.gastoIA(`${gastoDeIA(c.spent.usd, idioma)}${c.spent.known ? "" : "+"}`)}
+            </span>
+          )}
+        </span>
+        <span className="enlace">{x.abrir} →</span>
+      </span>
+    </Link>
+  );
+}
+
 export default function Viajes() {
   const idioma = useIdioma();
   usePantalla(null, "trips");
@@ -98,6 +138,9 @@ export default function Viajes() {
   const grabado = useGrabado();
   // Cuando el chat cambia un viaje (o abre uno), tus viajes se piden otra vez.
   const mios = useMisViajes(useCambiosDelChat());
+  // Tus consultas sueltas, de todos los motores, junto a tus viajes (17.1): solo con tu cuenta.
+  const cuenta = useCuenta();
+  const consultas = useTusConsultas(typeof cuenta === "object" && cuenta !== null);
   const gastos = new Map((useGasto()?.trips ?? []).map((g) => [g.id, g]));
   const viaje = grabado?.viaje ?? null;
   const medio = viaje?.maneras.find((m) => m.id === "best_value") ?? viaje?.maneras[0] ?? null;
@@ -144,6 +187,19 @@ export default function Viajes() {
           </span>
         </Link>
       </div>
+      {consultas !== undefined && consultas !== null && consultas.checks.length > 0 && (
+        <section className="consultas" aria-label={t.motores.tusConsultas}>
+          <header className="pagina__cab">
+            <h2 className="titulo">{t.motores.tusConsultas}</h2>
+            <p className="suave">{t.motores.tusConsultasSub}</p>
+          </header>
+          <div className="viajes">
+            {consultas.checks.map((c) => (
+              <TuConsulta key={`${c.engine}-${c.n}`} c={c} />
+            ))}
+          </div>
+        </section>
+      )}
       {grabado === null && <p className="suave">{t.panel.vacio}</p>}
       {viaje?.muestra && <p className="credito">{t.viaje.muestra}</p>}
     </main>

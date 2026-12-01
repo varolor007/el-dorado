@@ -101,7 +101,7 @@ export type ElChat = {
   /** Lo que falló al mandar o al pulsar, por la clave de la casa, y en cuál de los dos. */
   fallo: FalloDelChat | null;
   decir: (said: string, delante: LoQueTienesDelante | null) => Promise<boolean>;
-  pulsar: (boton: string, mas?: { price_for: number | null }) => Promise<boolean>;
+  pulsar: (boton: string, mas?: { price_for: number | null }) => Promise<false | { ref: string | null }>;
 };
 
 /**
@@ -186,7 +186,11 @@ export function useLoHablado(trip: string | null | undefined, abierto: boolean):
     return true;
   };
 
-  const pulsar = async (boton: string, mas?: { price_for: number | null }): Promise<boolean> => {
+  /**
+   * Tu botón: false si no se hizo; si se hizo, el número de lo que abrió, si es una consulta suelta (17.1), para ir a
+   * verla.
+   */
+  const pulsar = async (boton: string, mas?: { price_for: number | null }): Promise<false | { ref: string | null }> => {
     setFallo(null);
     // La web no pone techo hoy: lo que se gasta lo limita cada uno en su cuenta (16.1). Lo que es tuyo decir (para
     // cuántos es el precio de tu vuelo) va con tu botón.
@@ -200,7 +204,9 @@ export function useLoHablado(trip: string | null | undefined, abierto: boolean):
     // tu viaje, la pantalla de detrás y tus viajes se ponen al día.
     if (typeof r.cuerpo.key !== "string" || cambiaElViaje(r.cuerpo.key)) cambios.pon(cambios.lee() + 1);
     empieza();
-    return true;
+    const hecha = r.cuerpo.response as { check?: unknown } | null | undefined;
+    const n = hecha?.check;
+    return { ref: typeof n === "number" && Number.isInteger(n) && n > 0 ? String(n) : null };
   };
 
   const trabajando = (hablado?.working ?? false) || (mandando ? false : gracia.current > 0);

@@ -211,13 +211,25 @@ test("la puerta: solo las rutas y los métodos de la casa, con el tope de tamañ
   assert.match(CADDY, /reverse_proxy 127\.0\.0\.1:4320 \{\n\s+flush_interval -1/);
   assert.match(CADDY, /handle \{\n\s+respond 404\n\s+\}/);
   // Las rutas que pasan son las que la web le pide a la casa, y /salud, ni una más (la prueba, entera, en
-  // `botones_del_chat.test.ts`): ni los requisitos sueltos ni la ruta y los sitios, que la web no usa.
+  // `botones_del_chat.test.ts`): ni la ruta ni los sitios, que la web no usa. Los requisitos sueltos y tus consultas,
+  // con su pantalla (17.2).
   const abre = new RegExp(/path_regexp casa (\S+)\n/.exec(CADDY)![1]);
-  for (const r of ["/salud", "/vistazo", "/cuentas", "/viajes", "/viajes/un-viaje/transporte/captura", "/chat"])
-    assert.ok(abre.test(r), r);
   for (const r of [
+    "/salud",
+    "/vistazo",
+    "/cuentas",
+    "/viajes",
+    "/viajes/un-viaje/transporte/captura",
+    "/chat",
     "/requisitos",
     "/requisitos/1",
+    "/consultas",
+  ])
+    assert.ok(abre.test(r), r);
+  for (const r of [
+    "/requisitos/0",
+    "/requisitos/1/otra",
+    "/consultas/1",
     "/viajes/un-viaje/ruta",
     "/viajes/un-viaje/sitios",
     "/otra",

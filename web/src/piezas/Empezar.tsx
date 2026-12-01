@@ -21,6 +21,8 @@ import { Contador } from "./Pantallas.tsx";
 import type { Vistazo } from "../../../agent/output/viaje.ts";
 import { useVistazo } from "../lib/vistazo.ts";
 import { PrimerVistazo } from "./PrimerVistazo.tsx";
+import type { ClaveDeMotor } from "../../../agent/data/acciones.ts";
+import { ElegirQue } from "./MotorSuelto.tsx";
 
 type Opcion<T> = { valor: T; texto: string };
 
@@ -169,9 +171,11 @@ type Props = Comun & {
   alEmpezar: (id: string) => void;
   /** El primer vistazo, cuando llega: el mapa pinta sus puntos y sus zonas. */
   alVistazo?: (v: Vistazo | null) => void;
+  /** Solo una parte, con un motor suelto (17.1), con lo dicho hasta ahora: si no se da, no se ofrece. */
+  alMotor?: (motor: ClaveDeMotor, r: Respuestas) => void;
 };
 
-export function Empezar({ t, idioma, inicial, viaje, cuenta, alEmpezar, alVistazo }: Props) {
+export function Empezar({ t, idioma, inicial, viaje, cuenta, alEmpezar, alVistazo, alMotor }: Props) {
   const p = t.preguntas;
   const x = t.empezar;
   const [r, setR] = useState<Respuestas>(inicial);
@@ -293,6 +297,8 @@ export function Empezar({ t, idioma, inicial, viaje, cuenta, alEmpezar, alVistaz
           </span>
           <span className="pastilla">{t.vistazo.noches(n)}</span>
         </div>
+        {/* El viaje entero, de partida, o solo una parte (17.1): mientras el viaje no está abierto en la casa. */}
+        {alMotor !== undefined && !dentro && <ElegirQue t={t} alElegir={(m) => alMotor(m, r)} />}
       </div>
       <PrimerVistazo
         t={t}
@@ -479,7 +485,8 @@ export function QuienesViajan({
   idioma,
   r,
   pon,
-}: Comun & { r: Respuestas; pon: (cambio: Partial<Respuestas>) => void }) {
+  sinHabitaciones = false,
+}: Comun & { r: Respuestas; pon: (cambio: Partial<Respuestas>) => void; sinHabitaciones?: boolean }) {
   const p = t.preguntas;
   const x = t.empezar;
   const [distintos, setDistintos] = useState(new Set(r.pasaportes ?? []).size > 1);
@@ -540,15 +547,18 @@ export function QuienesViajan({
             mas={p.mas}
             alCambiar={(k) => cuantos(adultos, k < r.ninos.length ? r.ninos.slice(0, k) : [...r.ninos, null])}
           />
-          <Contador
-            texto={t.vistazo.habitaciones(habitaciones)}
-            n={habitaciones}
-            minimo={1}
-            maximo={adultos}
-            menos={p.menos}
-            mas={p.mas}
-            alCambiar={(k) => pon({ adultos, habitaciones: k })}
-          />
+          {/* Para los papeles no hace falta en cuántas habitaciones dormís (17.2). */}
+          {!sinHabitaciones && (
+            <Contador
+              texto={t.vistazo.habitaciones(habitaciones)}
+              n={habitaciones}
+              minimo={1}
+              maximo={adultos}
+              menos={p.menos}
+              mas={p.mas}
+              alCambiar={(k) => pon({ adultos, habitaciones: k })}
+            />
+          )}
         </div>
         {r.ninos.length > 0 && (
           <div className="cabecera__linea">

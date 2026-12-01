@@ -46,10 +46,11 @@
 //                                       rehace y lo que se ha quedado atrás (un cierre o una guía)
 //   POST   /viajes/<id>/cambiar        cambia lo que pediste ({ "understood", "go_ahead", "ceiling" }): rehace solo
 //                                       lo que deja de valer, con tu adelante si gasta; otro destino es otro viaje
-//   POST   /requisitos                 el motor de los requisitos, suelto (16.2): los papeles para unos pasaportes,
-//                                       unos países y unas fechas, sin un viaje ({ "passports", "children",
-//                                       "countries", "dates", "ceiling" }); es tu botón
+//   POST   /requisitos                 el motor de los requisitos, suelto (16.2, 17.2): los papeles para unos
+//                                       pasaportes, unos países y unas fechas, sin un viaje ({ "passports",
+//                                       "children", "countries", "dates", "place", "ceiling" }); es tu botón
 //   GET    /requisitos/<n>             cómo está esa consulta, y su tabla
+//   GET    /consultas                  tus consultas sueltas, de todos los motores (17.1), y lo que cuesta una
 //   GET    /chat                       lo hablado con el conductor (16.3): el de un viaje tuyo (`?trip=<id>`) o, sin
 //                                       él, el de sin viaje; si está contestando, y lo que ha gastado ese chat
 //   POST   /chat                       un mensaje al conductor ({ "trip", "screen", "said" }): gasta de tu IA, y
@@ -72,7 +73,7 @@ import type { Lanzador } from "./asiento.ts";
 import { actaDe, actaDeCara, paradaDeCara } from "./acta.ts";
 import { adelanteDe, darElAdelante, llevar, type AlLlevar } from "./casa.ts";
 import { confirmar, FalloAlConfirmar, paraConfirmar, turnoDelViajero } from "./escuchar.ts";
-import { celdasDe, paraElViajero, seguirConLosPapeles, turnoDeLosPapeles } from "./papeles.ts";
+import { paraElViajero, seguirConLosPapeles, turnoDeLosPapeles } from "./papeles.ts";
 import {
   abrirSesion,
   borrarClave,
@@ -185,7 +186,7 @@ import { cartasDelViaje } from "./carrusel.ts";
 import { guardarJson } from "./mesa.ts";
 import { cerrarLoCortadoDeLaMesa, gastoDe, trabajosDe } from "./trabajos.ts";
 import { leerVivo } from "./vivo.ts";
-import type { Accion } from "../data/acciones.ts";
+import { ACCIONES, MOTORES, type Accion } from "../data/acciones.ts";
 import { ALOJAMIENTOS_TUYOS, BUSQUEDAS_DE_LO_TUYO, CAPTURA, PESO_DE_LA_CAPTURA } from "../data/tuyo.ts";
 import { abrirConElTuyo, buscarElTuyo, FalloDeLoTuyo, impactoDeUnTuyo, prepararElTuyo } from "./tuyo.ts";
 import {
@@ -212,15 +213,19 @@ import {
   type AlLlevarElChat,
 } from "./chat.ts";
 import {
-  carpetaDeLaConsulta,
-  comprobarPedidoDeRequisitos,
+  apuntarElViaje,
+  carpetaDeUnaConsulta,
   consultaDeCara,
-  entendidoDeLosRequisitos,
-  FalloDeLosRequisitos,
-  llevarRequisitos,
-  pedirRequisitos,
-  type AlLlevarLosRequisitos,
-} from "./requisitos.ts";
+  consultasDeLaCuenta,
+  FalloDelMotor,
+  llevarConsulta,
+  lugarQueVale,
+  llevarLasConsultasAlRun,
+  pedirConsulta,
+  type AlLlevarUnaConsulta,
+  type MotorSuelto,
+} from "./motor.ts";
+import { construidos, motorSuelto } from "./motores.ts";
 
 /** Lo más que pesa lo que manda la web en una petición, los viajes que puede tener un dueño y los que le escuchan. */
 export const PESO_DE_UNA_PETICION = 64 * 1024;
@@ -263,8 +268,8 @@ export type OpcionesDeLaPuerta = {
   alLlevarLaGuia?: AlLlevarLaGuia;
   /** Cómo se lleva una pregunta sobre un alojamiento (8.2): su tope de tiempo, para las pruebas. */
   alLlevarLaPregunta?: AlLlevarLaPregunta;
-  /** Cómo se lleva una consulta de los requisitos, suelta (16.2): su tope de tiempo, para las pruebas. */
-  alLlevarLosRequisitos?: AlLlevarLosRequisitos;
+  /** Cómo se lleva una consulta de un motor suelto (16.2, 17.1): su tope de tiempo, para las pruebas. */
+  alLlevarLosRequisitos?: AlLlevarUnaConsulta;
   /** Cómo se lleva un mensaje al conductor en el chat (16.3): su tope de tiempo, para las pruebas. */
   alLlevarElChat?: AlLlevarElChat;
   /** Cómo se lleva la lectura de la captura de un vuelo (16.5): su tope y su reloj, para las pruebas. */
@@ -321,6 +326,24 @@ type Respuesta = { estado: number; cuerpo: unknown };
 class Fallo extends FalloDeAccion {}
 
 const NO_HAY = (): Fallo => new Fallo(404, "not_found");
+
+/**
+ * Las rutas de los motores sueltos construidos (17.1), de sus acciones: `POST /<raíz>` es la que pide una consulta (y
+ * gasta), y `GET /<raíz>/<n>`, la que la mira.
+ */
+function rutasDeLosMotores(): Map<string, { pide: string; mira: string }> {
+  const rutas = new Map<string, { pide: string; mira: string }>();
+  for (const m of MOTORES) {
+    if (m.estado !== "built") continue;
+    const suyas = ACCIONES.filter((a) => a.motor === m.clave && a.estado === "built" && a.ruta !== undefined);
+    const pide = suyas.find((a) => a.gasta !== "never");
+    const mira = suyas.find((a) => a.lee);
+    const raiz = /^POST \/([a-z]+)$/.exec(pide?.ruta ?? "")?.[1];
+    if (pide !== undefined && mira !== undefined && raiz !== undefined)
+      rutas.set(raiz, { pide: pide.clave, mira: mira.clave });
+  }
+  return rutas;
+}
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function leerJson(ruta: string): Record<string, unknown> | null {
@@ -438,8 +461,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   const lecturas = new Map<string, Promise<void>>();
   /** Los viajes que están buscando un sitio por su nombre ahora, para añadirlo (16.6): uno a la vez por viaje. */
   const buscandoSitio = new Set<string>();
-  /** Las consultas sueltas de los requisitos que se están llevando ahora, por su dueño: una a la vez por cuenta. */
+  /**
+   * Las consultas sueltas de los motores (17.1) que se están llevando ahora, por su dueño: una a la vez por cuenta, de
+   * cualquier motor, con cuál es.
+   */
   const consultas = new Map<string, Promise<void>>();
+  const deLaConsulta = new Map<string, { motor: string; n: number }>();
   /** Los mensajes al conductor que se están contestando ahora, por su dueño: uno a la vez por cuenta (16.3). */
   const chats = new Map<string, { viaje: string | null; marcha: Promise<void> }>();
   const oyentes = new Map<string, number>();
@@ -696,11 +723,26 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     });
     if (!claro.verde) throw new Fallo(422, "unclear", { fields: [...new Set(claro.rojos.map((r) => r.donde))] });
     let run: string;
+    // Lo que ya hizo una consulta suelta tuya que pide lo mismo pasa al run antes de lanzar nada (17.1): la
+    // investigación lo encuentra hecho y no lo vuelve a pagar.
+    let llevadas: { motor: string; n: number }[] = [];
     try {
       if (v.ficha.estado === "started") pasar(v, "confirmed", hoy());
-      run = nuevoRun(v, hoy());
+      run = nuevoRun(v, hoy(), (aparte) => {
+        llevadas = llevarLasConsultasAlRun(construidos(), {
+          mesa: o.mesa,
+          dueno: p.dueno,
+          run: aparte,
+          viaje: leerJson(join(aparte, "entendido.json")) as unknown as Entendido,
+          hoy: hoy(),
+        });
+      });
     } catch {
       throw new Fallo(409, "not_now");
+    }
+    for (const l of llevadas) {
+      const m = motorSuelto(l.motor);
+      if (m !== null) apuntarElViaje(o.mesa, p.dueno, m.datos, l.n, id, hoy());
     }
     // El cierre que esperaba tu sí era del viaje de antes: queda abandonado, y ya no se sigue.
     abandonarElCierre(v);
@@ -1834,9 +1876,15 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       if (p.metodo !== metodo) throw new Fallo(405, "method");
       return clave;
     };
-    if (raiz === "requisitos") {
+    if (raiz === "consultas") {
+      if (p.partes.length > 1) throw NO_HAY();
+      return con("GET", "list_checks");
+    }
+    // Cada motor suelto, por su ruta (17.1): `POST /<ruta>` pide una consulta, y `GET /<ruta>/<n>` la mira.
+    const delMotor = rutasDeLosMotores().get(raiz);
+    if (delMotor !== undefined) {
       if (p.partes.length > 2) throw NO_HAY();
-      return id === undefined ? con("POST", "check_requirements") : con("GET", "requirements_state");
+      return id === undefined ? con("POST", delMotor.pide) : con("GET", delMotor.mira);
     }
     if (raiz !== "viajes" || p.partes.length > 4) throw NO_HAY();
     if (id === undefined) {
@@ -1964,56 +2012,116 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     }
   }
 
-  /**
-   * Mirar los requisitos sueltos (el motor de los requisitos, 16.2): los papeles para unos pasaportes, unos países y
-   * unas fechas, sin un viaje. Con el botón del viajero y su techo, una consulta a la vez por cuenta; corre de fondo, y
-   * se pregunta por ella en `/requisitos/<n>`.
-   */
-  function pedirLosRequisitos(p: Peticion): Respuesta {
-    const dueno = p.dueno;
-    if (consultas.has(dueno)) throw new Fallo(409, "already_running");
-    const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
-    const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
-    if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
-      throw new Fallo(400, "bad_ceiling");
-    const conQue = conQuePiensa(p.cuenta);
-    if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
-    const clave = conQue === "house" ? null : claveDe(dueno, o.secreto, o.mesa);
-    if (conQue !== "house" && clave === null) throw new Fallo(409, "no_key");
-    let n: number;
-    try {
-      n = pedirRequisitos({ mesa: o.mesa, dueno, pedido, techo: techo as number | null, hoy: hoy() }).n;
-    } catch (error) {
-      if (error instanceof FalloDeLosRequisitos)
-        throw new Fallo(error.message === "too_many_checks" ? 429 : 400, error.message);
-      throw error;
-    }
-    const lanzador =
-      conQue === "house"
-        ? (o.lanzadorDeLaCasa as Lanzador)
-        : (o.lanzador as (clave: string) => Lanzador)(clave as string);
-    const carpeta = carpetaDeLaConsulta(o.mesa, dueno, n);
-    const marcha = llevarRequisitos(carpeta, lanzador, { hoy, ...o.alLlevarLosRequisitos })
-      .then(() => undefined)
-      .catch(() => undefined)
-      .finally(() => consultas.delete(dueno));
-    consultas.set(dueno, marcha);
-    return { estado: 202, cuerpo: { check: n } };
-  }
+  /** El motor suelto de una acción, por su fila (`motor`): lanza si no está construido. */
+  const motorDeLaAccion = (clave: string): MotorSuelto<never> => {
+    const m = motorSuelto(ACCIONES.find((a) => a.clave === clave)?.motor ?? "");
+    if (m === null) throw new Fallo(501, "not_built");
+    return m;
+  };
 
-  /** Cómo está una consulta de los requisitos, solo para su dueño. */
-  function losRequisitos(p: Peticion): Respuesta {
+  /** Si una consulta de esa cuenta se está llevando ahora. */
+  const enMarchaLaConsulta = (dueno: string, motor: string, n: number): boolean => {
+    const c = deLaConsulta.get(dueno);
+    return consultas.has(dueno) && c !== undefined && c.motor === motor && c.n === n;
+  };
+
+  /**
+   * Pedir una consulta a un motor suelto (17.1; el de los requisitos, 16.2): sin un viaje. Con el botón del viajero y
+   * su techo, una consulta a la vez por cuenta, de cualquier motor; corre de fondo, y se pregunta por ella en
+   * `/<ruta del motor>/<n>`.
+   */
+  const pedirUnaConsulta =
+    (clave: string) =>
+    (p: Peticion): Respuesta => {
+      const motor = motorDeLaAccion(clave);
+      const dueno = p.dueno;
+      if (consultas.has(dueno)) throw new Fallo(409, "already_running");
+      const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+      const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
+      if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
+        throw new Fallo(400, "bad_ceiling");
+      const conQue = conQuePiensa(p.cuenta);
+      if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
+      const clave_ = conQue === "house" ? null : claveDe(dueno, o.secreto, o.mesa);
+      if (conQue !== "house" && clave_ === null) throw new Fallo(409, "no_key");
+      let n: number;
+      try {
+        n = pedirConsulta({ motor, mesa: o.mesa, dueno, pedido, techo: techo as number | null, hoy: hoy() }).n;
+      } catch (error) {
+        if (error instanceof FalloDelMotor)
+          throw new Fallo(
+            error.message === "too_many_checks" ? 429 : error.message === "not_found" ? 404 : 400,
+            error.message,
+          );
+        throw error;
+      }
+      const lanzador =
+        conQue === "house"
+          ? (o.lanzadorDeLaCasa as Lanzador)
+          : (o.lanzador as (clave: string) => Lanzador)(clave_ as string);
+      const carpeta = carpetaDeUnaConsulta(o.mesa, dueno, motor.datos, n);
+      const marcha = llevarConsulta(motor, carpeta, lanzador, { hoy, ...o.alLlevarLosRequisitos })
+        .then(() => undefined)
+        .catch(() => undefined)
+        .finally(() => {
+          consultas.delete(dueno);
+          deLaConsulta.delete(dueno);
+        });
+      consultas.set(dueno, marcha);
+      deLaConsulta.set(dueno, { motor: motor.datos.clave, n });
+      return { estado: 202, cuerpo: { check: n } };
+    };
+
+  /** El número de una consulta, de su ruta (`/<ruta>/<n>`) o de lo pedido por el camino; si no vale, no hay tal. */
+  const numeroDeLaConsulta = (p: Peticion): number => {
     const n = p.partes[1] ?? "";
     if (!/^[1-9]\d{0,5}$/.test(n)) throw NO_HAY();
-    const c = consultaDeCara(o.mesa, p.dueno, Number(n), consultas.has(p.dueno));
-    if (c === null) throw NO_HAY();
-    return { estado: 200, cuerpo: { check: c } };
+    return Number(n);
+  };
+
+  /** Cómo está una consulta de un motor suelto, solo para su dueño. */
+  const unaConsulta =
+    (clave: string) =>
+    (p: Peticion): Respuesta => {
+      const motor = motorDeLaAccion(clave);
+      const n = numeroDeLaConsulta(p);
+      const c = consultaDeCara(motor, o.mesa, p.dueno, n, enMarchaLaConsulta(p.dueno, motor.datos.clave, n));
+      if (c === null) throw NO_HAY();
+      return { estado: 200, cuerpo: { check: c } };
+    };
+
+  /**
+   * Tus consultas sueltas, de todos los motores, de la más nueva a la más vieja (17.1), sin su resultado; y lo que
+   * costó de media una de cada motor en tu cuenta, para decirlo antes de tu botón.
+   */
+  function lasConsultas(p: Peticion): Respuesta {
+    const motores = construidos();
+    const checks = consultasDeLaCuenta(o.mesa, p.dueno, motores, (m, n) => enMarchaLaConsulta(p.dueno, m, n));
+    const each = Object.fromEntries(
+      motores.map((m) => [m.datos.clave, m.datos.asientos.map((a) => ({ seat: a, ...deUnAsiento(p, a) }))]),
+    );
+    return { estado: 200, cuerpo: { checks, each, running: consultas.has(p.dueno) } };
   }
 
   /** Lo que se ha estimado que cuesta un asiento en esta cuenta, de media; null si no ha trabajado nunca en ella. */
   const deUnAsiento = (p: Peticion, asiento: string): { usd: number | null; from: number } => {
     const g = gastoPorAsiento(p.dueno, o.mesa)[asiento];
     return { usd: g?.usd ?? null, from: g?.de ?? 0 };
+  };
+
+  /** Lo que costaría una consulta de un motor suelto (17.1), sin gastar: lo dice su motor con lo pedido. */
+  const impactoDeUnaConsulta = (clave: string, p: Peticion): Impacto => {
+    const motor = motorDeLaAccion(clave);
+    const { ceiling: _techo, place, ...suyo } = objeto(p.cuerpo) ? p.cuerpo : {};
+    let pedido: never;
+    try {
+      lugarQueVale(place);
+      pedido = motor.comprobar(suyo, hoy().toISOString().slice(0, 10));
+    } catch (error) {
+      if (error instanceof FalloDelMotor) throw new Fallo(400, error.message);
+      throw error;
+    }
+    return { gasta: true, impacto: motor.impacto(pedido, (a) => deUnAsiento(p, a)) };
   };
 
   /** Sigue la investigación en marcha: lo gastado y el techo que se dio al empezar. */
@@ -2139,8 +2247,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       return { estado: 200, cuerpo: { record: actaDeCara(actaDe(run)) } };
     },
     carousel: (p) => ({ estado: 200, cuerpo: { cards: cartasDelViaje(suViaje(p)) } }),
-    check_requirements: pedirLosRequisitos,
-    requirements_state: losRequisitos,
+    // Los motores sueltos (17.1): lo común, con la clave de su acción.
+    check_requirements: pedirUnaConsulta("check_requirements"),
+    requirements_state: unaConsulta("requirements_state"),
+    list_checks: lasConsultas,
     find_own_lodging: encontrarElTuyo,
     add_own_lodging: anadirElTuyo,
     flight_screenshot: subirLaCaptura,
@@ -2254,20 +2364,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     close: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
     close_go_on: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
     guide: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "guide-writer") } }),
-    check_requirements: (p) => {
-      let pedido;
-      try {
-        pedido = comprobarPedidoDeRequisitos(p.cuerpo, hoy().toISOString().slice(0, 10));
-      } catch (error) {
-        if (error instanceof FalloDeLosRequisitos) throw new Fallo(400, error.message);
-        throw error;
-      }
-      const viaje = entendidoDeLosRequisitos(pedido);
-      return {
-        gasta: true,
-        impacto: { seat: deUnAsiento(p, "papers"), questions: celdasDe(viaje, pedido.countries.slice(1)).length },
-      };
-    },
+    check_requirements: (p) => impactoDeUnaConsulta("check_requirements", p),
   };
 
   /**
@@ -2301,9 +2398,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
       if (conQue !== "house" && claveDe(p.dueno, o.secreto, o.mesa) === null) throw new Fallo(409, "no_key");
     }
-    if (a.clave === "requirements_state") {
-      const n = p.partes[1] ?? "";
-      if (!/^[1-9]\d{0,5}$/.test(n) || consultaDeCara(o.mesa, p.dueno, Number(n), false) === null) throw NO_HAY();
+    // La que mira una consulta suelta: que es de quien la pide (17.1).
+    if (a.motor !== undefined && a.lee) {
+      const motor = motorDeLaAccion(a.clave);
+      if (consultaDeCara(motor, o.mesa, p.dueno, numeroDeLaConsulta(p), false) === null) throw NO_HAY();
     }
   }
 

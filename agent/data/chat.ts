@@ -216,8 +216,13 @@ export const PANTALLAS_DEL_CHAT = {
   change: "changing what was asked for",
   /** Tu guía. */
   guide: "the traveller's guide",
-  /** Tu panel: tus viajes. */
-  trips: "the traveller's trips",
+  /**
+   * El motor de los requisitos, suelto (17.2): sin `ref`, lo que se le pide; con `ref`, su consulta, por su número.
+   * Cada motor suelto tiene la suya, con el nombre de su `pantalla` en `MOTORES` (`agent/data/acciones.ts`).
+   */
+  requirements: "the papers on their own, without a trip; ref is the number of the check, or none while asking",
+  /** Tu panel: tus viajes y tus consultas sueltas. */
+  trips: "the traveller's trips and checks",
   /** Tu clave de IA y lo gastado. */
   key: "the AI key and what was spent",
   /** Tu cuenta. */

@@ -133,10 +133,13 @@ function LaAccion({
   lang,
   ahora,
   pulsado,
+  hechoCon,
   vivos,
   alPulsar,
 }: Comun & {
   a: AccionDelChat;
+  /** Si tu botón abrió una consulta suelta (17.1), su número: para ir a verla. */
+  hechoCon: string | null;
   vivos: ReadonlySet<string> | null;
   trip: string | null;
   lang: string | null;
@@ -149,7 +152,7 @@ function LaAccion({
   // Para cuántos es el precio de tu vuelo: lo dices tú, con tu botón, y nada va marcado de partida.
   const [paraCuantos, setParaCuantos] = useState<number | null>(null);
   if (a.state === "done") {
-    const donde = dondeSeVe(a.key, trip, lang);
+    const donde = dondeSeVe(a.key, trip, lang, a.ref ?? null);
     return (
       <div className="chat__accion" data-estado="done">
         <span className="chat__marca" aria-hidden="true" />
@@ -195,7 +198,17 @@ function LaAccion({
       )}
       {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
       {como === "pulsado" ? (
-        <p className="dato chat__pulsado">{c.pulsado}</p>
+        <p className="dato chat__pulsado">
+          {c.pulsado}
+          {hechoCon !== null && dondeSeVe(a.key, trip, lang, hechoCon) !== null && (
+            <>
+              {" "}
+              <Link className="enlace" href={dondeSeVe(a.key, trip, lang, hechoCon) as string}>
+                {c.verlo}
+              </Link>
+            </>
+          )}
+        </p>
       ) : como === "usado" ? (
         <p className="dato">{c.usado}</p>
       ) : como === "caducado" || b === null ? (
@@ -226,10 +239,12 @@ function ElMensaje({
   lang,
   ahora,
   pulsados,
+  hechos,
   vivos,
   alPulsar,
 }: Comun & {
   m: Mensaje;
+  hechos: ReadonlyMap<string, string>;
   vivos: ReadonlySet<string> | null;
   trip: string | null;
   lang: string | null;
@@ -261,6 +276,7 @@ function ElMensaje({
           lang={lang}
           ahora={ahora}
           pulsado={a.button !== null && pulsados.has(a.button.id)}
+          hechoCon={a.button === null ? null : (hechos.get(a.button.id) ?? null)}
           vivos={vivos}
           alPulsar={alPulsar}
         />
@@ -286,6 +302,8 @@ export function Chat() {
   const chat = useLoHablado(conIa ? trip : undefined, abierto);
   const [escrito, setEscrito] = useState("");
   const [pulsados, setPulsados] = useState<Set<string>>(() => new Set());
+  // Lo que abrió cada botón tuyo, si es una consulta suelta (17.1): su número.
+  const [hechos, setHechos] = useState<Map<string, string>>(() => new Map());
   const [ahora, setAhora] = useState(() => Date.now());
   const [lang, setLang] = useState<string | null>(null);
   // La captura de un vuelo (16.5) se pasa aquí también, con el viaje que ves: no la lee el conductor.
@@ -324,7 +342,8 @@ export function Chat() {
   const pulsa = (boton: string, mas?: { price_for: number | null }): void => {
     setPulsados((ya) => new Set(ya).add(boton));
     void chat.pulsar(boton, mas).then((ok) => {
-      if (!ok)
+      if (ok !== false && ok.ref !== null) setHechos((ya) => new Map(ya).set(boton, ok.ref as string));
+      if (ok === false)
         setPulsados((ya) => {
           const sin = new Set(ya);
           sin.delete(boton);
@@ -429,6 +448,7 @@ export function Chat() {
                   lang={lang}
                   ahora={ahora}
                   pulsados={pulsados}
+                  hechos={hechos}
                   vivos={chat.hablado?.alive ?? null}
                   alPulsar={pulsa}
                 />

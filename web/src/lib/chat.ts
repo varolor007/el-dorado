@@ -9,7 +9,7 @@
 //   que aún se pueden pulsar.
 // - `POST /chat/botones/<id>` con `{ ceiling }`: pulsa tu botón. 202 con `{ key, response }`, o un error con su clave.
 
-import { ACCIONES } from "../../../agent/data/acciones.ts";
+import { ACCIONES, MOTORES } from "../../../agent/data/acciones.ts";
 import { CHAT, PANTALLAS_DEL_CHAT } from "../../../agent/data/chat.ts";
 
 /**
@@ -30,7 +30,7 @@ export type LoQueTienesDelante = { trip: string | null; at: ClaveDePantalla; ref
 
 /** Lo que dice la pantalla del mapa de dónde estás, para sacar de ahí su clave. */
 export type EnElPlan = {
-  etapa: "mundo" | "vistazo" | "vivo" | "viaje" | "preguntas" | "casa";
+  etapa: "mundo" | "vistazo" | "vivo" | "viaje" | "preguntas" | "casa" | "motor";
   pestana: "days" | "stay" | "money" | "there" | "notes" | "book";
   /** El día abierto, desde 0; null si se ven todos. */
   dia: number | null;
@@ -39,6 +39,8 @@ export type EnElPlan = {
   ficha: string | null;
   transporte: boolean;
   cambios: boolean;
+  /** Un motor suelto abierto (17.1): cuál y su consulta, si ya la pediste. */
+  motor?: { clave: string; n: number | null } | null;
 };
 
 const DE_LA_PESTANA: Record<EnElPlan["pestana"], ClaveDePantalla> = {
@@ -53,6 +55,13 @@ const DE_LA_PESTANA: Record<EnElPlan["pestana"], ClaveDePantalla> = {
 /** La clave de la pantalla del mapa, y su pieza abierta: lo más concreto que tienes delante gana. */
 export function pantallaDelPlan(p: EnElPlan): { at: ClaveDePantalla; ref: string | null } {
   if (p.cambios) return { at: "change", ref: null };
+  // Un motor suelto, por la pantalla de su fila; `ref`, el número de su consulta.
+  if (p.etapa === "motor" && p.motor != null) {
+    const suya = MOTORES.find((m) => m.clave === p.motor?.clave)?.pantalla;
+    if (suya !== undefined && suya in PANTALLAS)
+      return { at: suya as ClaveDePantalla, ref: p.motor.n === null ? null : String(p.motor.n) };
+    return { at: "world", ref: null };
+  }
   if (p.etapa === "mundo") return { at: "world", ref: null };
   if (p.etapa === "preguntas") return { at: "start", ref: null };
   if (p.etapa === "vistazo") return { at: "first_look", ref: null };
@@ -85,6 +94,8 @@ export type AccionDelChat = {
   button: BotonDelChat | null;
   /** Entre qué se puede elegir, si no se hizo porque había varios con el mismo nombre (16.6). */
   options?: { id: string; name: string }[];
+  /** De qué es lo hecho, si se sabe: el número de una consulta suelta (17.1), para ir a verla. */
+  ref?: string;
 };
 export type Mensaje = {
   n: number;
@@ -155,6 +166,7 @@ function accionQueVale(x: unknown): AccionDelChat | null {
     why: texto(x.why) ? x.why : null,
     button,
     ...(options.length > 0 ? { options } : {}),
+    ...(texto(x.ref) && /^[1-9][0-9]{0,5}$/.test(x.ref) ? { ref: x.ref } : {}),
   };
 }
 
@@ -260,13 +272,22 @@ const AL_TRANSPORTE = new Set([
  * Dónde se ve lo que hizo una acción: la dirección de la pantalla que lo enseña, o null si no tiene ninguna todavía.
  * Con `lang`, la dirección lo lleva, para seguir en tu idioma.
  */
-export function dondeSeVe(clave: string, trip: string | null, lang: string | null = null): string | null {
+export function dondeSeVe(
+  clave: string,
+  trip: string | null,
+  lang: string | null = null,
+  ref: string | null = null,
+): string | null {
   const conIdioma = (ruta: string): string =>
     lang === null ? ruta : `${ruta}${ruta.includes("?") ? "&" : "?"}lang=${encodeURIComponent(lang)}`;
-  if (clave === "list_trips") return conIdioma("/trips");
+  if (clave === "list_trips" || clave === "list_checks") return conIdioma("/trips");
   if (clave === "spent") return conIdioma("/key");
   const a = ACCIONES.find((x) => x.clave === clave);
-  // Un motor suelto aún no tiene su pantalla (bloque 17).
+  // Una consulta de un motor suelto (17.1), por su número: su pantalla, sobre el mapa.
+  if (a?.motor !== undefined) {
+    if (ref === null || !/^[1-9][0-9]{0,5}$/.test(ref)) return null;
+    return conIdioma(`/plan?engine=${a.motor}&check=${ref}`);
+  }
   if (a === undefined || a.necesita !== "trip" || trip === null || !ID.test(trip)) return null;
   if (clave === "guide" || clave === "guide_state" || clave === "guide_document")
     return conIdioma(`/guide?trip=${trip}`);

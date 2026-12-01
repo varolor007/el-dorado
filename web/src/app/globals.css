@@ -3482,3 +3482,69 @@ select.toque {
   padding: 8px 10px;
   gap: 6px;
 }
+
+/* ---------- los motores sueltos (17.1): elegir el viaje entero o una parte, y la hoja de una consulta */
+.elegir-que {
+  margin-top: 14px;
+}
+.elegir-que .cabecera__linea {
+  flex-wrap: wrap;
+}
+.elegir-que__pronto {
+  margin-left: 6px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tinta-tenue);
+}
+.consulta {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.consulta .cabecera__linea {
+  flex-wrap: wrap;
+}
+.consulta__fecha {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.consulta__fecha .campo {
+  min-width: 0;
+  max-width: 100%;
+}
+.consulta__pedido {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: 10px 18px;
+}
+.consulta__pedido div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.consulta__pedido dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.consulta__boton,
+.consulta__entero {
+  align-items: stretch;
+}
+.consulta__volver {
+  align-self: flex-start;
+}
+.consultas {
+  margin-top: 36px;
+}
+.consultas .pagina__cab {
+  margin-bottom: 18px;
+}
+.viaje--consulta .viaje__lugar {
+  font-size: 1.6rem;
+}
