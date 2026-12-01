@@ -367,6 +367,7 @@ test("su tope por cuenta y el de mirar, y solo la ve su dueño", async () => {
     }));
     assert.deepEqual(impacto, {
       seat: { usd: 0.75 * FINALISTAS, from: 3 },
+      seat_at_most: { usd: 0.75 * FINALISTAS * 2, from: 3 },
       looks: { at_most: FINALISTAS, each_usd: 0.75 },
     });
     // Las de Ana no son de Luis: ni en su lista, ni por su número, ni por el camino.

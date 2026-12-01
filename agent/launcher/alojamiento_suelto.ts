@@ -74,6 +74,7 @@ import {
   datosDelMotor,
   FalloDelMotor,
   leer,
+  comoMuchoDe,
   loQueCostaria,
   mismasFechas,
   mismoGrupo,
@@ -514,8 +515,11 @@ export const MOTOR_DEL_ALOJAMIENTO: MotorSuelto<PedidoDeAlojamientoSuelto> = {
   // Una llamada al que mira por cada finalista, como mucho los de un viaje. Cuántos tendrán precio no se sabe antes de
   // buscar: se dice lo más.
   llamadas: () => ({ "lodging-viewer": FINALISTAS }),
+  // Cada uno con su otra llamada; su puerta 5 no lo devuelve: el que no pasa se queda sin mirar.
+  llamadasComoMucho: () => comoMuchoDe({ "lodging-viewer": FINALISTAS }),
   impacto: (pedido, deUnaLlamada) => ({
     seat: loQueCostaria(MOTOR_DEL_ALOJAMIENTO.llamadas(pedido), deUnaLlamada),
+    seat_at_most: loQueCostaria(MOTOR_DEL_ALOJAMIENTO.llamadasComoMucho(pedido), deUnaLlamada),
     looks: { at_most: FINALISTAS, each_usd: deUnaLlamada("lodging-viewer").usd },
   }),
   // Un paso por cada finalista que se mira, y uno más para recoger.

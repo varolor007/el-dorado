@@ -21,9 +21,11 @@
 //   porqué por clave: `no_button`, `ceiling`, `house` o `cut` (la casa se cortó mientras trabajaba).
 // - **Lo que gasta y su tope.** Lo que gastó cada trabajo, como en un run, cuenta en el gasto de la cuenta
 //   (`gastoDeLasConsultas`, que usa `gasto.ts`); cuántas consultas de cada motor por cuenta en unas horas, en su fila
-//   (`tope`). Lo que costaría, antes de pulsar: cada asiento, por las llamadas que le hace el motor como mucho
-//   (`llamadas`), con lo que costó de media una llamada suya en esa cuenta, en sus viajes y en sus consultas sueltas
-//   (`gastoPorLlamada`, en `gasto.ts`); lo suma `loQueCostaria`, y la web igual (`loQueCostariaUnaConsulta`).
+//   (`tope`). Lo que costaría, antes de pulsar, en dos números: lo que suele costar, cada asiento por las llamadas
+//   normales que le hace el motor (`llamadas`), y lo más que puede costar, con la otra llamada y las vueltas de su
+//   puerta (`llamadasComoMucho`); las dos, con lo que costó de media una llamada suya en esa cuenta, en sus viajes y en
+//   sus consultas sueltas (`gastoPorLlamada`, en `gasto.ts`). Lo suma `loQueCostaria`, y la web igual
+//   (`loQueCostariaUnaConsulta`).
 // - **Las fuentes.** Lo que un motor hace con ellas (buscar, traer sitios, datos abiertos, fotos), que no gasta IA pero
 //   espera a fuera, lo declara él (`conLasFuentes`): su paso desde el disco se queda trabajando sin puesto cuando le
 //   falta algo de fuera, y lo común lo trae y sigue, antes de lanzar a nadie y entre un paso y otro. Si no contesta, se
@@ -72,7 +74,7 @@ import { join, resolve } from "node:path";
 import { CLASES_DE_DESTINO } from "../scripts/formas.ts";
 import type { Entendido } from "../scripts/formas.ts";
 import { motorDe, type ClaveDeMotor, type Motor } from "../data/acciones.ts";
-import { TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
+import { LLAMADAS_DE_MAS, TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
 import { TROZOS_DE_UNA_CAJA } from "../data/sitios.ts";
 import { esNombre } from "../gates/puerta_entendido.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
@@ -141,8 +143,15 @@ export type MotorSuelto<P = unknown> = {
    */
   llamadas: (pedido: P | null) => Record<string, number>;
   /**
+   * Cuántas llamadas puede hacer a cada asiento suyo, como mucho de verdad: las de `llamadas`, cada una con su otra
+   * llamada si no entrega por algo que se pasa solo (`LLAMADAS_DE_MAS`) y, al que su puerta devuelve, con sus vueltas.
+   * Con esto sale lo más que puede costar (`comoMuchoDe` las arma igual en los tres).
+   */
+  llamadasComoMucho: (pedido: P | null) => Record<string, number>;
+  /**
    * Lo que costaría, sin gastar: lo que dice su motor de lo pedido, con lo que costó de media una llamada de cada
-   * asiento en esa cuenta. Su `seat` es lo que costaría entero (`loQueCostaria`).
+   * asiento en esa cuenta. Su `seat` es lo que suele costar (las llamadas de `llamadas`, `loQueCostaria`), y su
+   * `seat_at_most`, lo más que puede costar (las de `llamadasComoMucho`).
    */
   impacto: (pedido: P, deUnaLlamada: (asiento: string) => DeUnaLlamada) => Record<string, unknown>;
   /** Cuántos pasos como mucho, para que una consulta nunca dé vueltas sin fin. */
@@ -428,6 +437,22 @@ export function loQueCostaria(
     from = Math.min(from, una.from);
   }
   return { usd, from: from === Infinity ? 0 : from };
+}
+
+/**
+ * Las llamadas como mucho de verdad, de las normales: cada una con su otra llamada (`LLAMADAS_DE_MAS`, 16.1) y, al
+ * asiento que su puerta devuelve, por sus vueltas (la primera y las de vuelta, `vueltas` por asiento).
+ */
+export function comoMuchoDe(
+  normales: Record<string, number>,
+  vueltas: Record<string, number> = {},
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(normales).map(([asiento, veces]) => [
+      asiento,
+      veces * (1 + LLAMADAS_DE_MAS) * (1 + (vueltas[asiento] ?? 0)),
+    ]),
+  );
 }
 
 // ---------- pedir lo mismo: lo que comparan igual los tres motores para pasar a un viaje

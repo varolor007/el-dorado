@@ -2139,11 +2139,18 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const checks = consultasDeLaCuenta(o.mesa, p.dueno, motores, (m, n) => enMarchaLaConsulta(p.dueno, m, n));
     const each = Object.fromEntries(
       motores.map((m) => {
-        // Cada asiento, con lo que costó una llamada suya y cuántas le hace el motor como mucho: la web las suma.
+        // Cada asiento, con lo que costó una llamada suya y cuántas le hace el motor normalmente: la web las suma.
         const llamadas = m.llamadas(null);
+        // Y cuántas como mucho de verdad, con su otra llamada y sus vueltas: para lo más que puede costar.
+        const comoMucho = m.llamadasComoMucho(null);
         return [
           m.datos.clave,
-          m.datos.asientos.map((a) => ({ seat: a, ...deUnaLlamada(p, a), calls: llamadas[a] ?? 0 })),
+          m.datos.asientos.map((a) => ({
+            seat: a,
+            ...deUnaLlamada(p, a),
+            calls: llamadas[a] ?? 0,
+            calls_at_most: comoMucho[a] ?? 0,
+          })),
         ];
       }),
     );

@@ -7,15 +7,21 @@
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MOTORES } from "../../agent/data/acciones.ts";
 import { TROZOS_DE_UNA_CAJA } from "../../agent/data/sitios.ts";
 import { puertaEntendido } from "../../agent/gates/puerta_entendido.ts";
-import { VARIABLE_DE_LOS_LANZAMIENTOS } from "../../agent/data/pasos.ts";
+import { FINALISTAS } from "../../agent/data/cribas.ts";
+import { LLAMADAS_DE_MAS, VARIABLE_DE_LOS_LANZAMIENTOS } from "../../agent/data/pasos.ts";
 import { errorDeUnCortado, type Gasto, type Lanzador } from "../../agent/launcher/asiento.ts";
-import { comprobarPedidoDeAlojamiento } from "../../agent/launcher/alojamiento_suelto.ts";
+import { comprobarPedidoDeActividades, MOTOR_DE_LAS_ACTIVIDADES } from "../../agent/launcher/actividades.ts";
+import { comprobarPedidoDeAlojamiento, MOTOR_DEL_ALOJAMIENTO } from "../../agent/launcher/alojamiento_suelto.ts";
+import { VUELTAS } from "../../agent/launcher/investigar.ts";
+import { CABECERA_DE_LA_SESION, puertaALaWeb } from "../../agent/launcher/puerta_a_la_web.ts";
+import { MOTOR_DE_LOS_REQUISITOS } from "../../agent/launcher/requisitos.ts";
 import { darElAdelante } from "../../agent/launcher/casa.ts";
 import { gastoPorLlamada } from "../../agent/launcher/gasto.ts";
 import { guardarJson } from "../../agent/launcher/mesa.ts";
@@ -62,6 +68,7 @@ function motorDePrueba(): MotorSuelto<Record<string, never>> {
     },
     resultado: () => null,
     llamadas: () => ({ tickets: TRES.length }),
+    llamadasComoMucho: () => ({ tickets: TRES.length * 2 }),
     impacto: () => ({}),
     pasos: 4,
     conLasFuentes: { traer: async (carpeta) => guardarJson(join(carpeta, "traido.json"), {}), veces: 1 },
@@ -101,6 +108,55 @@ function lanzadorQueCuenta(): Lanzador & { cortados: string[] } {
   }) as Lanzador & { cortados: string[] };
   lanzador.cortados = [];
   return lanzador;
+}
+
+const LLAVE = "una-llave-larga-e-inventada-para-la-web";
+
+type Casa = {
+  mesa: string;
+  pide: (
+    metodo: string,
+    ruta: string,
+    sesion: string | null,
+    cuerpo?: unknown,
+  ) => Promise<{ estado: number; cuerpo: any }>;
+  sesion: (correo: string) => Promise<string>;
+  esperar: () => Promise<void>;
+};
+
+/** La casa escuchando en esta máquina, con fuentes inventadas y asientos de mentira. */
+async function conCasa(prueba: (c: Casa) => Promise<void>, fuentes = fuentesInventadas): Promise<void> {
+  const mesa = mkdtempSync(join(tmpdir(), "el-dorado-mesa-"));
+  const puerta = puertaALaWeb({
+    mesa,
+    llave: LLAVE,
+    secreto: Buffer.alloc(32, 7),
+    fuentes,
+    hoy: () => new Date(DESDE),
+    cadaMs: 15,
+    comprobarEnlace: async () => "ok",
+    lanzadorDeLaCasa: lanzadorDeMentira(),
+    correosDeLaCasa: ["ana@inventado.example"],
+  });
+  await new Promise<void>((r) => puerta.servidor.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(puerta.servidor.address() as AddressInfo).port}`;
+  const pide: Casa["pide"] = async (metodo, ruta, sesion, cuerpo) => {
+    const r = await fetch(url + ruta, {
+      method: metodo,
+      headers: { authorization: `Bearer ${LLAVE}`, ...(sesion === null ? {} : { [CABECERA_DE_LA_SESION]: sesion }) },
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    });
+    return { estado: r.status, cuerpo: await r.json().catch(() => ({})) };
+  };
+  const sesion: Casa["sesion"] = async (correo) =>
+    (await pide("POST", "/cuentas", null, { email: correo, password: "una contraseña larga" })).cuerpo.session;
+  try {
+    await prueba({ mesa, pide, sesion, esperar: () => puerta.esperar() });
+  } finally {
+    await puerta.esperar();
+    await puerta.cerrar();
+    rmSync(mesa, { recursive: true, force: true });
+  }
 }
 
 async function conMesa(prueba: (mesa: string) => Promise<void>): Promise<void> {
@@ -268,4 +324,53 @@ test("el nombre del sitio se mira como el de un viaje: sin direcciones, llaves n
   assert.equal(comprobarPedidoDeAlojamiento(pedido("Villa Inventada"), "2027-01-01").where.name, "Villa Inventada");
   for (const name of ["Villa <b>Inventada</b>", "Villa {Inventada}", "https://inventada.example"])
     assert.throws(() => comprobarPedidoDeAlojamiento(pedido(name), "2027-01-01"), /bad_where/, name);
+});
+
+// ---------- 6. lo que suele costar y lo más que puede costar
+
+test("cada motor da dos números: lo que suele costar y lo más que puede costar, con sus otras llamadas", async () => {
+  const una = (_asiento: string) => ({ usd: 0.1, from: 3 });
+  const pedidoDeActividades = comprobarPedidoDeActividades(
+    {
+      dates: { check_in: "2027-03-05", check_out: "2027-03-08" },
+      travellers: { adults: 2, children: [] },
+      looking_for: [],
+      pace: "normal",
+      language: "es",
+      currency: "EUR",
+    },
+    "2027-01-01",
+  );
+  const casos: [MotorSuelto<never>, unknown][] = [
+    [MOTOR_DE_LOS_REQUISITOS as never, null],
+    [MOTOR_DEL_ALOJAMIENTO as never, null],
+    [MOTOR_DE_LAS_ACTIVIDADES as never, pedidoDeActividades],
+  ];
+  for (const [motor, pedido] of casos) {
+    const normales = motor.llamadas(pedido as never);
+    const comoMucho = motor.llamadasComoMucho(pedido as never);
+    assert.deepEqual(Object.keys(comoMucho).sort(), Object.keys(normales).sort(), motor.datos.clave);
+    for (const [asiento, veces] of Object.entries(normales)) {
+      // Su otra llamada, siempre; y sus vueltas, al que su puerta devuelve.
+      const vueltas = motor.datos.clave === "lodging" ? 0 : VUELTAS;
+      assert.equal(
+        comoMucho[asiento],
+        veces * (1 + LLAMADAS_DE_MAS) * (1 + vueltas),
+        `${motor.datos.clave} ${asiento}`,
+      );
+    }
+    if (pedido === null) continue;
+    const imp = motor.impacto(pedido as never, una) as { seat: { usd: number }; seat_at_most: { usd: number } };
+    assert.ok(imp.seat_at_most.usd > imp.seat.usd, motor.datos.clave);
+  }
+  const imp = MOTOR_DEL_ALOJAMIENTO.impacto(null as never, una) as Record<string, { usd: number }>;
+  assert.ok(Math.abs(imp.seat_at_most.usd - 0.1 * FINALISTAS * (1 + LLAMADAS_DE_MAS)) < 1e-9);
+  assert.ok(Math.abs(imp.seat.usd - 0.1 * FINALISTAS) < 1e-9, "el de hoy sigue siendo lo que suele costar");
+  // Y la casa los da a la web, asiento a asiento, en tus consultas.
+  await conCasa(async ({ pide, sesion }) => {
+    const ana = await sesion("ana@inventado.example");
+    const { each } = (await pide("GET", "/consultas", ana)).cuerpo;
+    for (const [clave, asientos] of Object.entries(each as Record<string, any[]>))
+      for (const a of asientos) assert.ok(a.calls_at_most >= a.calls * 2 && a.calls > 0, `${clave} ${a.seat}`);
+  });
 });

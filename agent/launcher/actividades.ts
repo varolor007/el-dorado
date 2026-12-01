@@ -69,6 +69,7 @@ import {
   datosDelMotor,
   FalloDelMotor,
   leer,
+  comoMuchoDe,
   loQueCostaria,
   mismasFechas,
   mismoGrupo,
@@ -477,10 +478,16 @@ export const MOTOR_DE_LAS_ACTIVIDADES: MotorSuelto<PedidoDeActividades> = {
   sigue: (carpeta, pedida) => siguePaso(carpeta, pedida),
   resultado: resultadoDeCara,
   llamadas: llamadasDe,
+  // Cada una con su otra llamada, y el del día a día y cada tanda de las entradas con sus vueltas (puertas 9 y 13).
+  llamadasComoMucho: (pedido) => comoMuchoDe(llamadasDe(pedido), { "sights-picker": VUELTAS, tickets: VUELTAS }),
   // Lo que va a mirar, antes de tu botón: cuántos sitios se dan a elegir como mucho, cuántos se miran sus entradas y
   // en cuántas llamadas, y lo que costaría entero, con lo que suele costar una llamada de cada asiento.
   impacto: (pedido, deUnaLlamada) => ({
     seat: loQueCostaria(llamadasDe(pedido), deUnaLlamada),
+    seat_at_most: loQueCostaria(
+      comoMuchoDe(llamadasDe(pedido), { "sights-picker": VUELTAS, tickets: VUELTAS }),
+      deUnaLlamada,
+    ),
     seats: { "sights-picker": deUnaLlamada("sights-picker"), tickets: deUnaLlamada("tickets") },
     sights_at_most: cuantosSitios(nochesEntre(pedido.dates.check_in, pedido.dates.check_out)),
     tickets_at_most: SITIOS_EN_TOTAL,
