@@ -34,6 +34,22 @@ import { TuMensaje } from "./DiaADia.tsx";
 import { Alli, CosteDelTrayecto, diceSiReservar, ElPresupuesto, EntradaDeLaParada, FichaDeLaEntrada } from "./Alli.tsx";
 import { conTransporte, grupoDelViaje, presupuestoQueSeEnsena, type TusCambios } from "../lib/alli.ts";
 import { MirarLasEntradas } from "./LasEntradas.tsx";
+import {
+  alojamientosPorBase,
+  baseDelAlojamiento,
+  baseDelDia,
+  camaDelDia,
+  cuentasPorBase,
+  esDeVariasBases,
+  maneraPorBasesDe,
+  modoMasRapido,
+  porBasesDe,
+  trasladoDelDia,
+  trasladosDeLaManera,
+  type BaseDelViaje,
+  type ModoMedido,
+  type Traslado,
+} from "../lib/bases.ts";
 
 type Comun = { t: Textos; idioma: string };
 
@@ -87,6 +103,65 @@ function CabeceraDelViaje({ t, idioma, viaje, rotulo }: Comun & { viaje: Viaje; 
         {viaje.ninos.length > 0 && <span className="pastilla">{t.vistazo.ninos(viaje.ninos)}</span>}
         <span className="pastilla">{t.vistazo.habitaciones(viaje.habitaciones)}</span>
       </div>
+      {esDeVariasBases(viaje) && <LasBases t={t} bases={porBasesDe(viaje).bases} />}
+    </div>
+  );
+}
+
+/** Las bases de un viaje que duerme en varios sitios, en su orden, cada una con sus noches (15.8). */
+function LasBases({ t, bases }: { t: Textos; bases: BaseDelViaje[] }) {
+  return (
+    <ol className="bases-linea" aria-label={t.bases.cuantas(bases.length)}>
+      {bases.map((b) => (
+        <li key={b.id}>
+          <span className="bases-linea__nombre">{b.nombre}</span>
+          <span className="dato">{t.bases.noches(b.noches)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Un modo de ir de una base a otra, dicho con lo que se sabe: lo que tarda y lo que cuesta, o que no se sabe. */
+function modoDicho(t: Textos, idioma: string, m: ModoMedido): string {
+  return t.bases.unModo(
+    t.bases.modo[m.modo] ?? m.modo,
+    m.minutos === null ? null : duracion(m.minutos),
+    m.coste === null ? null : dinero(m.coste.importe, m.coste.moneda, idioma),
+  );
+}
+
+/**
+ * El traslado de un día: de qué base a cuál, lo más rápido que se sabe con lo que tarda (o que no se sabe) y cada modo
+ * medido. Lo que no se sabe se dice; no se inventa.
+ */
+function ElTraslado({
+  t,
+  idioma,
+  traslado,
+  de,
+  a,
+  dia,
+}: Comun & { traslado: Traslado; de: BaseDelViaje; a: BaseDelViaje; dia: number }) {
+  const rapido = modoMasRapido(traslado);
+  return (
+    <div className="traslado" role="note">
+      <span className="rotulo">{t.bases.diaDeTraslado(dia)}</span>
+      <b className="traslado__de">{t.bases.traslado(de.nombre, a.nombre)}</b>
+      <span className="dato">
+        {rapido === null || rapido.minutos === null
+          ? t.bases.sinSaber
+          : t.bases.masRapido(t.bases.modo[rapido.modo] ?? rapido.modo, duracion(rapido.minutos))}
+      </span>
+      {traslado.modos.length > 0 && (
+        <ul className="traslado__modos">
+          {traslado.modos.map((m) => (
+            <li key={m.modo} className="dato">
+              {modoDicho(t, idioma, m)}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -442,7 +517,9 @@ export type DeViaje = Comun & {
  */
 function conLoTuyo(x: DeViaje): Viaje {
   const { viaje } = x;
-  if (viaje.cierre || (x.alojamiento == null && x.transporte == null)) return viaje;
+  // Con varias bases, cambiar el alojamiento de una base o el billete de llegar es de lo demás por base (15.7): hasta
+  // entonces, la manera se enseña como la armó la casa, con sus partes y su total.
+  if (viaje.cierre || (x.alojamiento == null && x.transporte == null) || esDeVariasBases(viaje)) return viaje;
   const intenta = (m: Manera, f: (m: Manera) => Manera): Manera => {
     try {
       return f(m);
@@ -480,8 +557,16 @@ export function Dias(x: DeViaje) {
   const abierto = x.dia === null ? null : (reparto.dias[x.dia] ?? null);
   // Donde se duerme con la manera elegida, y la primera parada del día abierto: de una a otra se empieza el día.
   // Con el alojamiento que elegiste, si elegiste otro: el mismo con que se hacen las cuentas (14.6).
+  // Con varias bases, donde se duerme es el alojamiento de la base de ese día (15.8).
+  const varias = esDeVariasBases(viaje);
+  const laManera = conLoTuyo(x).maneras.find((m) => m.id === x.manera);
   const cama =
-    viaje.alojamientos.find((a) => a.id === conLoTuyo(x).maneras.find((m) => m.id === x.manera)?.alojamiento) ?? null;
+    varias && abierto !== null
+      ? camaDelDia(viaje, laManera, abierto.fecha)
+      : (viaje.alojamientos.find((a) => a.id === laManera?.alojamiento) ?? null);
+  const { bases } = porBasesDe(viaje);
+  const baseAbierta = abierto === null ? undefined : bases.find((b) => b.id === baseDelDia(bases, abierto.fecha));
+  const trasladoAbierto = varias && abierto !== null ? trasladoDelDia(viaje, abierto.fecha) : null;
   const primera = abierto === null ? undefined : deParada.get(abierto.paradas[0] ?? "");
   const fuera = reparto.fuera.filter((id) => !x.quitadas.includes(id));
   // Con la tabla de caminos del viaje, cada trayecto dice lo que dijo la fuente; sin ella, la cuenta de la casa.
@@ -492,7 +577,11 @@ export function Dias(x: DeViaje) {
     abierto === null || x.dia === null
       ? null
       : (masCercaDeCadaDia(viaje, [{ fecha: abierto.fecha, paradas: abierto.paradas }])[0] ?? null);
-  const cercana = viaje.alojamientos.find((a) => a.id === cerca?.alojamiento) ?? null;
+  // Con varias bases, solo se dice si es de la misma base: lo de otra base es otro sitio donde dormir.
+  const cercana =
+    viaje.alojamientos.find(
+      (a) => a.id === cerca?.alojamiento && (!varias || baseDelAlojamiento(viaje, a.id)?.id === baseAbierta?.id),
+    ) ?? null;
   // Tus días, por las mismas cuentas de la puerta 9: el que no cabe lo dice, y se queda como lo dejaste (8.6).
   const noCaben = noCabenTusDias(viaje, reparto.dias);
   const noCabeElAbierto = abierto === null ? [] : (noCaben[abierto.fecha] ?? []);
@@ -504,6 +593,27 @@ export function Dias(x: DeViaje) {
   // De la última parada del día abierto a donde duermes: también cuenta en lo que cuesta moverte (14.6).
   const ultima = abierto === null ? undefined : deParada.get(abierto.paradas[abierto.paradas.length - 1] ?? "");
   const aLaCama = cama !== null && ultima !== undefined ? irEntre(ultima.punto, cama.punto, c, idioma) : null;
+  const tarjeta = (d: Reparto["dias"][number], i: number) => {
+    const paradas = d.paradas.flatMap((id) => deParada.get(id) ?? []);
+    const andado = d.metros.reduce((s, m) => s + m, 0);
+    return (
+      <button key={d.fecha} type="button" className="dia-tarjeta" onClick={() => x.alDia(i)}>
+        <span className="dia-tarjeta__n">
+          <small>{diaDeLaSemana(d.fecha, idioma)}</small>
+          <b>{Number(d.fecha.slice(8, 10))}</b>
+        </span>
+        <span className="dia-tarjeta__texto">
+          <b>{d.titulo || t.viaje.sinParadas}</b>
+          {noCaben[d.fecha] !== undefined && <span className="pastilla pastilla--ojo">{t.diaADia.noCabeCorto}</span>}
+          <span className="dato">
+            {t.viaje.paradas(paradas.length)}
+            {andado > 0 ? `, ${andar(andado, idioma).lejos}` : ""}
+          </span>
+          <span className="dia-tarjeta__ruta">{paradas.map((p) => p.nombre).join(" → ")}</span>
+        </span>
+      </button>
+    );
+  };
   return (
     <>
       <div className="grupo">
@@ -531,41 +641,38 @@ export function Dias(x: DeViaje) {
         </div>
       </div>
 
-      {abierto === null && (
+      {abierto === null && !varias && <div className="resumen-dias">{reparto.dias.map(tarjeta)}</div>}
+      {abierto === null && varias && (
         <div className="resumen-dias">
-          {reparto.dias.map((d, i) => {
-            const paradas = d.paradas.flatMap((id) => deParada.get(id) ?? []);
-            const andado = d.metros.reduce((s, m) => s + m, 0);
+          {bases.map((b, k) => {
+            const suyos = reparto.dias.flatMap((d, i) => (b.dias.includes(d.fecha) ? [{ d, i }] : []));
+            const llegada = k === 0 ? null : trasladoDelDia(viaje, b.dias[0]);
+            const enElViaje = reparto.dias.findIndex((d) => d.fecha === b.dias[0]);
             return (
-              <button key={d.fecha} type="button" className="dia-tarjeta" onClick={() => x.alDia(i)}>
-                <span className="dia-tarjeta__n">
-                  <small>{diaDeLaSemana(d.fecha, idioma)}</small>
-                  <b>{Number(d.fecha.slice(8, 10))}</b>
-                </span>
-                <span className="dia-tarjeta__texto">
-                  <b>{d.titulo || t.viaje.sinParadas}</b>
-                  {noCaben[d.fecha] !== undefined && (
-                    <span className="pastilla pastilla--ojo">{t.diaADia.noCabeCorto}</span>
-                  )}
+              <section key={b.id} className="base-grupo" aria-label={b.nombre}>
+                {llegada !== null && <ElTraslado t={t} idioma={idioma} {...llegada} dia={enElViaje + 1} />}
+                <div className="base-grupo__cab">
+                  <h3 className="base-grupo__nombre">{b.nombre}</h3>
                   <span className="dato">
-                    {t.viaje.paradas(paradas.length)}
-                    {andado > 0 ? `, ${andar(andado, idioma).lejos}` : ""}
+                    {t.bases.deA(diaCorto(b.entrada, idioma), diaCorto(b.salida, idioma))}, {t.bases.noches(b.noches)}
                   </span>
-                  <span className="dia-tarjeta__ruta">{paradas.map((p) => p.nombre).join(" → ")}</span>
-                </span>
-              </button>
+                </div>
+                {suyos.map(({ d, i }) => tarjeta(d, i))}
+              </section>
             );
           })}
+          <p className="credito">{t.bases.lineaRecta}</p>
         </div>
       )}
-
       {abierto !== null && x.dia !== null && (
         <div className="grupo">
           <h2 className="titulo">
             {t.viaje.dia(x.dia + 1)}
             {abierto.titulo ? `, ${abierto.titulo}` : ""}
           </h2>
+          {trasladoAbierto !== null && <ElTraslado t={t} idioma={idioma} {...trasladoAbierto} dia={x.dia + 1} />}
           <span className="dato">
+            {varias && baseAbierta !== undefined ? `${t.bases.enLaBase(baseAbierta.nombre)}, ` : ""}
             {diaCorto(abierto.fecha, idioma)}, {t.viaje.paradas(abierto.paradas.length)}
             {abierto.metros.length > 0
               ? `, ${
@@ -794,9 +901,62 @@ export function Dias(x: DeViaje) {
   );
 }
 
+/**
+ * Una manera de un viaje de varias bases, base a base (15.8): dónde duermes en cada una, con sus fechas y su precio
+ * (que abre su ficha), y cómo vas de una a la siguiente. Lo que no se sabe se dice.
+ */
+function PorBase({
+  t,
+  idioma,
+  viaje,
+  manera,
+  alAlojamiento,
+}: Comun & { viaje: Viaje; manera: Manera; alAlojamiento: (id: string) => void }) {
+  const traslados = trasladosDeLaManera(viaje, manera);
+  return (
+    <ol className="por-base">
+      {alojamientosPorBase(viaje, manera).map(({ base, alojamiento }) => {
+        const despues = traslados.find((x) => x.de.id === base.id);
+        return (
+          <li key={base.id} className="por-base__fila">
+            <span className="por-base__donde">
+              <b className="por-base__nombre">{base.nombre}</b>
+              <span className="dato">
+                {t.bases.deA(diaCorto(base.entrada, idioma), diaCorto(base.salida, idioma))},{" "}
+                {t.bases.noches(base.noches)}
+              </span>
+            </span>
+            {alojamiento !== null && (
+              <button type="button" className="otro" onClick={() => alAlojamiento(alojamiento.id)}>
+                <span>{alojamiento.nombre}</span>
+                <b>{dinero(alojamiento.precio.total, alojamiento.precio.moneda, idioma)}</b>
+              </button>
+            )}
+            {despues !== undefined && (
+              <span className="dato por-base__traslado">
+                ↓{" "}
+                {despues.modo === null
+                  ? `${t.bases.traslado(despues.de.nombre, despues.a.nombre)}: ${t.bases.vaEn(null)}`
+                  : modoDicho(t, idioma, despues.modo)}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Dormir(x: DeViaje) {
   const { t, idioma, viaje } = x;
-  const enManeras = new Set(viaje.maneras.map((m) => m.alojamiento));
+  // Con varias bases, cada manera lleva un alojamiento por base (15.8): los otros son los que no lleva ninguna.
+  const varias = esDeVariasBases(viaje);
+  const { bases } = porBasesDe(viaje);
+  const enManeras = new Set(
+    viaje.maneras.flatMap((m) =>
+      varias ? alojamientosPorBase(viaje, m).flatMap((c) => c.alojamiento?.id ?? []) : [m.alojamiento],
+    ),
+  );
   const otros = viaje.alojamientos.filter((a) => !enManeras.has(a.id));
   return (
     <>
@@ -813,12 +973,15 @@ function Dormir(x: DeViaje) {
                 <button type="button" className="manera__cab" aria-pressed={elegida} onClick={() => x.aLaManera(m.id)}>
                   <span className="manera__nombre">{t.viaje.manera[m.id]}</span>
                   <span className="manera__precio">{dinero(m.total, m.moneda, idioma)}</span>
-                  <span className="manera__donde">{a?.nombre}</span>
+                  <span className="manera__donde">{varias ? t.bases.unoPorBase(bases.length) : a?.nombre}</span>
                 </button>
                 {elegida && (
                   <div className="manera__cuerpo">
                     {m.porQue !== undefined && <p className="manera__porque">{m.porQue}</p>}
-                    {a && (a.zona != null || a.andando != null) && (
+                    {varias && (
+                      <PorBase t={t} idioma={idioma} viaje={viaje} manera={m} alAlojamiento={x.alAlojamiento} />
+                    )}
+                    {!varias && a && (a.zona != null || a.andando != null) && (
                       <p className="dato">{t.dormir.donde(a.zona ?? null, a.andando ?? null, a.aPie ?? true)}</p>
                     )}
                     <p className="manera__gana">
@@ -829,7 +992,7 @@ function Dormir(x: DeViaje) {
                       <b>{t.viaje.pierde}. </b>
                       {m.pierde}
                     </p>
-                    {a && (
+                    {!varias && a && (
                       <button type="button" className="enlace" onClick={() => x.alAlojamiento(a.id)}>
                         {t.dormir.ficha}
                       </button>
@@ -896,6 +1059,55 @@ function tusCambios(x: DeViaje, viaje: Viaje, marcada: Manera | undefined): TusC
   };
 }
 
+/**
+ * Las cuentas de una manera de varias bases (15.8), parte a parte: dormir en cada base, llegar, cambiar de sitio y
+ * volver, con lo que se sabe sumado; lo que no se sabe, aparte y sin sumar.
+ */
+function CuentasPorBase({ t, idioma, viaje, manera }: Comun & { viaje: Viaje; manera: Manera }) {
+  const cuentas = cuentasPorBase(viaje, manera);
+  const din = (n: number): string => dinero(n, manera.moneda, idioma);
+  const traslados = trasladosDeLaManera(viaje, manera);
+  const vuelta = maneraPorBasesDe(viaje, manera);
+  return (
+    <div className="partes">
+      <h3 className="fechas__sub">{t.bases.titulo(t.viaje.manera[manera.id])}</h3>
+      <dl className="partes__lista">
+        {cuentas.partes.map((p) => (
+          <div key={p.que === "dormir" ? `dormir-${p.base.id}` : p.que} className="partes__fila">
+            <dt>
+              {p.que === "dormir"
+                ? t.bases.dormirEn(p.base.nombre, t.bases.noches(p.base.noches))
+                : t.bases.parte[p.que]}
+              {p.que === "dormir" && p.alojamiento !== null && <span className="dato">{p.alojamiento.nombre}</span>}
+              {p.que === "traslados" &&
+                traslados.map((x) => (
+                  <span key={x.traslado.id} className="dato">
+                    {t.bases.traslado(x.de.nombre, x.a.nombre)}:{" "}
+                    {x.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, x.modo)}
+                  </span>
+                ))}
+            </dt>
+            <dd data-sabido={p.total !== null}>
+              {p.total === null
+                ? t.bases.noSabido
+                : p.que === "volver" && p.total === 0 && vuelta.vuelta === manera.transporte
+                  ? t.bases.enElBillete
+                  : din(p.total)}
+            </dd>
+          </div>
+        ))}
+        <div className="partes__fila partes__fila--total">
+          <dt>{t.bases.suma}</dt>
+          <dd>{din(cuentas.total)}</dd>
+        </div>
+      </dl>
+      {cuentas.noSeSabe.length > 0 && (
+        <p className="aviso">{t.bases.noSeSabe(cuentas.noSeSabe.map((q) => t.bases.parte[q]))}</p>
+      )}
+    </div>
+  );
+}
+
 function Cuentas(x: DeViaje) {
   const { t, idioma, viaje } = x;
   const tope = Math.max(...viaje.maneras.map((m) => m.total), 1);
@@ -922,8 +1134,11 @@ function Cuentas(x: DeViaje) {
             </button>
           ))}
         </div>
-        {marcada !== undefined && (
+        {marcada !== undefined && !esDeVariasBases(viaje) && (
           <p className="dato">{t.cuentas.incluye(t.viaje.manera[marcada.id], comoSeLlega(viaje, marcada))}</p>
+        )}
+        {marcada !== undefined && esDeVariasBases(viaje) && (
+          <CuentasPorBase t={t} idioma={idioma} viaje={viaje} manera={marcada} />
         )}
         {x.alTransporte !== undefined && (
           <button type="button" className="enlace" onClick={x.alTransporte}>
@@ -1124,8 +1339,13 @@ function Avisos({ t, idioma, viaje, manera, reparto }: DeViaje) {
   const c = caminosDe(viaje.caminos);
   const deParada = new Map(viaje.paradas.map((p) => [p.id, p]));
   // También cuenta lo de donde duermes a la primera parada de cada día.
-  const cama = viaje.alojamientos.find((a) => a.id === viaje.maneras.find((m) => m.id === manera)?.alojamiento);
-  const seAndaDesdeLaCama = (d: { paradas: string[] }): boolean => {
+  // Con varias bases, la cama de cada día es la de su base (15.8).
+  const laManera = viaje.maneras.find((m) => m.id === manera);
+  const varias = esDeVariasBases(viaje);
+  const seAndaDesdeLaCama = (d: { fecha: string; paradas: string[] }): boolean => {
+    const cama = varias
+      ? (camaDelDia(viaje, laManera, d.fecha) ?? undefined)
+      : viaje.alojamientos.find((a) => a.id === laManera?.alojamiento);
     const primera = deParada.get(d.paradas[0] ?? "");
     return (
       cama === undefined || primera === undefined || irEntre(cama.punto, primera.punto, c, "en").cogiendo.length === 0
@@ -1179,11 +1399,12 @@ export function TuViaje(x: DeViaje) {
   const duermes = viaje.alojamientos.find(
     (a) => a.id === conLoTuyo(x).maneras.find((m) => m.id === elegida?.id)?.alojamiento,
   );
+  const varias = esDeVariasBases(viaje);
   const seAndaDeYALaCama = reparto.dias.every((d) => {
     const extremos = [d.paradas[0], d.paradas[d.paradas.length - 1]].flatMap((id) => deParada.get(id ?? "") ?? []);
-    return (
-      duermes === undefined || extremos.every((p) => irEntre(duermes.punto, p.punto, c, "en").cogiendo.length === 0)
-    );
+    // Con varias bases, la cama de cada día es la de su base (15.8).
+    const cama = varias ? (camaDelDia(viaje, elegida, d.fecha) ?? undefined) : duermes;
+    return cama === undefined || extremos.every((p) => irEntre(cama.punto, p.punto, c, "en").cogiendo.length === 0);
   });
   const todoAPie = trayectosAPie && seAndaDeYALaCama && viaje.alojamientos.every((a) => a.aPie !== false);
   // Un viaje cerrado abre con lo que hay que reservar.
@@ -1213,7 +1434,11 @@ export function TuViaje(x: DeViaje) {
       <div className="cifras">
         <div className="oro">
           <b>{cifra !== undefined && moneda !== undefined ? dinero(cifra, moneda, idioma) : "?"}</b>
-          <span>{t.cifras.total(noches(viaje.entrada, viaje.salida), llega?.clase ?? null)}</span>
+          <span>
+            {varias && !cierre
+              ? t.bases.total(noches(viaje.entrada, viaje.salida))
+              : t.cifras.total(noches(viaje.entrada, viaje.salida), llega?.clase ?? null)}
+          </span>
           {deCuando !== null && <span>{deCuando}</span>}
         </div>
         <div>
@@ -1298,13 +1523,16 @@ function descarte(t: Textos, d: NonNullable<Alojamiento["descartado"]>): string 
 type DeFicha = Comun & {
   a: Alojamiento;
   nochesDelViaje: number;
+  /** En un viaje de varias bases, la base del alojamiento: su precio es de sus noches y sus fechas (15.8). */
+  base?: BaseDelViaje | null;
   alVolver: () => void;
   /** A dónde se vuelve, si no es al viaje: el motor del alojamiento suelto vuelve a su lista (17.3). */
   volver?: string;
 };
 
 /** La ficha de un alojamiento. Las noches son las del viaje, para decir de cuántas es su precio. */
-export function Ficha({ t, idioma, a, nochesDelViaje, alVolver, volver }: DeFicha) {
+export function Ficha({ t, idioma, a, nochesDelViaje, alVolver, volver, base }: DeFicha) {
+  const susNoches = base == null ? nochesDelViaje : base.noches;
   const fecha = new Intl.DateTimeFormat(idioma, { day: "numeric", month: "short" }).format(new Date(a.precio.visto));
   // De la habitación de ese precio se dice lo que se sabe: su nombre, si lo hay, y sus metros o que no los da.
   const habitacion = [a.habitacion, a.metros === null ? t.ficha.sinMetros : t.ficha.metros(a.metros)]
@@ -1327,6 +1555,12 @@ export function Ficha({ t, idioma, a, nochesDelViaje, alVolver, volver }: DeFich
           )}
         </div>
         <span className="dato">{coordenadas(a.punto)}</span>
+        {base != null && (
+          <span className="dato">
+            {t.bases.enLaBase(base.nombre)},{" "}
+            {t.bases.deA(diaCorto(base.entrada, idioma), diaCorto(base.salida, idioma))}
+          </span>
+        )}
         {(a.zona != null || a.andando != null) && (
           <span className="dato">{t.dormir.donde(a.zona ?? null, a.andando ?? null, a.aPie ?? true)}</span>
         )}
@@ -1398,7 +1632,7 @@ export function Ficha({ t, idioma, a, nochesDelViaje, alVolver, volver }: DeFich
       )}
       <div className="palanca">
         <span className="palanca__ahorra">{dinero(a.precio.total, a.precio.moneda, idioma)}</span>
-        <b>{t.ficha.precio(nochesDelViaje)}</b>
+        <b>{t.ficha.precio(susNoches)}</b>
         <span>
           {a.precio.vendedor ?? ""} {t.ficha.visto(fecha)}
         </span>

@@ -3628,3 +3628,223 @@ select.toque {
   flex-direction: column;
   gap: 4px;
 }
+
+/* ---------- Los viajes de varias bases (15.8) */
+
+/* Una base en el mapa: su nombre en la cursiva de los lugares y sus noches, encima de su punto. El botón entero se
+   sube para que el punto caiga donde está la base, y abre sus días. */
+.pin-base {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--tinta);
+  /* El punto, abajo, cae en la base; el nombre queda por encima de lo que duerme en ella. */
+  transform: translateY(calc(-50% + 6px));
+  transition:
+    opacity 0.3s var(--suave),
+    transform 0.25s var(--suave);
+  animation: aparece 0.45s var(--suave) both;
+}
+.pin-base__nombre {
+  font: italic 500 1.22rem/1.05 var(--titulos);
+  font-variation-settings:
+    "opsz" 72,
+    "SOFT" 60;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--papel),
+    0 0 8px var(--papel),
+    0 0 14px var(--papel);
+}
+.pin-base__noches {
+  font: 500 0.64rem/1.2 var(--numeros);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+  text-shadow:
+    0 0 3px var(--papel),
+    0 0 8px var(--papel);
+}
+.pin-base::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  margin-top: 34px;
+  border-radius: 50%;
+  background: var(--papel);
+  box-shadow:
+    0 0 0 2.5px var(--tinta),
+    var(--sombra-corta);
+}
+.pin-base[data-tenue="true"] {
+  opacity: 0.45;
+}
+.pin-base:hover .pin-base__nombre,
+.pin-base:focus-visible .pin-base__nombre {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.pin-base:focus-visible {
+  outline: 2px solid var(--oro);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/* Las bases en la cabecera, en su orden, con una flecha de una a otra. */
+.bases-linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 0;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bases-linea li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.bases-linea li + li::before {
+  content: "→";
+  margin: 0 8px;
+  color: var(--tinta-tenue);
+}
+.bases-linea__nombre {
+  font: italic 500 1.05rem/1.2 var(--titulos);
+  font-variation-settings:
+    "opsz" 36,
+    "SOFT" 60;
+}
+
+/* Tus días, por base: su nombre y sus fechas, y el traslado dicho antes de la base a la que llegas. */
+.base-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.base-grupo + .base-grupo {
+  margin-top: 14px;
+}
+.base-grupo__cab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 4px;
+}
+.base-grupo__nombre {
+  margin: 0;
+  font: italic 500 1.45rem/1.1 var(--titulos);
+  font-variation-settings:
+    "opsz" 72,
+    "SOFT" 60;
+}
+.resumen-dias > .credito {
+  padding: 10px 10px 0;
+}
+.traslado {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border-radius: var(--radio);
+  background: var(--papel-2);
+}
+.resumen-dias > .base-grupo > .traslado {
+  margin: 0 10px 6px;
+}
+.traslado__de {
+  font: 500 1rem/1.3 var(--titulos);
+  font-variation-settings: "opsz" 36;
+}
+.traslado__modos {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Una manera, base a base: dónde duermes en cada una y cómo vas a la siguiente. */
+.por-base {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.por-base__fila {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.por-base__donde {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.por-base__nombre {
+  font: italic 500 1.05rem/1.25 var(--titulos);
+  font-variation-settings:
+    "opsz" 36,
+    "SOFT" 60;
+}
+.por-base__traslado {
+  padding-top: 6px;
+}
+
+/* Las cuentas de una manera, parte a parte, con lo que no se sabe dicho y sin sumar. */
+.partes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.partes__lista {
+  margin: 0;
+}
+.partes__fila {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--raya);
+}
+.partes__fila dt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+  min-width: 0;
+}
+.partes__fila dd {
+  margin: 0;
+  font: 500 1.02rem/1 var(--titulos);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.partes__fila dd[data-sabido="false"] {
+  font: 400 0.76rem/1.4 var(--numeros);
+  color: var(--tinta-tenue);
+}
+.partes__fila--total {
+  border-bottom: 0;
+}
+.partes__fila--total dt {
+  font-weight: 500;
+}
+.partes__fila--total dd {
+  font-size: 1.2rem;
+  color: var(--oro-fuerte);
+}
