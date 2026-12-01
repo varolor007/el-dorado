@@ -231,3 +231,10 @@ test("el ferri se llama igual en toda la web, en cada idioma", () => {
     );
   }
 });
+
+test("Reservar dice lo que tarda un traslado como el resto de la web (2 h 20 min), no en minutos sueltos", () => {
+  const codigo = readFileSync(resolve(import.meta.dirname, "../../web/src/piezas/Cerrar.tsx"), "utf8");
+  const traslados = codigo.slice(codigo.indexOf("cierre.traslados ?? []).map"));
+  assert.match(traslados.slice(0, 1200), /duracion\(x\.minutos\)/);
+  assert.doesNotMatch(traslados.slice(0, 1200), /t\.alli\.minutos/);
+});

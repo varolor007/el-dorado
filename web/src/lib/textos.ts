@@ -2214,6 +2214,8 @@ const en = {
     alojamientoEn: (alojamiento: string, base: string) => `${alojamiento}, in ${base}`,
     noSeReserva: "Not booked: El Dorado does not book any move between places. Its link is there for you to look.",
     mirarlo: "Where to look at it",
+    // En Reservar, la línea de los traslados: van en el total, pero no se reservan.
+    sinReservar: "Not booked: only to look at, below",
     sinEnlace: "No link to look at it",
     dondeDuermesEn: (nombre: string) => `Where you sleep in ${nombre}`,
     // Buscar otra vez desde la ficha de un alojamiento, con varias bases (15.7): solo en su base.
@@ -4323,6 +4325,7 @@ const es: Textos = {
     alojamientoEn: (alojamiento, base) => `${alojamiento}, en ${base}`,
     noSeReserva: "Sin reservar: El Dorado no reserva ningún cambio de sitio. Su enlace está para que lo mires.",
     mirarlo: "Dónde mirarlo",
+    sinReservar: "Sin reservar: solo para mirarlo, más abajo",
     sinEnlace: "Sin enlace para mirarlo",
     dondeDuermesEn: (nombre) => `Dónde duermes en ${nombre}`,
     soloEnLaBase: (nombre) => `Solo en ${nombre}: los demás sitios se quedan como están.`,

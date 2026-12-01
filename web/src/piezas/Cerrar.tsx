@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Cierre, Dia, Manera, Ritmo, Viaje } from "../../../agent/output/viaje.ts";
 import { baseDelAlojamiento, esDeVariasBases, porBasesDe } from "../lib/bases.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
-import { diaCorto, dinero, refDeUnaDuda } from "../lib/formato.ts";
+import { diaCorto, dinero, duracion, refDeUnaDuda } from "../lib/formato.ts";
+import { lineaDeLosTraslados } from "../lib/reservar.ts";
 import type { Textos } from "../lib/textos.ts";
 import { Carrusel } from "./Carrusel.tsx";
 
@@ -176,6 +177,8 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
   const fecha = (d: string): string => diaCorto(d.slice(0, 10), idioma);
   const enlacesDe = (ref: string) => cierre.enlaces.filter((e) => e.ref === ref);
   const pasoDe = new Map(cierre.precios.map((p) => [p.ref, p]));
+  // Con varias bases, los traslados van en el total sin reservarse: su línea, para que lo que se ve sume el total.
+  const deLosTraslados = lineaDeLosTraslados(viaje, cierre);
   return (
     <>
       <div className="grupo">
@@ -201,6 +204,15 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
               </b>
             </li>
           ))}
+          {deLosTraslados !== null && (
+            <li>
+              <span>
+                {t.bases.parte.traslados}
+                <small className="suave">{t.bases.sinReservar}</small>
+              </span>
+              <b>{dinero(deLosTraslados.total, deLosTraslados.moneda, idioma)}</b>
+            </li>
+          )}
         </ul>
         <p className="cerrar__total">
           {cierre.total.hoy === null ? (
@@ -294,7 +306,7 @@ export function Reservar({ t, idioma, viaje, cierre }: Comun & { viaje: Viaje; c
               const nombre = (id: string): string => porBasesDe(viaje).bases.find((b) => b.id === id)?.nombre ?? id;
               const dicho = t.bases.vaEn(x.modo === null ? null : (t.bases.modo[x.modo] ?? x.modo));
               const datos = [
-                x.minutos === null ? null : t.alli.minutos(x.minutos),
+                x.minutos === null ? null : duracion(x.minutos),
                 x.coste === null ? null : dinero(x.coste.importe, x.coste.moneda, idioma),
               ].filter((y) => y !== null);
               return (

@@ -2,6 +2,7 @@
 // llega después de la tabla, el presupuesto con los traslados (uno sin precio), cerrar con un alojamiento que cambió
 // de precio en una base, la guía por base, y que un viaje de una base no cambia.
 
+import { lineaDeLosTraslados } from "../../web/src/lib/reservar.ts";
 import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -339,6 +340,15 @@ test("cerrar con varias bases: cada alojamiento a su precio de hoy en sus fechas
     const m = v.maneras.find((x) => x.id === "cheapest")!;
     assert.equal(cierre.total.antes, m.total);
     assert.equal(cierre.total.hoy, m.total + 20);
+    // En Reservar, las líneas suman el total: cada pieza a su precio de hoy y una línea con los traslados, que no se
+    // reservan.
+    const linea = lineaDeLosTraslados(cerrado, cierre);
+    assert.ok(linea !== null && linea.total > 0);
+    assert.equal(
+      Math.round((cierre.precios.reduce((s, p) => s + p.hoy!.total, 0) + linea.total) * 100) / 100,
+      cierre.total.hoy,
+    );
+    assert.equal(lineaDeLosTraslados(viajeInventado(), cierre), null);
     // Los traslados, con su enlace, comprobado, y sin reservar ninguno.
     assert.deepEqual(
       cierre.traslados!.map((x) => [x.traslado, x.modo, x.enlace, x.comprobado]),
