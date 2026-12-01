@@ -28,6 +28,7 @@ import { CHAT, PANTALLAS_DEL_CHAT, type ClaveDelChat } from "../data/chat.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import {
   ASIENTO_DEL_CHAT,
+  ESCRITA_ANTES,
   idiomaQueParece,
   puertaChat,
   type AccionPedida,
@@ -216,7 +217,11 @@ function loHablado(chat: string, antesDe: number): unknown[] {
     const p = leer<MensajePedido>(carpeta, "pedido.json");
     if (p === null) continue;
     mensajes.push({ who: "traveller", said: p.dicho, screen: p.pantalla });
-    const r = leer<Respuesta>(carpeta, "respuesta.json");
+    // Lo que se enseñó; si la casa se cortó antes de escribirlo, al menos lo que hizo.
+    const hechas = leer<{ hechas: AccionDeCara[] }>(carpeta, "hechas.json");
+    const r =
+      leer<Respuesta>(carpeta, "respuesta.json") ??
+      (Array.isArray(hechas?.hechas) ? { text: null, keys: [], actions: hechas.hechas } : null);
     if (r !== null)
       mensajes.push({
         who: "you",
@@ -249,7 +254,7 @@ async function materialDelChat(
   p: MensajePedido,
   quien: Quien,
   acciones: Pick<Camino<unknown>, "hacer">,
-): Promise<{ piezas: Pieza[]; idiomaDelViaje: string | null }> {
+): Promise<{ piezas: Pieza[]; idiomaDelViaje: string | null; idiomaDeAntes: string | null }> {
   const piezas: Pieza[] = [
     pieza("said.json", { text: p.dicho }),
     // La pantalla, con lo que quiere decir su clave si es de las que conoce la web; si no, sin decirlo.
@@ -276,7 +281,12 @@ async function materialDelChat(
     const piezasDelViaje = await leido(acciones, "pieces", quien, p.viaje);
     if (piezasDelViaje !== null) piezas.push(pieza("pieces.json", piezasDelViaje));
   }
-  return { piezas, idiomaDelViaje };
+  // El idioma de lo que escribió antes en este chat, si se ve: la cuenta no guarda ninguno.
+  const antes = turnosDe(chat)
+    .filter((t) => t < p.t)
+    .map((t) => leer<MensajePedido>(join(chat, String(t)), "pedido.json")?.dicho ?? "")
+    .join(" ");
+  return { piezas, idiomaDelViaje, idiomaDeAntes: idiomaQueParece(antes) };
 }
 
 // ---------- el turno
@@ -322,15 +332,16 @@ export function esSuCita(dicho: string, a: { key: string; fields?: unknown }): b
   return suya !== "" && llano(dicho).includes(suya);
 }
 
-/** El texto de todo el material de un puesto, tal cual: de ahí salen los números y los enlaces que puede decir. */
-function textoDelMaterial(puesto: Puesto, sin: ReadonlySet<string> = new Set()): string {
+/** El texto del material de un puesto, tal cual, sin las piezas de `sin`, o solo las de `solo` si se dice. */
+function textoDelMaterial(puesto: Puesto, sin: ReadonlySet<string>, solo?: ReadonlySet<string>): string {
   const dentro = join(puesto.carpeta, "in");
   const textos: string[] = [];
   const recorre = (carpeta: string, prefijo: string): void => {
     for (const nombre of readdirSync(carpeta).sort()) {
       const ruta = join(carpeta, nombre);
       if (statSync(ruta).isDirectory()) recorre(ruta, `${prefijo}${nombre}/`);
-      else if (!sin.has(`${prefijo}${nombre}`)) textos.push(readFileSync(ruta, "utf8"));
+      else if (!sin.has(`${prefijo}${nombre}`) && (solo === undefined || solo.has(`${prefijo}${nombre}`)))
+        textos.push(readFileSync(ruta, "utf8"));
     }
   };
   recorre(dentro, "");
@@ -342,7 +353,28 @@ function textoDelMaterial(puesto: Puesto, sin: ReadonlySet<string> = new Set()):
  * Los números del viajero los puede repetir; los de su entrega devuelta, no: serían los mismos que se le marcaron.
  */
 const DEL_VIAJERO = new Set(["said.json", "talk.json", "returned.json"]);
-const DEVUELTO = new Set(["returned.json"]);
+/**
+ * Las piezas de los datos: lo que dijo el viajero, lo hablado, la pantalla, su cuenta y su viaje. Solo de ahí (y del
+ * impacto de lo que se hizo) salen los números que puede decir: nunca de las piezas de la casa, como la lista de las
+ * acciones o sus topes, ni de lo que se le devolvió.
+ */
+const DE_LOS_DATOS = new Set([
+  "said.json",
+  "talk.json",
+  "screen.json",
+  "account.json",
+  "trip.json",
+  "waiting.json",
+  "pieces.json",
+]);
+
+/** Las monedas de unos datos, por su código: las de sus campos de moneda, y el dólar si hay un gasto en «usd». */
+function monedasDe(texto: string): string[] {
+  const monedas = new Set<string>();
+  for (const m of texto.matchAll(/"(?:currency|moneda)"\s*:\s*"([A-Za-z]{3})"/g)) monedas.add(m[1].toUpperCase());
+  if (/"usd"\s*:/.test(texto)) monedas.add("USD");
+  return [...monedas];
+}
 
 /** Los identificadores que puede citar sin que cuenten como números: los de las claves de su material. */
 function idsDe(material: string): string[] {
@@ -362,7 +394,12 @@ function responder(carpeta: string, r: Omit<Respuesta, "cuando">, hoy: Date): Re
   return respuesta;
 }
 
-export type AlLlevarElChat = { tope?: Tope; hoy?: () => Date };
+export type AlLlevarElChat = {
+  tope?: Tope;
+  hoy?: () => Date;
+  /** Si una acción no quedó hecha, una vuelta más solo por sus palabras (`CHAT.vueltaPorLoHecho`, que gasta). */
+  vueltaPorLoHecho?: boolean;
+};
 
 /**
  * Lleva un turno del chat hasta su respuesta: monta el puesto del conductor, lo lanza, lo recoge y lo pasa por su
@@ -383,8 +420,10 @@ export async function llevarMensaje(
   const p = leer<MensajePedido>(carpeta, "pedido.json");
   if (p === null) throw new Error("un turno del chat sin lo que dijo el viajero");
   const chat = resolve(carpeta, "..");
-  const { piezas, idiomaDelViaje } = await materialDelChat(chat, p, quien, acciones);
-  const idioma = idiomaQueParece(p.dicho) ?? idiomaDelViaje;
+  const { piezas, idiomaDelViaje, idiomaDeAntes } = await materialDelChat(chat, p, quien, acciones);
+  // El idioma del viajero: el de lo que escribe; si no se ve, el de lo que escribió antes en este chat, o el de su
+  // viaje. Si no se sabe, null: entonces su frase tiene que estar en el idioma que dice.
+  const idioma = idiomaQueParece(p.dicho) ?? idiomaDeAntes ?? idiomaDelViaje;
 
   /** Lanza una vuelta del conductor y la recoge: su entrega, si la dejó, y los rojos de la puerta de todos. */
   const unaVuelta = async (extra: Pieza[], vuelta: number) => {
@@ -398,11 +437,22 @@ export async function llevarMensaje(
     const metodo = recogerAsiento(ultimo);
     return { puesto: ultimo, entrega: metodo.entrega as unknown, rojos: metodo.rojos };
   };
-  const conLoDado = (puesto: Puesto, yaHechas: boolean, hechas: AccionDeCara[]): ParaElChat => {
-    const todo = textoDelMaterial(puesto, DEVUELTO);
-    const dados = new Set([...numerosDe(todo), ...numerosDe(JSON.stringify(hechas))]);
-    const ids = [...idsDe(todo), ...hechas.flatMap((h) => h.button?.id ?? [])];
-    return { idioma, dados, ids, material: textoDelMaterial(puesto, DEL_VIAJERO), yaHechas };
+  const conLoDado = (puesto: Puesto, yaHechas: boolean, hechas: AccionDeCara[] | null): ParaElChat => {
+    const datos = textoDelMaterial(puesto, new Set(), DE_LOS_DATOS);
+    const deLoHecho = JSON.stringify(
+      (hechas ?? []).map((h) => ({ impact: h.button?.impact ?? null, options: h.options })),
+    );
+    const dados = new Set([...numerosDe(datos), ...numerosDe(deLoHecho)]);
+    const ids = [...idsDe(textoDelMaterial(puesto, new Set())), ...(hechas ?? []).flatMap((h) => h.button?.id ?? [])];
+    return {
+      idioma,
+      dados,
+      ids,
+      monedas: monedasDe(`${datos}\n${deLoHecho}`),
+      material: textoDelMaterial(puesto, DEL_VIAJERO),
+      yaHechas,
+      hechas: hechas === null ? null : hechas.map((h) => ({ key: h.key, state: h.state })),
+    };
   };
   const mirar = (entrega: unknown, rojos: Rojo[], m: ParaElChat): VeredictoDelChat & { todos: Rojo[] } => {
     const v = puertaChat(entrega, m);
@@ -413,13 +463,13 @@ export async function llevarMensaje(
   // La forma: una vuelta y, si no pasa, otra con lo que estaba mal.
   let r = await unaVuelta([], 1);
   if (r.rojos === null) return responder(carpeta, { text: null, keys: ["no_answer"], actions: [] }, ahora());
-  let v = mirar(r.entrega, r.rojos, conLoDado(r.puesto, false, []));
+  let v = mirar(r.entrega, r.rojos, conLoDado(r.puesto, false, null));
   for (let vuelta = 2; !v.verde && vuelta <= 1 + CHAT.vueltas; vuelta++) {
     guardarJson(join(carpeta, `${r.puesto.id}.puertas.json`), { verde: false, rojos: v.todos });
     const devuelto = pieza("returned.json", { what_was_wrong: v.todos.slice(0, 40), delivery: r.entrega });
     r = await unaVuelta([devuelto], vuelta);
     if (r.rojos === null) break;
-    v = mirar(r.entrega, r.rojos, conLoDado(r.puesto, false, []));
+    v = mirar(r.entrega, r.rojos, conLoDado(r.puesto, false, null));
   }
   if (r.rojos === null || !v.verde) {
     const demasiadas = v.todos.some((x) => x.donde === "actions" && /caben \d+ en un mensaje/.test(x.que));
@@ -445,12 +495,25 @@ export async function llevarMensaje(
   }
   guardarJson(join(carpeta, "hechas.json"), { pedidas: v.acciones, hechas });
 
-  // Sus palabras, con lo que se hizo: los números del impacto de lo hecho también los puede decir.
+  // Sus palabras, con lo que se hizo: los números del impacto de lo hecho también los puede decir. Su frase la escribió
+  // antes de que la casa hiciera sus acciones: si alguna no quedó hecha, no se enseña (`ESCRITA_ANTES`).
   const m = conLoDado(r.puesto, false, hechas);
   let palabras = puertaChat(r.entrega, m);
   guardarJson(join(carpeta, `${r.puesto.id}.puertas.json`), { verde: true, rojos: [], pegas: palabras.pegas });
+  const keysDe = (x: VeredictoDelChat): ClaveDelChat[] =>
+    x.texto !== null || x.pegas.length === 0 ? [] : [x.clave ?? "words_not_shown"];
   const vueltaDeAhora = Number(/-v(\d+)$/.exec(r.puesto.id)?.[1] ?? 1);
-  if (palabras.texto === null && palabras.pegas.length > 0 && vueltaDeAhora <= CHAT.vueltas) {
+  // Si solo no pasa porque algo no quedó hecho, la vuelta de palabras es una llamada más: va solo si se quiere.
+  const soloPorLoHecho = palabras.pegas.every((x) => x === ESCRITA_ANTES);
+  const otraVuelta =
+    palabras.texto === null &&
+    palabras.pegas.length > 0 &&
+    vueltaDeAhora <= CHAT.vueltas &&
+    (!soloPorLoHecho || (o.vueltaPorLoHecho ?? CHAT.vueltaPorLoHecho));
+  // Lo hecho queda escrito antes de la vuelta de palabras: si la casa se corta en ella, la web y el conductor del
+  // turno siguiente ven lo que se hizo. La vuelta solo cambia el texto.
+  if (otraVuelta) responder(carpeta, { text: null, keys: [], actions: hechas }, ahora());
+  if (otraVuelta) {
     // Una vuelta más, solo por sus palabras, si no se le devolvió ya por la forma: con lo que se hizo delante, y sin
     // pedir ninguna acción.
     const devuelto = pieza("returned.json", {
@@ -469,9 +532,7 @@ export async function llevarMensaje(
       if (otraV.verde) palabras = otraV;
     }
   }
-  const keys: ClaveDelChat[] =
-    palabras.texto !== null || palabras.pegas.length === 0 ? [] : [palabras.clave ?? "words_not_shown"];
-  return responder(carpeta, { text: palabras.texto, keys, actions: hechas }, ahora());
+  return responder(carpeta, { text: palabras.texto, keys: keysDe(palabras), actions: hechas }, ahora());
 }
 
 // ---------- lo hablado, para la web

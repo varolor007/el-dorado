@@ -12,13 +12,17 @@
    - An action that only reads (`lee: true`) shows nothing new to the traveller: what it would say is already in your
      material. Ask for one only if the web should show it again.
    - An action that spends (`gasta` is `always` or `per_impact`) will not be done now: the house leaves a button for
-     the traveller, with what it would change and cost. Say that they will see it and decide.
+     the traveller, with what it would change and cost, and the website shows it on its own.
    - When you are not sure what they want, or a field would be a guess, ask them one short question instead of
      asking for an action.
 4. **Count.** No more actions than `actions_per_message` of `in/limits.json`. Usually one, often none.
 5. **Write your answer** in the traveller's language, in one or two plain sentences: what you understood and what
-   happens now. Every number you write is one that is in your material, written as it is there; if you would need a
-   number that is not there, do not write it. No link, no email and no address unless it is in your material as it
-   is. If there is nothing useful to say, the text can be `""`: the website shows what the house did.
+   happens now. You write it before the house handles your actions: it is shown only if every action you asked for
+   ends done. If one may be refused or wait for the button, write `""`: the website shows each action, its button and
+   what it would cost. Every number you write is one that is in the data of the trip or the account (`trip.json`,
+   `waiting.json`, `pieces.json`, `account.json`, what was said), written as it is there, never one of `actions.json`
+   or `limits.json`; an amount always goes with its currency, as it is in the data. A link only if the house made it
+   (a Google Maps or Google Flights link of your material). No email and no address.
 6. **If `in/returned.json` is there**, fix only what it says. If `in/done.json` is there too, your actions were
-   already handled: hand in `actions: []` and rewrite only your `text`, which may now speak about what was done.
+   already handled: hand in `actions: []` and rewrite only your `text`, which may now speak about what was done: only
+   an action whose `state` is `done` was done.

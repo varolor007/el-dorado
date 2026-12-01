@@ -19,15 +19,18 @@ What the house does with each action:
 - One that spends waits for the traveller's button (`your_button`), with what it would change and cost.
 - One that does not spend is done.
 
+You write your `text` before the house handles your actions, so it is shown only if every action you asked for ends
+done. If one is refused or waits for the button, your `text` is not shown, and the website shows each action as it
+ended, with its button.
+
 If your `text` does not pass its gate of words, it comes back to you once; if it still does not pass, it is not shown,
 and the website says it with its own words. The actions the house did stay done.
 
 The examples in this file are invented. They show the form only.
 
-`{ "seat": "conductor-chat", "language": "es", "text": "Te preparo otra búsqueda de alojamiento más cerca del centro.
-Verás lo que costaría antes de decidir.", "actions": [ { "key": "other_lodging", "fields": { "search": { "zone":
-"center" } } } ], "why": "The traveller asks for lodging nearer the centre; other_lodging spends, so it waits for
-their button." }`
+`{ "seat": "conductor-chat", "language": "es", "text": "", "actions": [ { "key": "other_lodging", "fields": {
+"search": { "zone": "center" } } } ], "why": "The traveller asks for lodging nearer the centre; other_lodging spends,
+so it waits for their button, and the website shows it." }`
 
 `{ "seat": "conductor-chat", "language": "en", "text": "Your trip is being researched right now. I will not change
 anything until it ends.", "actions": [], "why": "Something runs on the trip: any change would be refused with
