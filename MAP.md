@@ -175,6 +175,13 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   web, `web/src/lib/bases.ts`. De mentira, el caso inventado de varias bases, `tests/cases/inventado/bases.ts`, que
   con `node tests/cases/inventado/bases.ts` se graba en la mesa como viaje grabado de la web. Sus pruebas, en
   `tests/code/bases.test.ts`.
+- **Llegar y volver (15.3)**: en `agent/scripts/llegar_y_volver.ts`, la búsqueda de las dos puntas con dos vuelos de
+  ida (`buscarLlegarYVolver`, sobre lo de `transporte.ts`, con su media de alrededor y su enlace para verificar), la
+  ida y vuelta si la primera y la última base comparten aeropuerto, los billetes que entran en el viaje
+  (`billetesDe`, `conLlegarYVolver`) y las dos palancas, entrar por un sitio y salir por otro y cambiar el orden de la
+  ruta (`palancasDeLlegarYVolver`, y como fila de la tabla, `filaDePalanca`). En el run,
+  `agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun`, que guarda `llegar_y_volver.json`, y
+  `llegarYVolverDe`). Sus números, en `agent/data/bases.ts`. Sus pruebas, en `tests/code/llegar_y_volver.test.ts`.
 
 ## Lo que aún no existe
 

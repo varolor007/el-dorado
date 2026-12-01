@@ -13,3 +13,13 @@ export const MIRADOS_POR_BASE = 2;
 
 /** Y diez como mucho en todo el viaje, porque mirar es lo que más gasta: de partida, del PM. */
 export const MIRADOS_EN_EL_VIAJE = 10;
+
+/**
+ * Llegar y volver (15.3): cuántos pares de aeropuertos se piden a cada punta, como mucho, con dos vuelos de ida. Tres
+ * y tres, para que llegar y volver juntos no pidan más que la parrilla de un viaje de una base (seis pares). De
+ * partida.
+ */
+export const PARES_POR_PUNTA = 3;
+
+/** Y cuántos para la palanca de recorrer la ruta al revés, a cada punta, solo para las fechas del viaje. */
+export const PARES_AL_REVES = 1;
