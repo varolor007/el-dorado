@@ -517,7 +517,8 @@ test("no pasa a un viaje que pide otra cosa, ni cuando ha caducado, ni la de otr
   assert.equal(otro({ travellers: { ...viaje.travellers, rooms: 2 } }), false);
   assert.equal(otro({ travellers: { ...viaje.travellers, children: [5] } }), false);
   assert.equal(otro({ currency: "USD" } as Partial<Entendido>), false);
-  assert.equal(otro({ tastes: [] }), false);
+  // Sus gustos no cuentan: el viaje busca con los suyos, y solo reusa lo mirado de quien vuelve a salir.
+  assert.equal(otro({ tastes: [] }), true);
   assert.equal(
     otro({ destination: { ...viaje.destination, centre: { lat: ESTANCIA.lat + 0.05, lon: ESTANCIA.lon } } }),
     false,

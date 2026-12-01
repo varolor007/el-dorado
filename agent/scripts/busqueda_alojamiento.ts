@@ -217,6 +217,12 @@ export async function buscarDondeHaya(
   const avisos: string[] = [];
   let porZona: (ZonaDeBusqueda & { devueltos: number })[] = [];
   const yaHay = (): number => anillos.reduce((suma, a) => suma + a.conPrecio.length, 0);
+  /**
+   * Si ya se pidió precio a todos los que deja su tope: bajar los mínimos o ensanchar solo traería más sin precio que
+   * pedir, con más listas a la fuente.
+   */
+  const sinMasPrecios = (): boolean => precios.size >= topeDePrecios;
+  let topeAlcanzado = false;
 
   for (const veces of p.radios) {
     const anchas = zonas.map((z) => ({ ...z, radio: Math.min(Math.round(z.radio * veces), p.radioMaximo) }));
@@ -240,6 +246,14 @@ export async function buscarDondeHaya(
       anillo = { minimos: m, lista: nuevos, dentro, conPrecio };
       pasos.push({ veces, minimos: m, pasan: dentro.length, conPrecio: conPrecio.length });
       if (yaHay() + conPrecio.length >= p.bastan || i === p.minimos.length - 1) break;
+      if (sinMasPrecios()) {
+        topeAlcanzado = true;
+        avisos.push(
+          `se pidió precio a ${precios.size}, su tope: no se bajan los mínimos ni se busca más ancho, ` +
+            "porque no se podría pedir precio a nadie más",
+        );
+        break;
+      }
       if (conPrecio.length === 0 && caros.size === 0 && dentro.length >= muchos) {
         sinDisponibilidad = true;
         avisos.push(
@@ -253,7 +267,11 @@ export async function buscarDondeHaya(
     }
     anillos.push(anillo);
     const radio = Math.max(...anchas.map((z) => z.radio));
-    if (yaHay() >= cuantos || sinDisponibilidad || veces === p.radios[p.radios.length - 1]) break;
+    if (yaHay() >= cuantos || sinDisponibilidad || topeAlcanzado || veces === p.radios[p.radios.length - 1]) break;
+    if (sinMasPrecios()) {
+      avisos.push(`se pidió precio a ${precios.size}, su tope: no se busca más ancho`);
+      break;
+    }
     avisos.push(`a ${radio} metros solo había ${yaHay()} alojamientos con precio: se busca más ancho`);
     if (radio >= p.radioMaximo) break;
   }

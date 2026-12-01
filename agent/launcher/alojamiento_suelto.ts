@@ -27,8 +27,8 @@
 // escalón cientos; se pide a los más opinados, y se dice a cuántos no.
 //
 // Cómo pasa a un viaje: si un viaje del mismo dueño empieza pidiendo lo mismo (el mismo sitio, las mismas fechas y el
-// mismo grupo, comparados como en los otros motores; y las mismas habitaciones, el mismo pasaporte, la misma moneda y
-// los mismos gustos del alojamiento) y la consulta tiene menos de dos días, lo que miró
+// mismo grupo, comparados como en los otros motores; y las mismas habitaciones, el mismo pasaporte y la misma moneda;
+// sus gustos no cuentan) y la consulta tiene menos de dos días, lo que miró
 // se copia a su run (`de_una_consulta/`), y al mirar, a quien sale otra vez entre los finalistas no se le mira otra
 // vez ni se paga (`miradasDeUnaConsulta`, en `alojamiento.ts`). La búsqueda del viaje sí se hace: sus zonas salen de la
 // ruta, y los precios cambian.
@@ -46,12 +46,11 @@ import {
   MUCHOS_SIN_PRECIO,
   RADIO_MAXIMO,
 } from "../data/cribas.ts";
-import { COSAS } from "../data/gustos.ts";
 import { ZONA_QUE_SE_PIDE } from "../data/alojamiento.ts";
 import { NOCHES_DE_UN_VIAJE, VIAJEROS } from "../data/viaje.ts";
 import { puertaBusqueda, type Veredicto } from "../gates/puerta_busqueda.ts";
 import { esNombre } from "../gates/puerta_entendido.ts";
-import type { DelAlojamiento, Fuera, FueraPor } from "../output/alojamiento_suelto.ts";
+import type { DelAlojamiento, Fuera, FueraPor, SinMirarPor } from "../output/alojamiento_suelto.ts";
 import {
   comprobarGustos,
   imprescindiblesDeLaFuente,
@@ -61,6 +60,7 @@ import {
 } from "../scripts/alojamiento.ts";
 import { anadirOfertas, buscarDondeHaya, type Busqueda, type ZonaDeBusqueda } from "../scripts/busqueda_alojamiento.ts";
 import { descarteDe, imprescindiblesSinSaber, notaDe, type Candidato } from "../scripts/cribas.ts";
+import { completo } from "../scripts/finalistas.ts";
 import type { Caja, Entendido, EntregaDeMirar, Gusto } from "../scripts/formas.ts";
 import { alojamientoParaLaWeb, vistazoDe } from "../scripts/monta_viaje.ts";
 import { diasDe } from "../scripts/ruta.ts";
@@ -392,6 +392,18 @@ export function loQueSale(b: Busqueda, recogido: Recogido | null, p: PedidoDeAlo
     if (some.length < FUERA_QUE_SE_ENSENAN)
       some.push({ id: d.id, name: d.nombre, point: { lat: d.lat, lon: d.lon }, why, value });
   }
+  // Los que tienen precio y no son finalistas: no se miraron, y se dice por qué (`SIN_MIRAR_POR`).
+  const finalistas = new Set(b.finalistas.map((f) => f.alojamiento.id));
+  const sinMirar: Partial<Record<SinMirarPor, number>> = {};
+  for (const c of b.conPrecio) {
+    if (finalistas.has(c.alojamiento.id)) continue;
+    const por: SinMirarPor = !(completo(c.precio) > 0)
+      ? "no_valid_price"
+      : b.finalistas.length >= FINALISTAS
+        ? "finalists_cap"
+        : "above_median";
+    sinMirar[por] = (sinMirar[por] ?? 0) + 1;
+  }
   const e = b.estancia;
   return {
     stay: {
@@ -417,6 +429,7 @@ export function loQueSale(b: Busqueda, recogido: Recogido | null, p: PedidoDeAlo
     left_out: { total: b.fuera.length, by, some },
     without_price: Math.max(0, b.dentro.length - b.conPrecio.length - (b.sinPedir ?? 0)),
     not_asked: b.sinPedir ?? 0,
+    priced_not_looked: { total: Object.values(sinMirar).reduce((t, x) => t + x, 0), by: sinMirar },
     no_zone_score: true,
   };
 }
@@ -455,17 +468,12 @@ const resultadoDe = (carpeta: string): DelAlojamiento | null => leer<DelAlojamie
 
 // ---------- pasar a un viaje
 
-/** Los gustos del alojamiento, ordenados y sin los que dan igual: lo que cambia lo que se busca y se cruza. */
-const gustosQueCuentan = (g: { thing: string; weight: string }[]): string[] =>
-  g
-    .filter((x) => Object.hasOwn(COSAS, x.thing) && x.weight !== "indifferent")
-    .map((x) => `${x.thing}:${x.weight}`)
-    .sort();
-
 /**
  * Si un viaje pide lo mismo que la consulta: el mismo sitio, las mismas fechas y el mismo grupo, como en los otros
- * motores (`motor.ts`); y las mismas habitaciones, el mismo pasaporte de los precios, la misma moneda y los mismos
- * gustos del alojamiento, que cambian lo que se busca y su precio.
+ * motores (`motor.ts`); y las mismas habitaciones, el mismo pasaporte de los precios y la misma moneda, que cambian lo
+ * que se busca y su precio. Los gustos del alojamiento no cuentan: el viaje hace su propia búsqueda con los suyos, y de
+ * lo mirado solo reusa lo de quien vuelve a salir entre sus finalistas y pasó sus puertas, que no depende de ellos
+ * (lo más prudente mientras el PM no lo decide; un viaje abierto desde una búsqueda no los lleva).
  */
 export function pideLoMismo(p: PedidoDeAlojamientoSuelto, viaje: Entendido): boolean {
   let e: Estancia;
@@ -474,15 +482,13 @@ export function pideLoMismo(p: PedidoDeAlojamientoSuelto, viaje: Entendido): boo
   } catch {
     return false;
   }
-  const mismo = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
   return (
     mismoSitio(p.where, viaje) &&
     mismasFechas(p.dates, viaje) &&
     mismoGrupo(p.who, viaje) &&
     e.habitaciones === p.who.rooms &&
     e.nacionalidad === p.who.passport &&
-    e.moneda === p.who.currency &&
-    mismo(gustosQueCuentan(viaje.tastes ?? []), gustosQueCuentan(p.tastes))
+    e.moneda === p.who.currency
   );
 }
 

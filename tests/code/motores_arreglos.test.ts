@@ -14,11 +14,24 @@ import { test } from "node:test";
 import { MOTORES } from "../../agent/data/acciones.ts";
 import { TROZOS_DE_UNA_CAJA } from "../../agent/data/sitios.ts";
 import { puertaEntendido } from "../../agent/gates/puerta_entendido.ts";
-import { FINALISTAS } from "../../agent/data/cribas.ts";
+import { ALOJAMIENTO_SUELTO } from "../../agent/data/acciones.ts";
+import {
+  CANDIDATOS_QUE_BASTAN,
+  ESCALERA_DE_MINIMOS,
+  ESCALERA_DE_RADIO,
+  FINALISTAS,
+  MUCHOS_SIN_PRECIO,
+  RADIO_MAXIMO,
+} from "../../agent/data/cribas.ts";
 import { LLAMADAS_DE_MAS, VARIABLE_DE_LOS_LANZAMIENTOS } from "../../agent/data/pasos.ts";
 import { errorDeUnCortado, type Gasto, type Lanzador } from "../../agent/launcher/asiento.ts";
 import { comprobarPedidoDeActividades, MOTOR_DE_LAS_ACTIVIDADES } from "../../agent/launcher/actividades.ts";
-import { comprobarPedidoDeAlojamiento, MOTOR_DEL_ALOJAMIENTO } from "../../agent/launcher/alojamiento_suelto.ts";
+import {
+  comprobarPedidoDeAlojamiento,
+  MOTOR_DEL_ALOJAMIENTO,
+  pideLoMismo as pideLoMismoElAlojamiento,
+  zonasDelPedido,
+} from "../../agent/launcher/alojamiento_suelto.ts";
 import { VUELTAS } from "../../agent/launcher/investigar.ts";
 import { CABECERA_DE_LA_SESION, puertaALaWeb } from "../../agent/launcher/puerta_a_la_web.ts";
 import { MOTOR_DE_LOS_REQUISITOS } from "../../agent/launcher/requisitos.ts";
@@ -29,14 +42,19 @@ import {
   carpetaDeUnaConsulta,
   llevarConsulta,
   lugarQueVale,
+  pedirConsulta,
   type MotorSuelto,
   type Paso,
 } from "../../agent/launcher/motor.ts";
 import { montarPuesto } from "../../agent/launcher/puesto.ts";
 import { acaboSinEntregar, apuntarTrabajo, gastoDe, trabajosDe } from "../../agent/launcher/trabajos.ts";
 import { trozosDeUnaCaja } from "../../agent/tools/sitios.ts";
-import { fuentesInventadas, GASTO, lanzadorDeMentira } from "../cases/inventado/asientos.ts";
+import { fuentesInventadas, GASTO, lanzadorDeMentira, leerJson } from "../cases/inventado/asientos.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
+import { ALOJAMIENTOS, ESTANCIA, fuenteInventada, PRECIOS, precioPara } from "../cases/inventado/inventado.ts";
+import { buscarDondeHaya } from "../../agent/scripts/busqueda_alojamiento.ts";
+import type { Entendido } from "../../agent/scripts/formas.ts";
+import type { FuenteAlojamiento } from "../../agent/tools/fuentes/tipos.ts";
 
 const DESDE = new Date("2027-01-01T00:00:00Z").getTime();
 const LUGAR_DE_PRUEBA = {
@@ -372,5 +390,96 @@ test("cada motor da dos números: lo que suele costar y lo más que puede costar
     const { each } = (await pide("GET", "/consultas", ana)).cuerpo;
     for (const [clave, asientos] of Object.entries(each as Record<string, any[]>))
       for (const a of asientos) assert.ok(a.calls_at_most >= a.calls * 2 && a.calls > 0, `${clave} ${a.seat}`);
+  });
+});
+
+// ---------- 7, 9 y 10. el alojamiento suelto
+
+/** Lo que pediría un viaje como el inventado, con sus gustos del alojamiento. */
+const DONDE_DORMIR = {
+  where: {
+    name: "Villa Inventada",
+    country: "ZZ",
+    centre: { lat: ESTANCIA.lat, lon: ESTANCIA.lon },
+    box: ENTENDIDO.destination.box,
+  },
+  dates: { check_in: ESTANCIA.entrada, check_out: ESTANCIA.salida },
+  who: { adults: 2, children: [], rooms: 1, passport: "YY", currency: "EUR" },
+  tastes: [
+    { thing: "gym", weight: "must" },
+    { thing: "views", weight: "like" },
+  ],
+};
+
+test("lo mirado en una búsqueda con gustos pasa a un viaje sin ellos: solo se reusa lo que vuelve a salir", () => {
+  const p = comprobarPedidoDeAlojamiento(DONDE_DORMIR, "2027-01-01");
+  const viaje = ENTENDIDO as unknown as Entendido;
+  assert.equal(pideLoMismoElAlojamiento(p, { ...viaje, tastes: [] }), true);
+  assert.equal(pideLoMismoElAlojamiento({ ...p, tastes: [] }, viaje), true);
+  // Lo demás sigue contando: otra moneda, otras habitaciones, otro sitio.
+  assert.equal(pideLoMismoElAlojamiento(p, { ...viaje, currency: "USD" } as Entendido), false);
+  assert.equal(pideLoMismoElAlojamiento(p, { ...viaje, travellers: { ...viaje.travellers, rooms: 2 } }), false);
+});
+
+test("con el tope de precios alcanzado, la búsqueda no sigue bajando mínimos ni ensanchando", async () => {
+  const base = fuenteInventada();
+  const muchos = Array.from({ length: 300 }, (_, i) => ({ ...ALOJAMIENTOS[0], id: `c${i}`, opiniones: 300 + i }));
+  let listas = 0;
+  const fuente: FuenteAlojamiento = {
+    ...base,
+    lista: async () => {
+      listas++;
+      return muchos.map((a) => ({ ...a }));
+    },
+    // Solo dos de los que se preguntan tienen precio para esas noches.
+    precios: async (ids, e) => ids.slice(0, 2).map((id) => ({ ...precioPara(PRECIOS[0], e), id })),
+    detalle: async (id) => ({ ...(await base.detalle("a1")), id }),
+  };
+  const p = comprobarPedidoDeAlojamiento(DONDE_DORMIR, "2027-01-01");
+  const zonas = zonasDelPedido(p);
+  const b = await buscarDondeHaya(
+    fuente,
+    ESTANCIA,
+    zonas,
+    {
+      minimos: ESCALERA_DE_MINIMOS,
+      bastan: CANDIDATOS_QUE_BASTAN,
+      radios: ESCALERA_DE_RADIO,
+      radioMaximo: RADIO_MAXIMO,
+      muchosSinPrecio: MUCHOS_SIN_PRECIO,
+    },
+    { finalistas: FINALISTAS, precios: ALOJAMIENTO_SUELTO.precios },
+  );
+  assert.equal(b.conPrecio.length, 2);
+  assert.equal(listas, zonas.length, "una lista por zona, sin ensanchar");
+  assert.equal(b.pasos?.length, 1, "sin bajar los mínimos");
+  assert.ok(b.avisos.some((x) => x.includes("tope")));
+});
+
+test("lo que sale dice cuántos con precio no se miraron, y por qué", async () => {
+  await conMesa(async (mesa) => {
+    const c = pedirConsulta({
+      motor: MOTOR_DEL_ALOJAMIENTO,
+      mesa,
+      dueno: "u-ana",
+      pedido: DONDE_DORMIR,
+      techo: null,
+      hoy: new Date(DESDE),
+    });
+    const carpeta = carpetaDeUnaConsulta(mesa, "u-ana", MOTOR_DEL_ALOJAMIENTO.datos, c.n);
+    await llevarConsulta(MOTOR_DEL_ALOJAMIENTO, carpeta, lanzadorDeMentira(), {
+      hoy: () => new Date(DESDE),
+      fuentes: fuentesInventadas(),
+    });
+    const sale = leerJson(join(carpeta, "alojamientos.json"));
+    const conPrecio = leerJson(join(carpeta, "busqueda.json")).busqueda.conPrecio.length;
+    assert.ok(sale.lodgings.length < conPrecio, "el caso inventado deja fuera a alguno con precio");
+    assert.equal(sale.lodgings.length + sale.priced_not_looked.total, conPrecio);
+    const por = sale.priced_not_looked.by as Record<string, number>;
+    assert.equal(
+      Object.values(por).reduce((s, x) => s + x, 0),
+      sale.priced_not_looked.total,
+    );
+    assert.ok(Object.keys(por).every((k) => ["finalists_cap", "above_median", "no_valid_price"].includes(k)));
   });
 });
