@@ -29,8 +29,9 @@
 //   límites, que aquí no hay. Se le vuelve a lanzar, que es una llamada. Lo que pasa son las entradas que se miraron
 //   de verdad, por sitio: lo que cuesta y cuándo abre un sitio en unas fechas, para un grupo, no depende de la ruta, y
 //   así lo reutiliza ya un run que rehace otro (14.7). Solo si el viaje pide lo mismo: el mismo sitio, las mismas
-//   fechas y el mismo grupo, comparados como en los otros motores (`motor.ts`), lo mismo que buscas y el mismo idioma,
-//   y la consulta tiene menos de los días de su tope. Los días se reparten otra vez, desde donde duermes.
+//   fechas y el mismo grupo, comparados como en los otros motores (`motor.ts`), lo mismo que buscas, el mismo idioma y
+//   la misma moneda, y la consulta tiene menos de los días de su tope. Los días se reparten otra vez, desde donde
+//   duermes.
 //
 // Las fuentes (los sitios, sus datos abiertos y sus fotos) se traen fuera del paso (`traerLoQueFalta`), porque un paso
 // de la forma común no espera a nada: cuando le falta algo de fuera, se queda en `working` sin puesto, y lo común lo
@@ -423,8 +424,8 @@ const resultadoDeCara = (carpeta: string): DeLasActividades | null => leer<DeLas
 
 /**
  * Si una consulta pide lo mismo que un viaje que empieza: el mismo sitio, las mismas fechas y el mismo grupo, como en
- * los otros motores (`motor.ts`); lo mismo que buscas y el mismo idioma. El ritmo no cuenta: los días se reparten otra
- * vez.
+ * los otros motores (`motor.ts`); lo mismo que buscas, el mismo idioma y la misma moneda, la de lo que cuesta entrar.
+ * El ritmo no cuenta: los días se reparten otra vez.
  */
 export function pideLoMismo(pedida: ConsultaPedida, viaje: Entendido): boolean {
   const p = pedida.pedido;
@@ -436,7 +437,9 @@ export function pideLoMismo(pedida: ConsultaPedida, viaje: Entendido): boolean {
     mismasFechas(p.dates, viaje) &&
     mismoGrupo(p.travellers, viaje) &&
     ordenadas(p.looking_for) === ordenadas(viaje.looking_for.map((f) => enUnaLinea(f))) &&
-    p.language === viaje.language.toLowerCase()
+    p.language === viaje.language.toLowerCase() &&
+    // Lo que cuesta entrar se miró en su moneda: en otra, no vale tal cual.
+    p.currency === (viaje.currency ?? "").toUpperCase()
   );
 }
 

@@ -11,10 +11,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { MOTORES } from "../../agent/data/acciones.ts";
 import { TROZOS_DE_UNA_CAJA } from "../../agent/data/sitios.ts";
 import { puertaEntendido } from "../../agent/gates/puerta_entendido.ts";
-import { ALOJAMIENTO_SUELTO } from "../../agent/data/acciones.ts";
+import { ACTIVIDADES_SUELTAS, ALOJAMIENTO_SUELTO, MOTORES, motorDe } from "../../agent/data/acciones.ts";
 import {
   CANDIDATOS_QUE_BASTAN,
   ESCALERA_DE_MINIMOS,
@@ -25,7 +24,11 @@ import {
 } from "../../agent/data/cribas.ts";
 import { LLAMADAS_DE_MAS, VARIABLE_DE_LOS_LANZAMIENTOS } from "../../agent/data/pasos.ts";
 import { errorDeUnCortado, type Gasto, type Lanzador } from "../../agent/launcher/asiento.ts";
-import { comprobarPedidoDeActividades, MOTOR_DE_LAS_ACTIVIDADES } from "../../agent/launcher/actividades.ts";
+import {
+  comprobarPedidoDeActividades,
+  MOTOR_DE_LAS_ACTIVIDADES,
+  pideLoMismo as pideLoMismoLasActividades,
+} from "../../agent/launcher/actividades.ts";
 import {
   comprobarPedidoDeAlojamiento,
   MOTOR_DEL_ALOJAMIENTO,
@@ -481,5 +484,35 @@ test("lo que sale dice cuántos con precio no se miraron, y por qué", async () 
       sale.priced_not_looked.total,
     );
     assert.ok(Object.keys(por).every((k) => ["finalists_cap", "above_median", "no_valid_price"].includes(k)));
+  });
+});
+
+// ---------- 8 y 11. las actividades
+
+test("las entradas de una consulta no pasan a un viaje en otra moneda", () => {
+  const pedido = comprobarPedidoDeActividades(
+    {
+      dates: { check_in: ESTANCIA.entrada, check_out: ESTANCIA.salida },
+      travellers: { adults: 2, children: [] },
+      looking_for: [...ENTENDIDO.looking_for],
+      pace: "normal",
+      language: ENTENDIDO.language,
+      currency: ENTENDIDO.currency,
+    },
+    "2027-01-01",
+  );
+  const pedida = { n: 1, pedido, cuando: new Date(DESDE).toISOString(), lugar: lugarQueVale(LUGAR_DE_PRUEBA) };
+  const viaje = ENTENDIDO as unknown as Entendido;
+  assert.equal(pideLoMismoLasActividades(pedida, viaje), true);
+  const otra = ENTENDIDO.currency === "USD" ? "EUR" : "USD";
+  assert.equal(pideLoMismoLasActividades(pedida, { ...viaje, currency: otra }), false);
+});
+
+test("el tope de las actividades está en datos, como el de los otros motores", () => {
+  const tope = motorDe("activities")?.tope;
+  assert.deepEqual(tope, {
+    deUnaCuenta: ACTIVIDADES_SUELTAS.deUnaCuenta,
+    horas: ACTIVIDADES_SUELTAS.horas,
+    diasQueVale: ACTIVIDADES_SUELTAS.diasQueVale,
   });
 });
