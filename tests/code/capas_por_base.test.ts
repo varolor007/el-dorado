@@ -29,6 +29,8 @@ import {
   type ViajeEnLaMesa,
 } from "../../agent/launcher/mesa.ts";
 import { conElFerriDeAhora } from "../../agent/launcher/varias_bases.ts";
+import { avisosDelFerriDeAhora } from "../../agent/scripts/monta_viaje.ts";
+import { ferrisDeAhora, modosConLaTabla, partesDeUnaFila } from "../../agent/scripts/tabla_por_bases.ts";
 import { MOVERSE } from "../../agent/launcher/capa_moverse.ts";
 import { comprobarViaje, maneraPorBasesDe, porBasesDe, type Viaje } from "../../agent/output/viaje.ts";
 import { paraEnsenarMoverse } from "../../agent/scripts/capa_moverse.ts";
@@ -149,6 +151,57 @@ test("el ferri que el de moverse entrega después de la tabla entra en el trasla
       conElFerriDeAhora(run, ENTENDIDO_DE_BASES, despues).traslados[1].modos.find((m) => m.modo === "ferry")!.minutos,
       70,
     );
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+  }
+});
+
+test("el ferri que llega tarde pasa a ser el modo de las maneras que no tenían ninguno, suma y se dice", () => {
+  const run = mkdtempSync(join(tmpdir(), "el-dorado-ferri-"));
+  try {
+    const v = viajeDeBasesInventado();
+    const antes = structuredClone(v.porBases!);
+    // Lo que vio la tabla: el primer traslado en coche; del segundo, ningún modo sabido.
+    const tabla = {
+      by_bases: {
+        transfers: [
+          { id: "b1>b2", mode: "car" },
+          { id: "b2>b3", mode: "unknown" },
+        ],
+      },
+    };
+    assert.deepEqual(
+      modosConLaTabla(antes, tabla as never).map((x) => x.modo),
+      ["car", null],
+    );
+    writeFileSync(join(run, MOVERSE), JSON.stringify({ entregas: [entregaDeMoverseDeBases()] }));
+    const despues = conElFerriDeAhora(run, ENTENDIDO_DE_BASES, antes);
+    // Con el ferri de ahora, con su página: va en ferri donde no había modo; donde lo había, no cambia.
+    const modos = modosConLaTabla(despues, tabla as never);
+    assert.deepEqual(
+      modos.map((x) => x.modo),
+      ["car", "ferry"],
+    );
+    assert.deepEqual(ferrisDeAhora(despues, tabla as never), ["b2>b3"]);
+    // Su precio suma: el coche del primero (60) y el ferri (30), y no falta ninguno.
+    const partes = partesDeUnaFila([{ base: "b1", total: 100 }], despues, v.transportes, "EUR", modos);
+    assert.deepEqual([partes.traslados, partes.trasladosSinSumar], [90, []]);
+    // Y se dice, en el idioma del viajero.
+    assert.match(avisosDelFerriDeAhora("es", despues, ["b2>b3"])[0], /Sierra Inventada a Lago Inventado.*ferri/);
+    // Donde la tabla ya tenía un modo para ese traslado, el ferri no lo cambia.
+    const conCoche = {
+      by_bases: {
+        transfers: [
+          { id: "b1>b2", mode: "car" },
+          { id: "b2>b3", mode: "car" },
+        ],
+      },
+    };
+    assert.deepEqual(
+      modosConLaTabla(despues, conCoche as never).map((x) => x.modo),
+      ["car", "car"],
+    );
+    assert.deepEqual(ferrisDeAhora(despues, conCoche as never), []);
   } finally {
     rmSync(run, { recursive: true, force: true });
   }

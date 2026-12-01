@@ -21,7 +21,7 @@ import type {
   Viaje,
   Vistazo,
 } from "../output/viaje.ts";
-import { avisosDe, SIN_CONTESTAR_LOS_VUELOS } from "../data/palabras.ts";
+import { avisosDe, FERRI_DE_AHORA, SIN_CONTESTAR_LOS_VUELOS } from "../data/palabras.ts";
 import { MENCIONES, OTRO_TEMA, TEMAS_DE_OPINIONES, TONOS } from "../data/niveles.ts";
 import { MANERAS, PRUEBAS } from "../output/viaje.ts";
 import { elegirFotos } from "../tools/fotos.ts";
@@ -36,7 +36,8 @@ import type { PorBases } from "../output/viaje.ts";
 import { cribarPorBase } from "./dormir_por_base.ts";
 import { fechasDe, repartir, type Reparto } from "./ritmo.ts";
 import { zonaDe } from "./tabla.ts";
-import { billetesDeLasPuntas, modosDeLosTraslados, partesDeUnaFila } from "./tabla_por_bases.ts";
+import { billetesDeLasPuntas, ferrisDeAhora, modosConLaTabla, partesDeUnaFila } from "./tabla_por_bases.ts";
+import { totalDeLasPartes } from "../output/bases.ts";
 
 /** Lo que entregó el que mira un alojamiento, tal como sale de su puesto. */
 export type Mirado = Record<string, unknown> | null;
@@ -422,6 +423,17 @@ export type DeVariasBases = {
   sinContestar?: ("llegar" | "volver")[];
 };
 
+/** Los avisos de la casa de los traslados que van en el ferri que llegó después de comparar las maneras. */
+export function avisosDelFerriDeAhora(
+  idioma: string,
+  pb: Pick<PorBases, "bases" | "traslados">,
+  ids: string[],
+): string[] {
+  const dice = Object.hasOwn(FERRI_DE_AHORA, idioma) ? FERRI_DE_AHORA[idioma] : FERRI_DE_AHORA.en;
+  const nombre = (id: string): string => pb.bases.find((b) => b.id === id)?.nombre ?? id;
+  return pb.traslados.filter((t) => ids.includes(t.id)).map((t) => dice(nombre(t.de), nombre(t.a)));
+}
+
 /** Los avisos de la casa de las puntas que se quedaron sin billete porque la fuente de vuelos no contestó. */
 export function avisosSinContestar(idioma: string, puntas: readonly ("llegar" | "volver")[]): string[] {
   const textos = Object.hasOwn(SIN_CONTESTAR_LOS_VUELOS, idioma)
@@ -472,6 +484,9 @@ export function montarViajeHecho(h: Hecho): Viaje {
       porQue: t.why,
       ...(h.porBases === undefined ? {} : { porBases: maneraDeLaFila(r, h) }),
     });
+    // Con varias bases, el total es el de sus partes: el de la fila, más el ferri que llegó después si lo hubo.
+    const ultima = maneras[maneras.length - 1];
+    if (ultima.porBases !== undefined) ultima.total = totalDeLasPartes(ultima.porBases.partes);
   }
   const palancas: Palanca[] = h.explica.levers.flatMap((dicha) => {
     const l = h.tabla.levers.find((x) => x.id === dicha.lever_row);
@@ -532,7 +547,13 @@ export function montarViajeHecho(h: Hecho): Viaje {
     media,
     deCadaAlojamiento,
     palancas,
-    avisos: [...h.explica.unknowns, ...avisosSinContestar(h.viaje.language, h.porBases?.sinContestar ?? [])],
+    avisos: [
+      ...h.explica.unknowns,
+      ...avisosSinContestar(h.viaje.language, h.porBases?.sinContestar ?? []),
+      ...(h.porBases === undefined
+        ? []
+        : avisosDelFerriDeAhora(h.viaje.language, h.porBases.porBases, ferrisDeAhora(h.porBases.porBases, h.tabla))),
+    ],
     mirados: h.mirados,
     caminos: h.caminos,
     cierra: h.cierra,
@@ -554,15 +575,18 @@ function maneraDeLaFila(r: Tabla["rows"][number], h: Hecho): ManeraPorBases {
     return f === undefined ? 0 : f.precioCompleto;
   };
   const alojamientos = pb.bases.map((b, i) => ({ base: b.id, alojamiento: r.bases?.[i]?.lodging ?? "" }));
+  // El modo de cada traslado, el que vio la tabla; donde no había ninguno, el ferri que llegó después (15.7).
+  const modos = modosConLaTabla(pb, h.tabla);
   return {
     alojamientos,
     vuelta: billetesDeLasPuntas(pb).volver,
-    traslados: modosDeLosTraslados(pb),
+    traslados: modos,
     partes: partesDeUnaFila(
       alojamientos.map((x) => ({ base: x.base, total: precioDe(x.alojamiento) })),
       pb,
       h.porBases!.transportes,
       h.tabla.currency,
+      modos,
     ),
   };
 }

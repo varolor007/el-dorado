@@ -14,7 +14,8 @@
 //
 // Lo de detrás de la tabla (el cruce, el que explica y el viaje montado) es lo de siempre, con lo de varias bases en
 // `deVariasBasesDelRun`. El ferri que el de moverse entrega después de la primera tabla entra al montar el viaje
-// (`conElFerriDeAhora`, 15.7), sin cambiar el total de ninguna manera. Este archivo no llama a ninguna IA.
+// (`conElFerriDeAhora`, 15.7): donde una manera no tenía modo para ese traslado, va en ferri y su precio suma, y se
+// dice. Este archivo no llama a ninguna IA.
 
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -373,8 +374,9 @@ function entregaDeMoverse(run: string): EntregaDeMoverse | null {
 /**
  * El ferri que llegó después de la primera tabla (15.7): el de moverse corre por detrás y puede entregar cuando las
  * maneras ya están contadas. Su ferri con página entra en el traslado, para enseñarlo con su enlace, sin volver a
- * pedir nada a nadie; solo donde el ferri seguía sin saberse. El modo que cuenta en cada manera y su total no
- * cambian: son los que vio el que cruza, y el viaje se monta con ellos.
+ * pedir nada a nadie; solo donde el ferri seguía sin saberse. El modo de cada manera es el que vio el que cruza; donde
+ * no tenía ninguno, pasa a ir en ese ferri, en todas por igual, y su precio suma (`modosConLaTabla`, al montar el
+ * viaje), y el viaje lo dice.
  */
 export function conElFerriDeAhora(run: string, viaje: Entendido, porBases: PorBases): PorBases {
   const moverse = entregaDeMoverse(run);

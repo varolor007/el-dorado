@@ -92,6 +92,19 @@ export const SIN_CONTESTAR_LOS_VUELOS: Record<string, { llegar: string; volver: 
   },
 };
 
+/**
+ * El aviso de la casa cuando un ferri con su página llegó después de comparar las maneras y pasa a ser el modo de un
+ * traslado que no tenía ninguno: va igual en todas, y su precio, si lo tiene, se suma. En su idioma; si no, en inglés.
+ */
+export const FERRI_DE_AHORA: Record<string, (de: string, a: string) => string> = {
+  en: (de, a) =>
+    `From ${de} to ${a} there was no known way when the ways were compared; a ferry with its page came later, and ` +
+    "every way now goes by ferry there, with its price added if it is known.",
+  es: (de, a) =>
+    `De ${de} a ${a} no se sabía cómo ir al comparar las maneras; después llegó un ferri con su página, y todas van ` +
+    "ahora en ferri ahí, con su precio sumado si se sabe.",
+};
+
 /** Los dos avisos de siempre, en el idioma del viajero; si en el suyo no están escritos, en inglés: nunca sin ellos. */
 export function avisosDe(idioma: string): { ia: string; precios: string } {
   return Object.hasOwn(AVISOS, idioma) ? AVISOS[idioma] : AVISOS.en;
