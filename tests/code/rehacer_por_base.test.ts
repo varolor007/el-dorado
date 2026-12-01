@@ -18,7 +18,20 @@ import {
 import { darElAdelante, esperarLoDeDetras, llevar } from "../../agent/launcher/casa.ts";
 import type { Lanzador } from "../../agent/launcher/asiento.ts";
 import type { Fuentes } from "../../agent/launcher/investigar.ts";
-import { abrirViaje, leerVersion, leerViaje, nuevoRun, pasar, type ViajeEnLaMesa } from "../../agent/launcher/mesa.ts";
+import {
+  abrirViaje,
+  guardarVersion,
+  leerVersion,
+  leerViaje,
+  nuevoCierre,
+  nuevoRun,
+  pasar,
+  type ViajeEnLaMesa,
+} from "../../agent/launcher/mesa.ts";
+import { elegir, llevarElCierre, type FuentesDelCierre } from "../../agent/launcher/cerrar.ts";
+import { casaConUnaPunta, type EntregaDeLaCaptura } from "../../agent/gates/puerta_captura.ts";
+import { entregaDelLector, tramoInventado } from "../cases/inventado/captura.ts";
+import { viajeDeBasesConCapas } from "../cases/inventado/capas_por_base.ts";
 import { loPedidoDe, rehacer } from "../../agent/launcher/rehacer.ts";
 import type { DeLlegarYVolver } from "../../agent/launcher/llegar_y_volver.ts";
 import { conTuVuelo } from "../../agent/launcher/varias_bases.ts";
@@ -533,4 +546,78 @@ test("los tuyos por base: el de su base si sigue cerca; si no, el de la base que
   assert.equal(lejos.avisos.length, 1);
   // Sin base (de un viaje de una base): la que le toca por dónde está.
   assert.deepEqual(Object.keys(losTuyosPorBase([ficha(undefined, 11.6, 22.006)], pb.bases, zonas).deLaBase), ["b3"]);
+});
+
+// ---------- 5. una captura sin código de aeropuerto
+
+test("una captura que casa por el nombre de la base lleva el aeropuerto que la casa conoce, o no entra", () => {
+  const puntas = (codigoDeLaBase: string) => ({
+    llegar: {
+      fecha: "2027-04-10",
+      salida: [{ codigo: "OOO", nombre: "Origen Inventado" }],
+      llegada: [{ codigo: codigoDeLaBase, nombre: "Puerto Inventado" }],
+    },
+    volver: {
+      fecha: "2027-04-17",
+      salida: [{ codigo: "CCC", nombre: "Lago Inventado" }],
+      llegada: [{ codigo: "OOO", nombre: "Origen Inventado" }],
+    },
+    moneda: "EUR",
+    paraCuantos: null,
+  });
+  const alPuerto = entregaDelLector((e) => {
+    e.outbound = {
+      ...tramoInventado("OOO", "AAA", "2027-04-10", "09:15"),
+      to: { code: "unknown", name: "Puerto Inventado" },
+    };
+    e.return = "none";
+  }) as EntregaDeLaCaptura;
+  // Sin ningún aeropuerto sabido en esa punta, no entra: un billete sin aeropuerto no se puede cerrar.
+  assert.deepEqual(casaConUnaPunta(alPuerto, puntas("")), { casa: false, porQue: ["other_places"] });
+  // Con el que la casa conoce para esa punta, entra con él.
+  const r = casaConUnaPunta(alPuerto, puntas("AAA"));
+  assert.equal(r.casa && r.destino, "AAA");
+  assert.equal(r.casa && r.origen, "OOO");
+});
+
+test("cerrar nunca pide a la fuente de vuelos con un aeropuerto vacío: ese billete queda sin saber", async () => {
+  const v = viajeDeBasesConCapas();
+  const vuelta = v.transportes.find((t) => t.id === "t-vuelta")!;
+  const sinAeropuerto: Viaje = {
+    ...v,
+    transportes: v.transportes.map((t) => (t.id === vuelta.id ? { ...t, a: "" } : t)),
+  };
+  const mesa = mkdtempSync(join(tmpdir(), "el-dorado-cerrar-sin-aeropuerto-"));
+  try {
+    const t = abrirViaje({ dueno: "u-1", entendido: ENTENDIDO_DE_BASES, mesa, cuando: ahora() });
+    pasar(t, "confirmed", ahora());
+    const run = nuevoRun(t, ahora());
+    writeFileSync(join(run, "viaje.json"), JSON.stringify(sinAeropuerto));
+    writeFileSync(join(run, "sucesos.json"), JSON.stringify([]));
+    guardarVersion(t, 1, "first", ahora());
+    const pedidos: { origen: string; destino: string }[] = [];
+    const fuentes: FuentesDelCierre = {
+      transporte: {
+        nombre: "inventada",
+        lugares: async () => ({ aeropuertos: [], ciudades: [] }),
+        fechas: async (x) => {
+          pedidos.push({ origen: x.origen, destino: x.destino });
+          return [];
+        },
+      },
+      comprobar: async () => "ok",
+    };
+    const c = nuevoCierre(t, ahora());
+    elegir(t, c.carpeta, "cheapest", ahora());
+    await llevarElCierre(t, c, { fuentes, lanzador: null, ahora });
+    assert.ok(pedidos.length > 0);
+    assert.ok(
+      pedidos.every((p) => p.origen !== "" && p.destino !== ""),
+      JSON.stringify(pedidos),
+    );
+    const precios = leerJson(join(c.carpeta, "precios.json"));
+    assert.equal(precios.dados[vuelta.id], "unknown");
+  } finally {
+    rmSync(mesa, { recursive: true, force: true });
+  }
 });
