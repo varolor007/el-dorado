@@ -29,7 +29,8 @@ them and you decide.
     several reviews and nobody confirmed, as `serious:pests`), who it is priced for (`adults`, `children` and
     `rooms`: the rooms the traveller asked for, and every total is for all of them), how close it is to what the
     traveller is going to see (`minutes_to_sights`: half of those places are within that many minutes),
-    whether it can be cancelled, the `marks` the house gave it (`cheapest`, `best_value`) and, if a sieve
+    whether it can be cancelled, the `marks` the house gave it (`cheapest`, `best_value`, and `yours` for a lodging
+    the traveller added on their own, which no sieve discards; a note says what it does not meet) and, if a sieve
     discarded it, why (`discarded`).
   - `levers`: changes the house already priced, each one against a base row (`base_row`): what changes, what the
     trip costs that way (`total`), what it saves (`saves`: positive if it is cheaper, negative if it costs more)

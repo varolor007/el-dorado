@@ -78,3 +78,25 @@ export function diaEnGoogleMaps(puntos: Punto[], aPie: boolean): string | null {
       `&destination=${punto(puntos[puntos.length - 1])}${paradas}`,
   ).href;
 }
+
+/**
+ * El enlace para comprobar un vuelo en un comparador (3.7): una búsqueda hecha con los datos del viaje, de dónde a
+ * dónde (sus códigos o sus nombres) y sus fechas, sin nada del viajero más. No pide clave ni la lleva, y no reserva
+ * nada: el precio de verdad lo ve quien viaja. Sin de dónde, a dónde o la ida, no hay enlace.
+ */
+export function vueloParaComprobar(v: { de: string; a: string; ida: string; vuelta: string | null }): string | null {
+  const limpio = (x: string): string =>
+    x
+      .replace(/[^\p{L}\p{N} .'-]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+  const fecha = (x: string | null): string | null => (x !== null && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+  const de = limpio(v.de);
+  const a = limpio(v.a);
+  const ida = fecha(v.ida);
+  if (de === "" || a === "" || ida === null) return null;
+  const vuelta = fecha(v.vuelta);
+  const q = `Flights from ${de} to ${a} on ${ida}${vuelta === null ? " one way" : ` through ${vuelta}`}`;
+  return new URL(`https://www.google.com/travel/flights?q=${encodeURIComponent(q)}`).href;
+}

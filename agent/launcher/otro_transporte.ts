@@ -26,6 +26,7 @@ import {
 } from "../scripts/otro_transporte.ts";
 import type { Parrilla } from "../scripts/transporte.ts";
 import type { FuenteTransporte, Vuelo } from "../tools/fuentes/tipos.ts";
+import { vueloParaComprobar } from "../tools/enlaces.ts";
 import { apuntar, guardarJson, leerVersion, type ViajeEnLaMesa } from "./mesa.ts";
 import { leerElecciones } from "./momentos.ts";
 import { loPedidoDe } from "./rehacer.ts";
@@ -191,6 +192,8 @@ const deCara = (x: Vuelo) => ({
   arrives: x.llega ?? null,
   seen: x.visto,
   saved: x.guardado,
+  // Un vuelo tuyo, de tu captura (16.5): cuándo la pasaste. Su precio es el que se leyó en ella.
+  yours: x.tuyo === undefined ? null : { screenshot: x.tuyo.captura, when: x.tuyo.cuando },
 });
 
 /**
@@ -251,6 +254,15 @@ export function transporteDeCara(v: ViajeEnLaMesa): Record<string, unknown> {
     country_unknown: sinMirar.sinSaber,
     none: porQueNo,
     next_to: tienes === null ? (viaje.transporteAlLado ?? null) : null,
+    // La media de los días de alrededor (3.7): una cuenta, no un precio, y en ningún total.
+    estimate: tienes === null ? (viaje.transporteMedia ?? null) : null,
+    // Siempre se pide verificarlo: una búsqueda en un comparador, con los datos de tu viaje (3.7).
+    verify: vueloParaComprobar({
+      de: tienes?.de ?? entendido.origin?.airport ?? entendido.origin?.name ?? "",
+      a: tienes?.a ?? entendido.destination.airport ?? entendido.destination.name,
+      ida: entendido.dates.check_in,
+      vuelta: entendido.dates.check_out,
+    }),
     origin: entendido.origin === null ? null : { name: entendido.origin.name, airport: entendido.origin.airport },
     dates: { check_in: entendido.dates.check_in, check_out: entendido.dates.check_out },
     travellers: viaje.adultos + viaje.ninos.length,

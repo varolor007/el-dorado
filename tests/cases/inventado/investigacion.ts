@@ -302,7 +302,9 @@ export function diasBaratosInventados(mes: string): DiaBarato[] {
  * La fuente de transporte inventada: sus aeropuertos, para cada par y fechas el vuelo inventado de esas fechas, y
  * los días baratos de un mes. Cuenta lo que se le pide. Se le puede decir que no conteste, o que no tenga precios.
  */
-export function transporteInventado(o: { falla?: boolean; vacia?: boolean; semana?: boolean } = {}) {
+export function transporteInventado(
+  o: { falla?: boolean; vacia?: boolean; semana?: boolean; sinSusFechas?: boolean } = {},
+) {
   const pedidos: { como: "fechas" | "alrededor" | "lugares" | "dias"; t?: Trayecto }[] = [];
   const vuelo = (t: Trayecto, ida: string, vuelta: string): Vuelo => ({
     ...vueloInventado(ida, vuelta),
@@ -320,7 +322,8 @@ export function transporteInventado(o: { falla?: boolean; vacia?: boolean; seman
     async fechas(t) {
       pedidos.push({ como: "fechas", t });
       if (o.falla) throw new Error("no contesta: un trozo de lo que dijo");
-      return o.vacia ? [] : [vuelo(t, t.ida, t.vuelta!)];
+      // Sin sus fechas (3.7): la fuente no guarda precio para ellas, y sí para los días de alrededor.
+      return o.vacia || o.sinSusFechas ? [] : [vuelo(t, t.ida, t.vuelta!)];
     },
     async diasBaratos(t, mes) {
       pedidos.push({ como: "dias", t });

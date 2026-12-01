@@ -17,6 +17,7 @@ import type { Entendido, Tabla } from "../../../agent/scripts/formas.ts";
 import type { FuenteAlojamiento } from "../../../agent/tools/fuentes/tipos.ts";
 import { ALOJAMIENTOS, fuenteInventada } from "./inventado.ts";
 import { abiertosInventados, contratosDePrueba } from "./capas.ts";
+import { entregaDelLector } from "./captura.ts";
 import { entregaDelDestino, PAGINA_DEL_DESTINO } from "./destino.ts";
 import { entregaDeLasEntradas, PAGINA_DE_LAS_ENTRADAS } from "./entradas.ts";
 import { entregaDeMoverse, PAGINA_DE_MOVERSE } from "./moverse.ts";
@@ -239,6 +240,8 @@ export function entregaCon(asiento: string, dado: (nombre: string) => any, conPa
   if (asiento === "sights-picker") return entregaDeSitios(dado("message.json"), dado("sights.json") ?? []);
   if (asiento === "trip-crosser") return entregaDeCruce(dado("table.json") as Tabla);
   if (asiento === "conductor") return entregaDelConductor(dado("stop.json"));
+  // El que lee la captura de un vuelo (16.5) solo ve la imagen: de mentira, lee siempre la del caso inventado.
+  if (asiento === "flight-reader") return entregaDelLector();
   const fechas = dado("dates.json");
   const paraExplicar: ParaExplicar = {
     ways: dado("ways.json"),

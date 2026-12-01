@@ -100,6 +100,7 @@ export const CLASES_DE_CAMBIO = [
   "flight",
   "new_country",
   "tickets",
+  "own_lodging",
 ] as const;
 export type ClaseDeCambio = (typeof CLASES_DE_CAMBIO)[number];
 
@@ -186,6 +187,9 @@ export const CAMBIOS: Record<ClaseDeCambio, { pasos: IdDePaso[]; quizas: IdDePas
   // Mirar las entradas de unos sitios que no se miraron, con tu botón (14.7): el de las entradas, solo para ellos; lo
   // demás de las entradas se queda como estaba. Los días se vuelven a repartir con sus horarios, y la cuenta.
   tickets: { pasos: ["tickets"], quizas: [] },
+  // Un alojamiento tuyo (16.5): entra en la búsqueda que ya hay, sin buscar otra vez, y el que mira lo mira solo a él
+  // (a los demás se les copia su mirada). Con él, la tabla, el que cruza y el que explica, por lo que leen.
+  own_lodging: { pasos: ["look"], quizas: [] },
 };
 
 /**
@@ -228,6 +232,7 @@ export const PIEZAS_DE_UNA_CLASE: Partial<Record<ClaseDeCambio, PiezaDelViaje[]>
   flight: ["transport", "ways", "guide", "budget"],
   lodging: ["lodging", "ways", "guide", "budget"],
   tickets: ["tickets", "days", "budget", "guide"],
+  own_lodging: ["lodging", "ways", "guide", "budget"],
 };
 
 /**

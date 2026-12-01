@@ -177,6 +177,18 @@ import { guardarJson } from "./mesa.ts";
 import { gastoDe, trabajosDe } from "./trabajos.ts";
 import { leerVivo } from "./vivo.ts";
 import type { Accion } from "../data/acciones.ts";
+import { ALOJAMIENTOS_TUYOS, BUSQUEDAS_DE_LO_TUYO, CAPTURA, PESO_DE_LA_CAPTURA } from "../data/tuyo.ts";
+import { abrirConElTuyo, buscarElTuyo, FalloDeLoTuyo, impactoDeUnTuyo, prepararElTuyo } from "./tuyo.ts";
+import {
+  guardarCaptura,
+  guardarLoDecidido,
+  lecturaDeCara,
+  llevarLaLectura,
+  loQuePideLaCaptura,
+  pedirLectura,
+  type AlLlevarLaLectura,
+  type Encoger,
+} from "./captura.ts";
 import { caminoDeLasAcciones, FalloDeAccion, type Camino, type Impacto, type Quien } from "./acciones.ts";
 import {
   carpetaDelChat,
@@ -244,6 +256,10 @@ export type OpcionesDeLaPuerta = {
   alLlevarLosRequisitos?: AlLlevarLosRequisitos;
   /** Cómo se lleva un mensaje al conductor en el chat (16.3): su tope de tiempo, para las pruebas. */
   alLlevarElChat?: AlLlevarElChat;
+  /** Cómo se lleva la lectura de la captura de un vuelo (16.5): su tope y su reloj, para las pruebas. */
+  alLlevarLaLectura?: AlLlevarLaLectura;
+  /** Cómo se encoge una captura que sube el viajero (16.5); de partida, con `sharp`. */
+  encogerCaptura?: Encoger;
   /** Cada cuánto mira la casa si hay algo nuevo que contar a quien escucha, y cada cuánto le da señal de vida. */
   cadaMs?: number;
   latidoMs?: number;
@@ -406,6 +422,9 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   const guias = new Map<string, Promise<void>>();
   /** Los viajes que están buscando otra vez su transporte ahora: una búsqueda a la vez por viaje (8.3). */
   const buscandoTransporte = new Set<string>();
+  /** Lo tuyo que se está haciendo ahora, por su viaje (16.5): buscar uno tuyo en la fuente, o leer una captura. */
+  const conLoTuyo = new Set<string>();
+  const lecturas = new Map<string, Promise<void>>();
   /** Las consultas sueltas de los requisitos que se están llevando ahora, por su dueño: una a la vez por cuenta. */
   const consultas = new Map<string, Promise<void>>();
   /** Los mensajes al conductor que se están contestando ahora, por su dueño: uno a la vez por cuenta (16.3). */
@@ -1087,6 +1106,173 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     return { estado: 200, cuerpo: { trip: resumen(v) } };
   }
 
+  // ---------- lo tuyo (16.5): un alojamiento que has visto tú y un vuelo con su captura
+
+  /** Lo tuyo dicho como la puerta dice sus fallos: su estado, su clave y lo que trae. */
+  const falloDeLoTuyo = (error: unknown): unknown =>
+    error instanceof FalloDeLoTuyo ? new Fallo(error.estado, error.message, error.mas) : error;
+
+  /** Con qué piensa quien pide, y el lanzador que le toca: lo que gasta, con la cuenta de la casa o con su clave. */
+  function lanzadorDe(p: Peticion): Lanzador {
+    const conQue = conQuePiensa(p.cuenta);
+    if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
+    const clave = conQue === "house" ? null : claveDe(p.dueno, o.secreto, o.mesa);
+    if (conQue !== "house" && clave === null) throw new Fallo(409, "no_key");
+    return conQue === "house"
+      ? (o.lanzadorDeLaCasa as Lanzador)
+      : (o.lanzador as (clave: string) => Lanzador)(clave as string);
+  }
+
+  const techoDe = (dado: Record<string, unknown>): number | null => {
+    const techo = dado.ceiling === undefined || dado.ceiling === null ? null : dado.ceiling;
+    if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
+      throw new Fallo(400, "bad_ceiling");
+    return techo as number | null;
+  };
+
+  /**
+   * Busca en la fuente un alojamiento que has visto tú, por su nombre o por un enlace: los que se llaman así cerca de
+   * tu destino, para que elijas. Código, sin IA y sin gastar; no abre ninguna web. Con su freno, contado del diario.
+   */
+  async function encontrarElTuyo(p: Peticion): Promise<Respuesta> {
+    const v = suViaje(p);
+    const id = v.ficha.id;
+    if (conLoTuyo.has(id)) throw new Fallo(409, "already_running");
+    if (apuntadoDesde(v, "own_lodging_search", BUSQUEDAS_DE_LO_TUYO.horas) >= BUSQUEDAS_DE_LO_TUYO.deUnViaje)
+      throw new Fallo(429, "too_many_searches");
+    const dado = objeto(p.cuerpo) ? p.cuerpo : {};
+    conLoTuyo.add(id);
+    try {
+      apuntar(v, "own_lodging_search", {}, hoy());
+      const r = await buscarElTuyo(v, dado.lodging, o.fuentes().alojamiento);
+      return {
+        estado: 200,
+        cuerpo: {
+          looked_for: r.looked_for,
+          from_link: r.from_link,
+          candidates: r.candidates,
+          found: r.candidates.length > 0,
+        },
+      };
+    } catch (error) {
+      throw falloDeLoTuyo(error);
+    } finally {
+      conLoTuyo.delete(id);
+    }
+  }
+
+  /**
+   * Un alojamiento tuyo en tu viaje, tras tu botón: se busca y se le pone precio en la fuente; si está y es uno, entra
+   * en una versión nueva, marcado como tuyo, y la casa lo mira y rehace las maneras con él. Si no está, o hay varios,
+   * se dice y no se gasta nada.
+   */
+  async function anadirElTuyo(p: Peticion): Promise<Respuesta> {
+    const v = suViaje(p);
+    const id = v.ficha.id;
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
+    if (apuntadoDesde(v, "own_lodging", ALOJAMIENTOS_TUYOS.horas) >= ALOJAMIENTOS_TUYOS.deUnViaje)
+      throw new Fallo(429, "too_many_changes");
+    const dado = objeto(p.cuerpo) ? p.cuerpo : {};
+    const techo = techoDe(dado);
+    const lanzador = lanzadorDe(p);
+    conLoTuyo.add(id);
+    let hecho: ReturnType<typeof rehacer>;
+    try {
+      const t = await prepararElTuyo(
+        v,
+        { lodging: dado.lodging, choice: dado.choice, hoy: hoy() },
+        o.fuentes().alojamiento,
+      );
+      // Mientras se buscaba, el viaje pudo cambiar: el tuyo entra en la versión que se ve ahora, o en ninguna.
+      const ahora = leerViaje(id, p.dueno, o.mesa);
+      if (ahora.ficha.version !== v.ficha.version) throw new Fallo(409, "stale_version");
+      hecho = abrirConElTuyo(ahora, t, hoy());
+    } catch (error) {
+      if (error instanceof FalloAlRehacer)
+        throw new Fallo(error.message === "too_many_versions" ? 429 : 409, error.message);
+      throw falloDeLoTuyo(error);
+    } finally {
+      conLoTuyo.delete(id);
+    }
+    abandonarElCierre(v);
+    darElAdelante(hecho.run, techo, hoy());
+    apuntar(v, "own_lodging", { run: hecho.n }, hoy());
+    apuntar(v, "button", { boton: "own_lodging", run: hecho.n, techo }, hoy());
+    marchar(id, hecho.run, lanzador);
+    return { estado: 202, cuerpo: { run: hecho.n, impact: hecho.impacto } };
+  }
+
+  /**
+   * La captura de un vuelo que subes (16.5): mirada, encogida y guardada en la mesa, solo para ti. No gasta ni la lee
+   * nadie: leerla es otra cosa, con tu botón. Ninguna ruta la devuelve.
+   */
+  async function subirLaCaptura(p: Peticion): Promise<Respuesta> {
+    const v = suViaje(p);
+    const id = v.ficha.id;
+    if (conLoTuyo.has(id) || lecturas.has(id)) throw new Fallo(409, "already_running");
+    if (apuntadoDesde(v, "flight_screenshot", CAPTURA.subidas.horas) >= CAPTURA.subidas.deUnViaje)
+      throw new Fallo(429, "too_many_screenshots");
+    const dado = objeto(p.cuerpo) ? p.cuerpo : {};
+    conLoTuyo.add(id);
+    try {
+      const n = await guardarCaptura(v, dado.image, { hoy: hoy(), encoger: o.encogerCaptura });
+      apuntar(v, "flight_screenshot", { captura: n }, hoy());
+      return { estado: 201, cuerpo: { screenshot: n } };
+    } catch (error) {
+      throw falloDeLoTuyo(error);
+    } finally {
+      conLoTuyo.delete(id);
+    }
+  }
+
+  /**
+   * Leer tu captura, tras tu botón: la lee el que lee capturas, pasa su puerta y, si casa con el viaje (de donde sales
+   * a donde vas, en sus fechas y con su precio en su moneda), entra en una versión nueva como tu vuelo, y la casa
+   * rehace con él lo que deja de valer, como al elegir otro transporte en los mismos días (8.3). Corre de fondo; la
+   * web pregunta por ella en `transporte/tuyo`.
+   */
+  function leerLaCaptura(p: Peticion): Respuesta {
+    const v = suViaje(p);
+    const id = v.ficha.id;
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
+    if (apuntadoDesde(v, "flight_reading", CAPTURA.lecturas.horas) >= CAPTURA.lecturas.deUnViaje)
+      throw new Fallo(429, "too_many_readings");
+    const dado = objeto(p.cuerpo) ? p.cuerpo : {};
+    const techo = techoDe(dado);
+    const lanzador = lanzadorDe(p);
+    let n: number;
+    try {
+      n = pedirLectura(v, dado.screenshot, { paraCuantos: dado.price_for, techo, hoy: hoy() });
+    } catch (error) {
+      throw falloDeLoTuyo(error);
+    }
+    apuntar(v, "flight_reading", { captura: n }, hoy());
+    apuntar(v, "button", { boton: "own_flight", captura: n, techo }, hoy());
+    const marcha = llevarLaLectura(v, n, lanzador, { hoy, ...o.alLlevarLaLectura })
+      .then((e) => {
+        if (e.estado !== "ready") return;
+        const ahora = leerViaje(id, p.dueno, o.mesa);
+        const { decidido, pedido } = loQuePideLaCaptura(ahora, n, e.entrega);
+        if (!decidido.casa || pedido === null) return guardarLoDecidido(ahora, n, decidido);
+        // Si el viaje cambió de versión mientras se leía, tu vuelo no entra en otra que no es la que veías.
+        if (ahora.ficha.version !== v.ficha.version || ahora.ficha.estado !== "on_map")
+          return guardarLoDecidido(ahora, n, { casa: false, porQue: ["other_dates"] });
+        const hecho = rehacer(ahora, { clases: decidido.clases, pedido, cuando: hoy() });
+        guardarLoDecidido(ahora, n, { ...decidido, run: hecho.n });
+        abandonarElCierre(ahora);
+        // Lo que queda del techo que diste, después de leerla.
+        const leido = gastoDe(join(ahora.carpeta, "capturas", String(n)));
+        const queda = techo === null ? null : Math.max(0.01, Math.round((techo - leido.usd) * 100) / 100);
+        if (hecho.impacto.spends) darElAdelante(hecho.run, queda, hoy());
+        apuntar(ahora, "transport_choice", { captura: n, run: hecho.n }, hoy());
+        marchar(id, hecho.run, lanzador);
+      })
+      .catch(() => undefined)
+      .finally(() => lecturas.delete(id));
+    lecturas.set(id, marcha);
+    return { estado: 202, cuerpo: { screenshot: n } };
+  }
+
   // ---------- el alojamiento, a ratos (8.2)
 
   /** Las preguntas sobre un alojamiento que se están contestando ahora, por su viaje: una a la vez por viaje. */
@@ -1521,10 +1707,15 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     if (que === "alojamiento") {
       if (cual === "impacto") return con("POST", "lodging_impact");
       if (cual === "pregunta") return p.metodo === "POST" ? "ask_lodging" : con("GET", "lodging_question_state");
+      if (cual === "encontrar") return con("POST", "find_own_lodging");
+      if (cual === "tuyo") return con("POST", "add_own_lodging");
       if (cual !== undefined) throw NO_HAY();
       return con("POST", "other_lodging");
     }
     if (que === "transporte" && cual === "elegir") return con("POST", "choose_transport");
+    if (que === "transporte" && cual === "captura") return con("POST", "flight_screenshot");
+    if (que === "transporte" && cual === "tuyo")
+      return p.metodo === "GET" ? "own_flight_state" : con("POST", "add_own_flight");
     if (que === "guia" && cual === "documento") return con("GET", "guide_document");
     if (cual !== undefined) throw NO_HAY();
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
@@ -1580,7 +1771,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
 
   /** Hay algo en marcha en un viaje: una investigación o un cierre, una guía, una pregunta o una búsqueda. */
   const algoEnMarcha = (id: string): boolean =>
-    marchas.has(id) || guias.has(id) || preguntas.has(id) || buscandoTransporte.has(id);
+    marchas.has(id) ||
+    guias.has(id) ||
+    preguntas.has(id) ||
+    buscandoTransporte.has(id) ||
+    conLoTuyo.has(id) ||
+    lecturas.has(id);
 
   /** Lo que espera del viajero un viaje, por claves; y los botones que le esperan. */
   function loQueEspera(p: Peticion): Respuesta {
@@ -1794,6 +1990,17 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     carousel: (p) => ({ estado: 200, cuerpo: { cards: cartasDelViaje(suViaje(p)) } }),
     check_requirements: pedirLosRequisitos,
     requirements_state: losRequisitos,
+    find_own_lodging: encontrarElTuyo,
+    add_own_lodging: anadirElTuyo,
+    flight_screenshot: subirLaCaptura,
+    add_own_flight: leerLaCaptura,
+    own_flight_state: (p) => {
+      const v = suViaje(p);
+      return {
+        estado: 200,
+        cuerpo: { reading: lecturaDeCara(v, lecturas.has(v.ficha.id)), each_usd: deUnAsiento(p, "flight-reader").usd },
+      };
+    },
   };
 
   /** Lo que cambiaría y costaría cada acción que gasta, sin gastar ni cambiar nada: lo que el viajero ve antes. */
@@ -1861,6 +2068,24 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       } catch (error) {
         throw falloDeUnDia(error);
       }
+    },
+    add_own_lodging: (p) => {
+      suViaje(p);
+      return {
+        gasta: true,
+        impacto: { impact: impactoDeUnTuyo(gastoPorAsiento(p.dueno, o.mesa), gastoDeUnaMirada(p.dueno, o.mesa)) },
+      };
+    },
+    add_own_flight: (p) => {
+      suViaje(p);
+      // Leerla, y si casa, otro vuelo en los mismos días: la tabla, el que cruza y el que explica (8.3).
+      return {
+        gasta: true,
+        impacto: {
+          seat: deUnAsiento(p, "flight-reader"),
+          impact: impactoDe(["flight"], gastoPorAsiento(p.dueno, o.mesa)),
+        },
+      };
     },
     close: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
     close_go_on: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
@@ -2101,13 +2326,13 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     res.on("close", soltar);
   }
 
-  async function cuerpoDe(req: IncomingMessage): Promise<unknown> {
+  async function cuerpoDe(req: IncomingMessage, tope = PESO_DE_UNA_PETICION): Promise<unknown> {
     if (req.method === "GET") return null;
     const trozos: Buffer[] = [];
     let peso = 0;
     for await (const trozo of req) {
       peso += (trozo as Buffer).length;
-      if (peso > PESO_DE_UNA_PETICION) throw new Fallo(413, "too_large");
+      if (peso > tope) throw new Fallo(413, "too_large");
       trozos.push(trozo as Buffer);
     }
     if (peso === 0) return null;
@@ -2158,7 +2383,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
           if (p.metodo !== "GET") throw new Fallo(405, "method");
           return escuchar(p, req, res);
         }
-        p.cuerpo = await cuerpoDe(req);
+        // La captura de un vuelo (16.5) es la única petición que lleva una imagen: tiene su propio tope.
+        const conCaptura =
+          partes.length === 4 && partes[0] === "viajes" && partes[2] === "transporte" && partes[3] === "captura";
+        p.cuerpo = await cuerpoDe(req, conCaptura ? PESO_DE_LA_CAPTURA : PESO_DE_UNA_PETICION);
         const r = (await miCuenta(p, cuenta)) ?? (await delChat(p)) ?? (await atender(p));
         responder(res, r.estado, r.cuerpo);
       } catch (e) {
@@ -2173,9 +2401,17 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     servidor,
     enMarcha: () => [...marchas.keys()],
     esperar: async () => {
-      while (marchas.size > 0 || guias.size > 0 || preguntas.size > 0 || consultas.size > 0 || chats.size > 0)
+      while (
+        marchas.size > 0 ||
+        guias.size > 0 ||
+        preguntas.size > 0 ||
+        consultas.size > 0 ||
+        chats.size > 0 ||
+        lecturas.size > 0
+      )
         await Promise.all([
           ...marchas.values(),
+          ...lecturas.values(),
           ...guias.values(),
           ...preguntas.values(),
           ...consultas.values(),

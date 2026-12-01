@@ -186,11 +186,19 @@ const PESTANA_DE: Record<string, string> = {
   cross_tastes: "stay",
   other_lodging: "stay",
   ask_lodging: "stay",
+  find_own_lodging: "stay",
   add_own_lodging: "stay",
   close: "book",
   close_go_on: "book",
 };
-const AL_TRANSPORTE = new Set(["search_transport", "choose_transport", "add_own_flight", "transport"]);
+const AL_TRANSPORTE = new Set([
+  "search_transport",
+  "choose_transport",
+  "flight_screenshot",
+  "add_own_flight",
+  "own_flight_state",
+  "transport",
+]);
 
 /**
  * Dónde se ve lo que hizo una acción: la dirección de la pantalla que lo enseña, o null si no tiene ninguna todavía.

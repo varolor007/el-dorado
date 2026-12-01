@@ -43,15 +43,17 @@ export type Rehecho = {
  * Las piezas de lo que se pide en un momento que duran por la cadena de versiones: el transporte (el vuelo elegido y
  * los países de más de los papeles, 8.3) y el alojamiento (la zona, los mínimos, el tope y los gustos marcados, 8.2).
  */
-export const PIEZAS_PEDIDAS = ["transport", "lodging"] as const;
+export const PIEZAS_PEDIDAS = ["transport", "lodging", "own"] as const;
 export type PiezaPedida = (typeof PIEZAS_PEDIDAS)[number];
 
 /** Lo de una pieza en el pedido de un momento, como lo deja cada uno; null si no lo trae. */
 function deLaPieza(pedido: unknown, pieza: PiezaPedida): unknown {
   if (typeof pedido !== "object" || pedido === null) return null;
   const p = pedido as Record<string, unknown>;
-  // El transporte deja su pedido entero, con su momento; el alojamiento, bajo su clave («lodging»).
+  // El transporte deja su pedido entero, con su momento; el alojamiento, bajo su clave («lodging»); los alojamientos
+  // tuyos (16.5), su lista, bajo la suya («own»).
   if (pieza === "transport") return p.moment === "transport" ? p : null;
+  if (pieza === "own") return Array.isArray(p.own) && p.own.length > 0 ? p.own : null;
   const suyo = Object.hasOwn(p, "lodging") ? p.lodging : null;
   return typeof suyo === "object" && suyo !== null ? suyo : null;
 }
@@ -65,6 +67,20 @@ export function loPedidoDe(run: string, pieza: PiezaPedida): unknown {
   if (r === null) return null;
   return deLaPieza(r.pedido, pieza) ?? r.heredado?.[pieza] ?? null;
 }
+
+/**
+ * Las clases de cambio con que un alojamiento tuyo deja de valer (16.5): su precio era para esas noches, ese grupo,
+ * esa moneda y ese pasaporte, y en ese destino. Con las demás se queda en la búsqueda nueva tal cual.
+ */
+const TUYO_QUE_NO_SIGUE: ClaseDeCambio[] = [
+  "destination",
+  "dates",
+  "travellers",
+  "rooms",
+  "currency",
+  "passports",
+  "other",
+];
 
 /** Las clases de cambio con que el tope del alojamiento deja de valer: es del alojamiento entero, en su moneda. */
 const TOPE_QUE_NO_SIGUE: ClaseDeCambio[] = ["dates", "travellers", "rooms", "currency"];
@@ -97,6 +113,10 @@ function heredar(
       )
         continue;
       heredado.transport = antes;
+      continue;
+    }
+    if (pieza === "own") {
+      if (!clases.some((c) => TUYO_QUE_NO_SIGUE.includes(c))) heredado.own = antes;
       continue;
     }
     const a = { ...(antes as Record<string, unknown>) };

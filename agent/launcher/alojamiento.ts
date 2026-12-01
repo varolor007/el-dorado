@@ -107,7 +107,7 @@ export function buscarConLoPedido(run: string, base: ComoBuscar): ComoBuscar {
 // ---------- mirar solo a los nuevos
 
 /** Las clases de cambio con que la mirada de un alojamiento sigue valiendo: el mismo cuarto, las mismas fechas. */
-const MIRADA_QUE_SIGUE: ClaseDeCambio[] = ["lodging", "lodging_taste"];
+const MIRADA_QUE_SIGUE: ClaseDeCambio[] = ["lodging", "lodging_taste", "own_lodging"];
 
 /** Lo que se hizo al mirar en un run que rehace: a quién se copió su mirada, a quién se mira y quién se queda sin. */
 export type MiradasReusadas = { reusadas: string[]; nuevas: string[]; sinMirar: string[] };
@@ -120,7 +120,12 @@ export type MiradasReusadas = { reusadas: string[]; nuevas: string[]; sinMirar: 
  */
 export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_SE_MIRAN): MiradasReusadas | null {
   const r = rehechoDe(run);
-  if (r === null || pedidoDeAlojamientoDe(run) === null || !r.cambio.every((c) => MIRADA_QUE_SIGUE.includes(c)))
+  const deUnoTuyo = r?.cambio.includes("own_lodging") ?? false;
+  if (
+    r === null ||
+    (pedidoDeAlojamientoDe(run) === null && !deUnoTuyo) ||
+    !r.cambio.every((c) => MIRADA_QUE_SIGUE.includes(c))
+  )
     return null;
   const desde = join(dirname(resolve(run)), String(r.de));
   const deAntes = new Map<string, string>();
@@ -134,6 +139,9 @@ export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_
     }
   }
   const hecho: MiradasReusadas = { reusadas: [], nuevas: [], sinMirar: [] };
+  const tuyos = new Set(b.finalistas.filter((f) => f.tuyo !== undefined).map((f) => f.alojamiento.id));
+  // Con uno tuyo, los que no se miraron antes se quedan sin mirar: el cambio es el tuyo, y solo a él se le mira.
+  if (deUnoTuyo) nuevos = 0;
   for (const [i, ficha] of b.finalistas.entries()) {
     const id = ficha.alojamiento.id;
     let puesto = deAntes.get(id);
@@ -141,7 +149,9 @@ export function reutilizarMiradas(run: string, b: Busqueda, nuevos = NUEVOS_QUE_
     // orden. Si la fuente da ahora otro cuarto u otras fotos, se le mira como a un nuevo.
     if (puesto !== undefined && !miraLoMismo(fichasDeAntes.get(id), ficha)) puesto = undefined;
     if (puesto === undefined) {
-      (hecho.nuevas.length < nuevos ? hecho.nuevas : hecho.sinMirar).push(id);
+      // Uno tuyo (16.5) se mira siempre: es lo que pediste. Los demás nuevos, los que caben.
+      if (ficha.tuyo !== undefined) hecho.nuevas.push(id);
+      else (hecho.nuevas.filter((x) => !tuyos.has(x)).length < nuevos ? hecho.nuevas : hecho.sinMirar).push(id);
       continue;
     }
     const nuevo = `a${i + 1}-p1`;

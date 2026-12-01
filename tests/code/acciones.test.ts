@@ -141,12 +141,16 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     "research_progress",
     "spent",
     "waiting_for_you",
+    // Lo tuyo (16.5): un alojamiento que has visto y un vuelo con su captura.
+    "find_own_lodging",
+    "add_own_lodging",
+    "flight_screenshot",
+    "add_own_flight",
+    "own_flight_state",
   ])
     assert.equal(accionDe(clave)?.estado, "built", clave);
-  // Lo de 16.5 y 16.6, con su hueco y su punto.
+  // Lo de 16.6, con su hueco y su punto.
   for (const [clave, punto] of [
-    ["add_own_lodging", "16.5"],
-    ["add_own_flight", "16.5"],
     ["change_route", "16.6"],
     ["add_sight", "16.6"],
     ["remove_sight", "16.6"],
@@ -292,6 +296,9 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       close_go_on: { prices: "go_on" },
       guide: {},
       check_requirements: PEDIDO,
+      // Lo tuyo (16.5): el conductor no lo hace; espera tu botón, con lo que costaría.
+      add_own_lodging: { lodging: "Hotel Tres Estrellas Inventado", ceiling: 100 },
+      add_own_flight: { screenshot: 1 },
     };
     const gastan = ACCIONES.filter((a) => a.estado === "built" && a.gasta !== "never").map((a) => a.clave);
     assert.deepEqual(Object.keys(pedidos).sort(), [...gastan].sort(), "cada acción que gasta, probada");
@@ -314,6 +321,8 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       "day_message",
       "close",
       "check_requirements",
+      "add_own_lodging",
+      "add_own_flight",
     ]);
     // No se lanzó a nadie, ni se abrió ninguna investigación, ni hay consulta de los requisitos.
     await puerta.esperar();

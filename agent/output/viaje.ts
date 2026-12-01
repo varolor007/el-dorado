@@ -122,7 +122,16 @@ export type Alojamiento = {
   puntos?: number | null;
   /** Si una criba lo descarta para este viajero, por qué: la frase la monta la web. */
   descartado?: { clase: string; cosa: string; detalle: string } | null;
+  /**
+   * Si es uno que añadiste tú (16.5): cuándo, y lo que no cumple de lo que pediste, por claves (la frase la monta la
+   * web). A uno tuyo no se le aplican las cribas que lo habrían dejado fuera: se dice lo que no cumple.
+   */
+  tuyo?: { cuando: string; noCumple: NoCumple[] };
 };
+
+/** Lo que no cumple un alojamiento tuyo de lo que pediste: la clase, y lo que dice el dato (la frase, la web). */
+export const NO_CUMPLE = ["score", "reviews", "stars", "must", "max_price", "far", "serious_complaints"] as const;
+export type NoCumple = { que: (typeof NO_CUMPLE)[number]; detalle: string };
 
 /** En qué se llega: las clases de transporte que sabe decir la web. */
 export const TRANSPORTES = ["flight", "train", "bus", "car"] as const;
@@ -138,6 +147,21 @@ export type Transporte = {
   precio: Precio;
   /** Verdadero si el precio es de una búsqueda de hace días, y no de ahora. */
   guardado: boolean;
+  /** Si es un vuelo que buscaste tú y pasaste con su captura (16.5): cuándo la pasaste. Su precio, el de ella. */
+  tuyo?: { cuando: string };
+};
+
+/**
+ * La media de los días de alrededor (3.7), si las fechas del viaje no tienen precio de transporte guardado: una
+ * cuenta y no un precio. Por viajero y para todos, con los días de los que sale. No tiene enlace ni está en ningún
+ * total: se pide verificarla.
+ */
+export type MediaDelTransporte = {
+  porViajero: number;
+  total: number;
+  moneda: string;
+  dias: { sale: string; vuelve: string | null; porViajero: number }[];
+  visto: string;
 };
 
 export const MANERAS = ["cheapest", "best_value", "different"] as const;
@@ -509,6 +533,8 @@ export type Viaje = {
    * más barato de esos. Se ofrece: no está en ninguna manera ni en ningún total. Un viaje de antes no lo trae.
    */
   transporteAlLado?: Transporte;
+  /** La media de los días de alrededor, si las fechas no tienen precio guardado (3.7). Un viaje de antes no la trae. */
+  transporteMedia?: MediaDelTransporte;
   maneras: Manera[];
   palancas: Palanca[];
   avisos: string[];

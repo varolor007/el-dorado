@@ -102,6 +102,11 @@ export type FuenteAlojamiento = {
   precios(ids: string[], e: Estancia): Promise<Precio[]>;
   detalle(id: string): Promise<Detalle>;
   opiniones(id: string, cuantas: number): Promise<Opinion[]>;
+  /**
+   * Los alojamientos que se llaman así cerca de un punto, en un país (16.5): para encontrar uno que ha visto el
+   * viajero. Si la fuente no sabe buscar por nombre, no lo tiene.
+   */
+  porNombre?(nombre: string, cerca: { pais: string; lat: number; lon: number; radio: number }): Promise<Alojamiento[]>;
 };
 
 /** Un alojamiento visto por zona en otra fuente, con las ofertas de cada vendedor. */
@@ -146,6 +151,11 @@ export type Vuelo = Origen & {
   /** Verdadero si el precio es de una búsqueda anterior de otra persona, y no de ahora. */
   guardado: boolean;
   enlace: string | null;
+  /**
+   * Si es un vuelo que buscó el viajero y pasó con su captura (16.5): de qué captura y cuándo la pasó. Su precio es el
+   * que se leyó en ella, no el de ninguna fuente.
+   */
+  tuyo?: { captura: number; cuando: string };
 };
 
 export type DiaBarato = Origen & { dia: string; precio: number; moneda: string };
