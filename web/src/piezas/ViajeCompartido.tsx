@@ -19,6 +19,7 @@ import {
   trasladoDelDia,
 } from "../lib/bases.ts";
 import { andar, diaCorto, diaDeLaSemana, dinero, duracion, irEntre, noches, type Ir } from "../lib/formato.ts";
+import { vistaDelCompartido } from "../lib/lo_tuyo.ts";
 import type { Textos } from "../lib/textos.ts";
 import { foto, useAlto, useMovil, useTema } from "../lib/usar.ts";
 import { Hoja } from "./Hoja.tsx";
@@ -137,13 +138,12 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
   const tema = useTema();
   const movil = useMovil();
   const alto = useAlto();
-  const viaje: Viaje = c.viaje;
+  // El viaje con lo que eligió el dueño: su otro alojamiento y su otro billete, con su total, como lo ve él.
+  const { viaje, elegida } = useMemo(() => vistaDelCompartido(c), [c]);
   const [pestana, setPestana] = useState<Pestana>("days");
   const [dia, setDia] = useState<number | null>(null);
 
   const ritmo = c.elegido.ritmo ?? viaje.ritmo;
-  const elegida: Manera | undefined =
-    viaje.maneras.find((m) => m.id === (c.cerrado?.manera ?? c.elegido.manera ?? "best_value")) ?? viaje.maneras[0];
   const varias = esDeVariasBases(viaje);
   const cama = viaje.alojamientos.find((a) => a.id === (c.elegido.alojamiento ?? elegida?.alojamiento)) ?? null;
   const camas = useMemo(() => (varias ? alojamientosPorBase(viaje, elegida) : []), [viaje, varias, elegida]);

@@ -27,9 +27,8 @@ import { foto, type Reproductor } from "../lib/usar.ts";
 import { MeQuedo, Reservar } from "./Cerrar.tsx";
 import { cierranTusDias, masCercaDeCadaDia, noCabenTusDias, sitiosSinMirar } from "../../../agent/scripts/dia_a_dia.ts";
 import { cierraEnElViaje } from "../../../agent/scripts/capa_entradas.ts";
-import { conTuAlojamiento } from "../../../agent/scripts/alojamiento.ts";
 import { MarcaTuya } from "./LoTuyo.tsx";
-import { conTuTransporte } from "../../../agent/scripts/otro_transporte.ts";
+import { conLoTuyo as conLoTuyoDeLaCasa } from "../lib/lo_tuyo.ts";
 import { TuMensaje } from "./DiaADia.tsx";
 import { Alli, CosteDelTrayecto, diceSiReservar, ElPresupuesto, EntradaDeLaParada, FichaDeLaEntrada } from "./Alli.tsx";
 import { conTransporte, grupoDelViaje, presupuestoQueSeEnsena, type TusCambios } from "../lib/alli.ts";
@@ -513,31 +512,10 @@ export type DeViaje = Comun & {
 
 /**
  * El viaje con la manera elegida como se va a cerrar: con tu alojamiento, tu transporte y su total, sumados por el
- * código de la casa (`conTuAlojamiento` y `conTuTransporte`). Lo que no se puede sumar (de otra moneda, o que ya no
- * es del viaje) se queda como estaba. Un viaje cerrado se enseña como se cerró.
+ * código de la casa (`conLoTuyo`, el mismo que usa un viaje compartido). Un viaje cerrado se enseña como se cerró.
  */
-function conLoTuyo(x: DeViaje): Viaje {
-  const { viaje } = x;
-  // Con varias bases (15.7), tu alojamiento entra en la base que le toca y tu billete en su punta, con sus partes y su
-  // total contados otra vez; las demás bases y la otra punta se quedan como estaban.
-  if (viaje.cierre || (x.alojamiento == null && x.transporte == null)) return viaje;
-  const intenta = (m: Manera, f: (m: Manera) => Manera): Manera => {
-    try {
-      return f(m);
-    } catch {
-      return m;
-    }
-  };
-  const maneras = viaje.maneras.map((m) =>
-    m.id !== x.manera
-      ? m
-      : intenta(
-          intenta(m, (n) => conTuAlojamiento(viaje, n, x.alojamiento ?? null)),
-          (n) => conTuTransporte(viaje, n, x.transporte ?? null),
-        ),
-  );
-  return { ...viaje, maneras };
-}
+const conLoTuyo = (x: DeViaje): Viaje =>
+  conLoTuyoDeLaCasa(x.viaje, x.manera, x.alojamiento, x.transporte, Boolean(x.viaje.cierre));
 
 function FotoDeParada({ p, n }: { p: Parada; n: number | null }) {
   return (

@@ -34,6 +34,7 @@ import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
 import type { Elecciones } from "../../agent/scripts/elecciones.ts";
 import { repartirPorBases } from "../../web/src/lib/bases.ts";
 import { repartirElViaje } from "../../agent/scripts/ritmo_por_base.ts";
+import { conLoTuyo, vistaDelCompartido } from "../../web/src/lib/lo_tuyo.ts";
 import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
 import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
@@ -863,4 +864,33 @@ test("lo de la casa sale hoja a hoja: lo que no es una clave o un número no pas
     alojamientos: { "a-b1-1": "b1" },
     minutos: { "b1>b2": 75, "b2>b3": null },
   });
+});
+
+test("con varias bases, el compartido enseña el alojamiento y el billete que eligió el dueño, con su total", () => {
+  const v = viajeDeBasesInventado();
+  const elecciones: Elecciones = {
+    way: "cheapest",
+    lodging: "a-b2-2",
+    transport: null,
+    pace: null,
+    removed: [],
+    added: [],
+    moved: {},
+    tastes: null,
+  };
+  const c = fotoCompartida(v, elecciones, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  const delDueno = conLoTuyo(v, "cheapest", "a-b2-2", null, false).maneras.find((m) => m.id === "cheapest")!;
+  const original = v.maneras.find((m) => m.id === "cheapest")!;
+  assert.notEqual(delDueno.total, original.total);
+  const vista = vistaDelCompartido(c);
+  assert.equal(vista.elegida?.id, "cheapest");
+  assert.deepEqual(vista.elegida?.porBases, delDueno.porBases);
+  assert.equal(vista.elegida?.total, delDueno.total);
+  // Cerrado, se enseña como se cerró.
+  assert.equal(
+    vistaDelCompartido({ ...c, cerrado: { manera: "cheapest", total: 1, moneda: "EUR", cuando: "2027-01-01" } }).elegida
+      ?.total,
+    original.total,
+  );
 });
