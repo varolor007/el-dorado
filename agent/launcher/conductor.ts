@@ -19,8 +19,9 @@
 // con el mismo freno). Si falla o desobedece, el run se queda parado como estaba, con su acta.
 //
 // El cuaderno de arreglos (16.7): cuando una vuelta de más que pidió pasa todas sus puertas, `apuntarArreglos` guarda
-// en el cuaderno de ese asiento el rojo que era y su indicación, si pasan la puerta del cuaderno. Lo llama la casa al
-// acabar de llevar un run.
+// en el cuaderno de ese asiento las reglas de la lista de la casa que la puerta del cuaderno reconoce en los rojos que
+// eran. Ni su indicación ni el texto de los rojos se guardan: su indicación va al asiento en esa vuelta y nada más.
+// Lo llama la casa al acabar de llevar un run.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -36,7 +37,7 @@ import { EN_EL_DEL_CONDUCTOR, ROJOS_POR_ARREGLO, type AlCuaderno } from "../data
 import { PARADO } from "../data/pasos.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import { puertaConductor } from "../gates/puerta_conductor.ts";
-import { pegasDeLaIndicacion, rojoLimpio, vocabulario, type Vocabularios } from "../gates/puerta_cuaderno.ts";
+import { reglasDeLosRojos } from "../gates/puerta_cuaderno.ts";
 import {
   actaDe,
   ASIENTO_DEL_CONDUCTOR,
@@ -52,8 +53,7 @@ import {
   type ParadaDelActa,
 } from "./acta.ts";
 import { ordenDeApertura, recogerAsiento } from "./asiento.ts";
-import { loQueNoPuedeSalir } from "./consultado.ts";
-import { apuntarArreglo, contarNoGuardada, cuadernoParaElAsiento, mesaDe } from "./cuaderno.ts";
+import { apuntarArreglo, contarNoGuardada, contarSinRegla, cuadernoParaElAsiento, mesaDe } from "./cuaderno.ts";
 import { conSuLinea } from "./investigar.ts";
 import { guardarJson, viajeDelRun } from "./mesa.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
@@ -318,39 +318,6 @@ export async function conducir(run: string, o: AlConducir): Promise<boolean> {
   return aplicar(run, acabar("retry", [], { ...comun, hint: s.hint, vuelta_extra: extra }));
 }
 
-/** Las palabras de la casa: las de los contratos y las de las puertas. Se leen una vez. */
-let deLaCasa: Set<string> | null = null;
-function palabrasDeLaCasa(): Set<string> {
-  if (deLaCasa !== null) return deLaCasa;
-  const puertas = resolve(import.meta.dirname, "..", "gates");
-  const textos = [...archivos(CONTRATOS), ...archivos(puertas)]
-    .filter((a) => /\.(md|ts)$/.test(a))
-    .map((a) => readFileSync(a, "utf8"));
-  deLaCasa = vocabulario(textos);
-  return deLaCasa;
-}
-
-/** Lo que se sabe leer como texto de un puesto: lo demás (las fotos) no lleva palabras. */
-const DE_TEXTO = /\.(json|jsonl|md|txt|csv)$/i;
-
-/**
- * Las palabras del viaje que se vieron en una parada: todo lo que hay en los puestos de ese trabajo (su material y
- * lo que escribió en cada vuelta), en el del conductor que la miró, y lo que la casa entendió del viajero.
- */
-function palabrasDelViaje(run: string, c: DelConductor): Set<string> {
-  const base = baseDe(c.para.puesto);
-  const carpetas = puestosDe(run)
-    .filter((p) => baseDe(p.id) === base || p.id === c.puesto)
-    .map((p) => p.carpeta);
-  const textos = [
-    ...carpetas.flatMap((carpeta) => [...archivos(join(carpeta, "in")), ...archivos(join(carpeta, "out"))]),
-    join(run, "entendido.json"),
-  ]
-    .filter((a) => DE_TEXTO.test(a) && existsSync(a))
-    .map((a) => readFileSync(a, "utf8"));
-  return vocabulario(textos);
-}
-
 /** Lo que pasa con el arreglo de una llamada, si ya se sabe: si no se ha juzgado su vuelta, todavía nada. */
 function alCuadernoDe(run: string, c: DelConductor, ahora: Date): AlCuaderno | null {
   const extra = c.vuelta_extra as string;
@@ -364,32 +331,26 @@ function alCuadernoDe(run: string, c: DelConductor, ahora: Date): AlCuaderno | n
   if (c.para.clase !== "seat_kept_failing") return "not_from_a_gate";
   const mesa = mesaDe(run);
   if (mesa === null) return "no_table";
-  const vocabularios: Vocabularios = { casa: palabrasDeLaCasa(), viaje: palabrasDelViaje(run, c) };
-  if (pegasDeLaIndicacion(c.hint, vocabularios).length > 0 || loQueNoPuedeSalir([c.hint]) !== null) {
-    contarNoGuardada(mesa, c.para.asiento, "hint_refused");
-    return "hint_refused";
-  }
-  const limpios: Rojo[] = [];
-  for (const rojo of veredictoDe(run, c.para.puesto)?.rojos ?? []) {
-    const limpio = rojoLimpio(rojo, vocabularios);
-    if (limpio !== null && !limpios.some((x) => x.donde === limpio.donde && x.que === limpio.que)) limpios.push(limpio);
-  }
-  if (limpios.length === 0) {
-    contarNoGuardada(mesa, c.para.asiento, "red_refused");
-    return "red_refused";
-  }
+  // De los rojos que arregló, solo la regla de la lista que reconoce la puerta del cuaderno. Su texto no se guarda.
+  const { reglas, sinRegla } = reglasDeLosRojos(veredictoDe(run, c.para.puesto)?.rojos ?? []);
   const delViaje = viajeDelRun(run);
-  const origen = { viaje: delViaje?.viaje.ficha.id ?? "unknown", run: delViaje?.n ?? 0, puesto: extra };
-  for (const rojo of limpios.slice(0, ROJOS_POR_ARREGLO))
-    apuntarArreglo(mesa, c.para.asiento, rojo, c.hint.trim(), origen, ahora);
+  const viaje = delViaje?.viaje.ficha.id ?? "unknown";
+  const n = delViaje?.n ?? 0;
+  contarSinRegla(mesa, c.para.asiento, sinRegla, { viaje, run: n, puesto: c.para.puesto });
+  if (reglas.length === 0) {
+    contarNoGuardada(mesa, c.para.asiento, "rule_not_in_list");
+    return "rule_not_in_list";
+  }
+  for (const regla of reglas.slice(0, ROJOS_POR_ARREGLO))
+    apuntarArreglo(mesa, c.para.asiento, regla.id, { viaje, run: n, puesto: extra }, ahora);
   return "saved";
 }
 
 /**
  * Lleva al cuaderno de arreglos lo que arregló el conductor en este run (16.7): cada vuelta de más que pidió y ya se
- * juzgó, una vez. Solo se guarda la que pasó todas sus puertas, de una parada de rojos de una puerta, y con lo que
- * pasa la puerta del cuaderno. Lo que pasó con cada una queda en su llamada, en `al_cuaderno`. Se puede llamar las
- * veces que haga falta.
+ * juzgó, una vez. Solo se guarda la que pasó todas sus puertas, de una parada de rojos de una puerta, y solo las
+ * reglas de la lista de la casa que la puerta del cuaderno reconoce en esos rojos. Lo que pasó con cada una queda en
+ * su llamada, en `al_cuaderno`. Se puede llamar las veces que haga falta.
  */
 export function apuntarArreglos(run: string, ahora: Date = new Date()): void {
   for (const c of conductoresDe(run)) {

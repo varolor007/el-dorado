@@ -7,7 +7,7 @@
    whether the same red comes back from pass to pass or a fix of one red brought another.
 3. **Read the contract of that seat.** In `in/seat-contract/`, find the rule or the field each red is about. Note
    whether the seat could have known, from its contract, how to do it right. If `in/seat-fixes.json` is there, look
-   for the same red: a hint that worked before is a good start, if it fits this red.
+   for the rule of the same red: the house hint for it is a good start, if it fits this red.
 4. **Decide what kind of red it is.**
    - **Form**: the work was there, but written the wrong way (a missing extension in a source, a field outside its
      list, a note split in a way the house cannot read, a delivery that was not handed in). It has a clear fix that

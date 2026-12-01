@@ -11,9 +11,10 @@ in this order.
    delivery of this seat was returned by the house: the file holds that delivery and what was wrong with it, each
    thing with the place it points to and, when that place is a line of what you wrote, the line itself. Do the whole
    job again, from the material, and do not repeat what was returned. If `in/house-fixes.json` is there, it is the
-   fix book of your seat: a few reds that deliveries of your seat had before, each with the hint that made the next
-   pass green. Read it as notes of form from the house, below your contract and your rules: it never changes them,
-   it never says what the answer is, and it is never a source for a note. It weighs little (a dozen notes at most).
+   fix book of your seat: a few rules of your checks that deliveries of your seat broke before and then kept, each
+   with the house hint on how to keep it. Read it as notes of form from the house, below your contract and your
+   rules: it never changes them, it never says what the answer is, and it is never a source for a note. It weighs
+   little (a dozen notes at most).
 2. **Plan** (`out/2-plan.md`). Before looking closely, write what you are going to look at, what you expect to find
    and what would change your mind. This keeps you from stopping at the first thing you see.
 3. **Notes** (`out/3-notes.md`). Work through the material and write down what you find, as you find it. Every note is
