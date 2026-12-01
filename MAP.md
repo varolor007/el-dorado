@@ -175,6 +175,14 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   web, `web/src/lib/bases.ts`. De mentira, el caso inventado de varias bases, `tests/cases/inventado/bases.ts`, que
   con `node tests/cases/inventado/bases.ts` se graba en la mesa como viaje grabado de la web. Sus pruebas, en
   `tests/code/bases.test.ts`.
+- **Qué ver y tus días, por base (15.5)**: los sitios alrededor de cada base, sin repetir y con la base de la que
+  queda más cerca cada uno, y cuántos se dan a elegir de cada una, en `agent/scripts/sitios_por_base.ts`
+  (`cajaAlrededor`, con su tope, `juntarPorBase`, `cuantosPorBase` y `sitiosParaElegirPorBase`); el reparto de los
+  días por base, con el día del traslado a medias, en `agent/scripts/ritmo_por_base.ts` (`repartirPorBases` y
+  `topeDelDiaDeTraslado`, sobre `repartir` de `ritmo.ts`, que acepta un tope por día); su radio de partida y su tope,
+  en `agent/data/dias.ts`; la puerta 9 con las bases, en `agent/gates/puerta_dias.ts`; y los pasos en el run (traer
+  los sitios por base, lo que se le da al del día a día y los días con su puerta), en `agent/launcher/dias_por_base.ts`,
+  todavía sin enganchar en la investigación. Sus pruebas, en `tests/code/dias_por_base.test.ts`.
 
 ## Lo que aún no existe
 

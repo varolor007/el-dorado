@@ -56,3 +56,15 @@ export const DEMASIADO_LEJOS = 0.5;
  * cierra los días en los que cabría (lo dicen sus entradas, 14.4).
  */
 export const MOTIVOS_DE_FUERA = ["removed", "far", "full", "closed"] as const;
+
+/**
+ * Los viajes de varias bases (15.5): alrededor de cada base se piden sus sitios en este radio, en metros, desde su
+ * centro y desde el borde de cada una de sus zonas: lo que se alcanza en una excursión de un día. De partida, del PM.
+ */
+export const ALREDEDOR_DE_UNA_BASE = 30_000;
+
+/**
+ * Y nunca más lejos que esto del centro de la base, en metros, por grandes que sean sus zonas: lo que se pide a los
+ * datos abiertos tiene tope. Una caja de este lado cabe en un solo trozo de los que se piden de una vez.
+ */
+export const ALREDEDOR_COMO_MUCHO = 60_000;

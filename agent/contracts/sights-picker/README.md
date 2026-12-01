@@ -8,11 +8,14 @@ traveller's pace, and it can do that again whenever the traveller changes the pa
 
 - `trip.json`: what the traveller asked for. What they are looking for, their pace, who travels, their tastes and
   limits with their own words, and `language`: the language they read.
-- `route.json`: where they sleep. The bases with their nights and the zones around them.
+- `route.json`: where they sleep. The bases with their nights and the zones around them. When the trip has several
+  bases, each base also has its `days` (the dates that belong to it) and `transfer_day`: the day they arrive from the
+  previous base, which is half a day shorter. The first base has none.
 - `days.json`: the dates, worked out by the house: the nights of the trip and each day with its weekday.
 - `sights.json`: what open data knows about the destination. Each place with its `id`, its name, its kind, its
   position, how much is written about it (`popularity`) and `about`: a short description and the first sentences of
-  its encyclopedia article, when it has one. The list is ordered by popularity and it is cut.
+  its encyclopedia article, when it has one. The list is ordered by popularity and it is cut. When the trip has
+  several bases, each place also has `base`: the base it is closest to. The house only puts it on that base's days.
 - `warnings.json`: what is known about those dates. It may be an empty list.
 - `message.json`, only when the traveller asks for a change in their own words, on a trip they already have. It
   holds what they said (`said`), the day they had open (`open_day`, from 1, or null), their days as they stand now
