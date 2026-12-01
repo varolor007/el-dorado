@@ -57,7 +57,8 @@ export function runDe(puesto: Pick<Puesto, "carpeta">): string | null {
 /**
  * Monta el puesto `id` de un asiento dentro de la carpeta de un run y lo sella. Un puesto se monta una sola vez. Si
  * el run cuelga de una mesa y ese asiento tiene algo en su cuaderno de arreglos (16.7), va en su material como
- * `house-fixes.json`, como está hoy: el de un puesto anterior que se copie con su material no cuenta.
+ * `house-fixes.json`, como está hoy: las reglas de la lista de la casa que se le arreglaron, cada una con la
+ * indicación de la casa. El de un puesto anterior que se copie con su material no cuenta.
  */
 export function montarPuesto(run: string, id: string, asiento: string, piezas: Pieza[], o: Opciones = {}): Puesto {
   const contratos = o.contratos ?? CONTRATOS;

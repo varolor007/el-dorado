@@ -19,8 +19,9 @@ yourself.
   (`donde`), what was wrong (`que`) and, when it points to a line of what that seat wrote, the line (`linea`).
 - `seat-contract/`: the contract of that seat, as it read it: what it receives, its guide, its rules and its
   delivery.
-- `seat-fixes.json`, only if there is one: the fix book of that seat. Reds its deliveries had before, each with the
-  hint that made the next pass green, and how many times. The seat receives the same file as `house-fixes.json`.
+- `seat-fixes.json`, only if there is one: the fix book of that seat. Rules of its checks that its deliveries broke
+  before and then kept, each with the house hint on how to keep it, and how many times. The seat receives the same
+  file as `house-fixes.json`.
 
 ## What you do not see, and why
 
