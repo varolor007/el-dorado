@@ -993,6 +993,32 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   y el número de medio día de traslado lo pone el 15.2 en datos. Del PM: cuántos minutos son medio día, y el nombre de
   la base.
 
+- **La revisión del bloque 17, hecha; sus arreglos, en obra** (1-dic): tres adversarios, ningún bloqueante. Los
+  arreglos, en tres sesiones de obra: la casa de los motores, su web y el conductor. Decidido con lo más prudente, a la
+  vista del PM: el conductor solo da el nombre del sitio, y el sitio de verdad lo pone el buscador de lugares y lo
+  confirma el viajero; la casa dará dos números antes de un botón, lo que suele costar y lo más que puede costar; la
+  caja del sitio lleva tope en los tres motores y en lo entendido de un viaje, por cuántos trozos pediría a los datos
+  abiertos; los gustos del alojamiento dejan de contar para pasar lo mirado a un viaje (solo se reusa a quien vuelve a
+  salir finalista), y la web intenta llevarlos al viaje; en la espera de «solo qué ver», el carrusel de sitios. Del
+  PM: si el tope de diez consultas al día es por motor, como está, o por cuenta; qué número enseña el botón; si la
+  espera de los papeles y de dónde dormir lleva carrusel, que pide traer sitios solo para eso; que de las actividades
+  solo pasen las entradas; que el nombre del sitio no cuente; y los números de partida de los motores.
+
+- **Llegar y volver (15.3), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión, a la vista del
+  PM: como mucho tres pares de aeropuertos por punta, con su día y los de alrededor, uno por punta para la ruta al
+  revés y uno para la ida y vuelta (hasta quince peticiones a lo guardado, frente a doce de un viaje de una base); el
+  billete de cada punta es el más barato por viajero de su día; si dijiste a qué aeropuerto llegas, se llega por ese;
+  una ida y vuelta al aeropuerto compartido vale si cuesta lo mismo o menos que las dos idas; las palancas solo cuentan
+  billetes, y lo que no cuentan (las noches con otras fechas, los traslados en el otro sentido, ir de otro aeropuerto a
+  la base) se dice aparte. Del PM: esos números, y si la ida y vuelta gana solo por precio.
+
+- **Dónde dormir, por base (15.4), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión, a la
+  vista del PM: cuando no caben dos mirados por base, primero uno por base, el mejor por lo que cuesta, y los que
+  queden van a las bases con más noches; con más de diez bases, las de menos noches se quedan sin mirar, y se dice; si
+  el más barato es también el mejor, el segundo es el siguiente mejor; un viaje de una base se sigue mirando como hoy,
+  con cinco; un alojamiento no sale en dos bases; y una base sin cama, o con su puerta 4 en rojo, para el viaje. Del
+  PM: ese reparto, y si un viaje de una base pasa también a dos mirados.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

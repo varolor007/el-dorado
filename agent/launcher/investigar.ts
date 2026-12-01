@@ -456,7 +456,7 @@ async function buscar(run: string, viaje: Entendido, f: Fuentes): Promise<Rojo[]
 }
 
 /** Por qué una búsqueda no deja a nadie: no hay nada, nada pasa los mínimos o nada tiene precio para ese grupo. */
-function sinAlojamiento(b: Busqueda): string {
+export function sinAlojamiento(b: Busqueda): string {
   if (b.devueltos === 0) return "la fuente no tiene ningún alojamiento en las zonas de la ruta";
   if (b.dentro.length === 0)
     return `de ${b.devueltos} alojamientos, ninguno llega a los mínimos, ni bajándolos hasta el último escalón`;

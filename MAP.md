@@ -175,6 +175,18 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   web, `web/src/lib/bases.ts`. De mentira, el caso inventado de varias bases, `tests/cases/inventado/bases.ts`, que
   con `node tests/cases/inventado/bases.ts` se graba en la mesa como viaje grabado de la web. Sus pruebas, en
   `tests/code/bases.test.ts`.
+- **Llegar y volver (15.3)**: en `agent/scripts/llegar_y_volver.ts`, la búsqueda de las dos puntas con dos vuelos de
+  ida (`buscarLlegarYVolver`, sobre lo de `transporte.ts`, con su media de alrededor y su enlace para verificar), la
+  ida y vuelta si la primera y la última base comparten aeropuerto, los billetes que entran en el viaje
+  (`billetesDe`, `conLlegarYVolver`) y las dos palancas, entrar por un sitio y salir por otro y cambiar el orden de la
+  ruta (`palancasDeLlegarYVolver`, y como fila de la tabla, `filaDePalanca`). En el run,
+  `agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun`, que guarda `llegar_y_volver.json`, y
+  `llegarYVolverDe`). Sus números, en `agent/data/bases.ts`. Sus pruebas, en `tests/code/llegar_y_volver.test.ts`.
+- **Dónde dormir, por base (15.4)**: la búsqueda de cada base, con sus fechas, sus zonas y su puerta 4, lo que deja en
+  el run (`dormir_por_base.json` y `mirados_por_base.json`) y preparar al que mira solo a los que caben en los topes,
+  en `agent/launcher/dormir_por_base.ts` (con su receta en la cabecera); las cuentas (quién se mira, la nota de la zona
+  con las paradas de cada base y juntar las búsquedas en una), en `agent/scripts/dormir_por_base.ts`. Todavía fuera
+  del recorrido de la investigación: lo engancha el 15.6. Sus pruebas, en `tests/code/dormir_por_base.test.ts`.
 
 ## Lo que aún no existe
 
