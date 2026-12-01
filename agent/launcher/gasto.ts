@@ -15,7 +15,7 @@ import { hayContrato } from "./capas.ts";
 import { REHECHO } from "../data/momentos.ts";
 import { viajesDe, type ViajeEnLaMesa } from "./mesa.ts";
 import { gastoDelChat } from "./chat.ts";
-import { gastoDeLasConsultas } from "./motor.ts";
+import { carpetaDeUnaConsulta, gastoDeLasConsultas, numerosDe } from "./motor.ts";
 import { construidos } from "./motores.ts";
 import { gastoDe, trabajosDe } from "./trabajos.ts";
 
@@ -197,6 +197,51 @@ export function gastoPorAsiento(
   }
   const estimado: Record<string, { usd: number; de: number }> = Object.fromEntries(
     [...sumas].map(([asiento, usds]) => [
+      asiento,
+      { usd: usds.reduce((s, x) => s + x, 0) / usds.length, de: usds.length },
+    ]),
+  );
+  for (const paso of CAPAS_DE_IA) {
+    const asiento = PASOS.find((p) => p.id === paso)?.quien;
+    if (asiento !== undefined && estimado[asiento] === undefined && !hayContrato(asiento, contratos))
+      estimado[asiento] = { usd: 0, de: 0 };
+  }
+  return estimado;
+}
+
+/**
+ * Lo que costó de media una llamada de cada asiento en esa cuenta (17.1): cada trabajo del que se sabe lo que gastó,
+ * en sus viajes y en sus consultas sueltas. Es con lo que un motor suelto dice lo que costaría una consulta, por las
+ * llamadas que hace a cada asiento (`loQueCostaria`, en `motor.ts`): el que mira hasta cinco alojamientos, el de las
+ * entradas por tandas. Un asiento que no ha trabajado nunca en esa cuenta no sale: de él no se sabe. Uno de las capas
+ * del destino que aún no tiene contrato no se lanza: no cuesta.
+ */
+export function gastoPorLlamada(
+  dueno: string,
+  mesa: string,
+  contratos?: string,
+): Record<string, { usd: number; de: number }> {
+  const llamadas = new Map<string, number[]>();
+  const contar = (carpeta: string): void => {
+    for (const t of trabajosDe(carpeta)) {
+      // Lo de uno cortado es lo contado hasta el corte, no una llamada entera.
+      if (t.estado === "queued" || t.estado === "working" || t.gasto === null || t.gasto.cortado === true) continue;
+      llamadas.set(t.asiento, [...(llamadas.get(t.asiento) ?? []), t.gasto.usd]);
+    }
+  };
+  for (const ficha of viajesDe(dueno, mesa))
+    for (const r of ficha.runs) contar(join(resolve(mesa), "viajes", ficha.id, "runs", String(r.n)));
+  for (const motor of construidos()) {
+    let numeros: number[] = [];
+    try {
+      numeros = numerosDe(mesa, dueno, motor.datos);
+    } catch {
+      // Un dueño que no cabe en una ruta del disco no tiene consultas.
+    }
+    for (const n of numeros) contar(carpetaDeUnaConsulta(mesa, dueno, motor.datos, n));
+  }
+  const estimado: Record<string, { usd: number; de: number }> = Object.fromEntries(
+    [...llamadas].map(([asiento, usds]) => [
       asiento,
       { usd: usds.reduce((s, x) => s + x, 0) / usds.length, de: usds.length },
     ]),

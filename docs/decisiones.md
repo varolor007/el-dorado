@@ -975,6 +975,16 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   que suele costar no cuenta las consultas sueltas; y con una ciudad grande se pide precio a cientos a la vez. Del PM:
   si los gustos cuentan para pasar a un viaje.
 
+- **El motor de las actividades (17.4), junto, y lo común de los motores, con una sola manera** (1-dic). Lo que
+  decidieron sus sesiones, a la vista del PM: al viaje que pide lo mismo pasan las entradas ya miradas, durante siete
+  días, y qué ver se elige otra vez; el sitio de una consulta es su país y su centro a menos de 1 km, y su nombre no
+  cuenta, porque cambia con el idioma; los requisitos siguen con su sitio por países y su grupo por pasaporte y edad;
+  un motor usa las fuentes de una sola manera, con sus veces contadas, y si no contestan se para sin guardar lo que
+  dijo la fuente; lo que costaría una consulta es lo más que puede costar, con la media de lo que costó cada llamada;
+  y el precio del alojamiento suelto se pide a cien como mucho, los más opinados, y se dice a cuántos no. Con esto el
+  bloque 17 está construido, y lo miran sus tres adversarios. Del PM, sin tocar: si los gustos del alojamiento cuentan
+  para pasar a un viaje.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

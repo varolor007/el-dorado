@@ -220,6 +220,33 @@ export function entradasDeAntes(desde: string | null, ahora: Entendido): Entrada
 }
 
 /**
+ * Lo que deja en un run una consulta suelta de las actividades (17.4) que pedía lo mismo que su viaje (el mismo sitio,
+ * las mismas fechas, lo mismo que busca, el mismo grupo y el mismo idioma): las entradas que miró de verdad, por sitio.
+ * Lo escribe el motor de las actividades al empezar el viaje (`alViaje`, en `actividades.ts`).
+ */
+export const ENTRADAS_DE_UNA_CONSULTA = "entradas_de_una_consulta.json";
+
+/**
+ * Las entradas que trae al run una consulta suelta de las actividades: solo las que se miraron de verdad. Valen por
+ * sitio, como en un run que rehace otro (14.7): lo que cuesta y cuándo abre un sitio en unas fechas no depende de la
+ * ruta ni de los demás sitios elegidos. Sin ellas, null.
+ */
+export function entradasDeUnaConsulta(run: string): EntradaDeUnSitio[] | null {
+  const ruta = join(run, ENTRADAS_DE_UNA_CONSULTA);
+  if (!existsSync(ruta)) return null;
+  try {
+    const { sitios } = JSON.parse(readFileSync(ruta, "utf8")) as { sitios?: unknown };
+    if (!Array.isArray(sitios)) return null;
+    const miradas = (sitios as EntradaDeUnSitio[]).filter(
+      (e) => typeof e === "object" && e !== null && typeof e.parada === "string" && e.mirado === true,
+    );
+    return miradas.length > 0 ? miradas : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * El de las entradas en un run que se queda con las de antes (14.7): solo se miran los sitios pedidos (`m.elegidos`,
  * los de tu botón); los demás van como estaban, y los que no estaban, con lo que dicen los datos abiertos y dicho que
  * los añadiste tú. Si los pedidos no se pudieron mirar, van igual, con su porqué: la capa no falta por ello.

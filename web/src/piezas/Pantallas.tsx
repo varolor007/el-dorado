@@ -399,7 +399,7 @@ export function EnVivo({ t, idioma, viaje, r }: Comun & { viaje: Viaje; r: Repro
 
 export type Pestana = "days" | "stay" | "money" | "there" | "notes" | "book";
 
-type DeViaje = Comun & {
+export type DeViaje = Comun & {
   viaje: Viaje;
   reparto: Reparto;
   pestana: Pestana;
@@ -473,7 +473,8 @@ function FotoDeParada({ p, n }: { p: Parada; n: number | null }) {
   );
 }
 
-function Dias(x: DeViaje) {
+/** Tus días: el mando de los días y del ritmo, cada día con sus paradas y lo que queda fuera. También en 17.4. */
+export function Dias(x: DeViaje) {
   const { t, idioma, viaje, reparto } = x;
   const deParada = new Map(viaje.paradas.map((p) => [p.id, p]));
   const abierto = x.dia === null ? null : (reparto.dias[x.dia] ?? null);

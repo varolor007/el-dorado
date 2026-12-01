@@ -8,16 +8,22 @@ Al día el 1-dic-2026. Lo que hace falta para seguir sin la conversación de ant
 todavía con IA de verdad ni está en el servidor del PM. Lo siguiente es la tanda 9, los motores sueltos (bloque 17). El
 estado, punto a punto, en [plan.md](plan.md), en su «Estamos aquí».
 
-**La tanda 9, los motores sueltos, en marcha (1-dic).** Hechos y juntos su suelo (17.1) y el motor de los requisitos con
-su pantalla (17.2): lo común, en `agent/launcher/motor.ts` (con su receta en la cabecera) y `motores.ts`, y en la web
-`web/src/piezas/MotorSuelto.tsx`, `web/src/lib/motores.ts` y `usarMotores.ts`; los requisitos, en
-`agent/launcher/requisitos.ts` y `web/src/piezas/LosRequisitos.tsx`; sus pruebas, en `tests/code/motores.test.ts`. La
-batería, en 1.188. Junto también el del alojamiento (17.3): `agent/launcher/alojamiento_suelto.ts`,
-`agent/output/alojamiento_suelto.ts` y, en la web, `web/src/piezas/DondeDormir.tsx`; sus pruebas, en
-`tests/code/motor_alojamiento.test.ts`; la batería, en 1.199. En obra, el de las actividades (17.4, rama
-`claude/eldorado-17-4-actividades`). Para sus adversarios: `MotorSuelto.sigue` no recibe las fuentes, y el alojamiento
-lo salvó con `ANTES_DE_LLEVAR` en `motores.ts` y tres líneas en la puerta; lo que suele costar no cuenta las consultas
-sueltas. Después: sus tres adversarios, y la tanda 10, los viajes de varias bases (bloque 15).
+**La tanda 9, los motores sueltos, construida (1-dic); la miran sus tres adversarios.** Hechos y juntos los cuatro
+puntos del bloque 17, con la batería en 1.215. Lo común (17.1), en `agent/launcher/motor.ts` (con su receta en la
+cabecera) y `motores.ts`, y en la web `web/src/piezas/MotorSuelto.tsx`, `web/src/lib/motores.ts` y `usarMotores.ts`;
+sus pruebas, en `tests/code/motores.test.ts`. Los requisitos (17.2), en `agent/launcher/requisitos.ts` y
+`web/src/piezas/LosRequisitos.tsx`. El alojamiento (17.3), en `agent/launcher/alojamiento_suelto.ts`,
+`agent/output/alojamiento_suelto.ts` y `web/src/piezas/DondeDormir.tsx`; sus pruebas, en
+`tests/code/motor_alojamiento.test.ts`. Las actividades (17.4), en `agent/launcher/actividades.ts`,
+`web/src/piezas/LasActividades.tsx` y `web/src/lib/actividades.ts`; sus pruebas, en `tests/code/actividades.test.ts`.
+Al juntar el alojamiento con las actividades, lo común ganó una sola manera de usar las fuentes
+(`conLasFuentes: { traer, veces }`), los puestos a la vez (`aLaVez`), lo que costaría con las consultas sueltas
+(`gastoPorLlamada`, en `gasto.ts`) y las tres funciones de pedir lo mismo (`mismoSitio`, `mismasFechas`,
+`mismoGrupo`); y el precio del alojamiento suelto se pide a cien como mucho (`ALOJAMIENTO_SUELTO.precios`). Sabido:
+«suele costar» enseña lo más que puede costar; las tandas de entradas a la vez no se ven con el caso inventado; el
+alojamiento mira de uno en uno. Del PM: si los gustos del alojamiento cuentan para pasar a un viaje. Lo siguiente: sus
+tres adversarios (sobre `git diff 627ac92..HEAD`), sus arreglos y su informe en `revisiones/bloque-17.md`; y la tanda
+10, los viajes de varias bases (bloque 15), con su suelo primero (15.1).
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con

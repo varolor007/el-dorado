@@ -1103,25 +1103,65 @@ export const ACCIONES: readonly Accion[] = [
     estado: "built",
     ruta: "GET /alojamiento/<n>",
   },
+  // ---------- el motor de las actividades, suelto (17.4)
   {
     clave: "find_activities",
-    que: "Find what to do somewhere on some dates: the sights, the ones picked and their tickets, without a whole trip",
+    que: "What to see somewhere on some dates, without a whole trip: the sights worth it, their tickets, the days",
     necesita: "account",
     pide: [
-      { campo: "where", forma: "object", obligatorio: true, que: "A point and a radius, or an area" },
-      { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }" },
-      { campo: "looking_for", forma: "list", de: "text", obligatorio: true, que: "What the traveller looks for" },
+      { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }, as YYYY-MM-DD" },
+      {
+        campo: "travellers",
+        forma: "object",
+        obligatorio: true,
+        que: "{ adults, children }: how many adults, and the age of each child, for the ticket prices",
+      },
+      {
+        campo: "looking_for",
+        forma: "list",
+        de: "text",
+        obligatorio: true,
+        que: "What the traveller looks for, in their words; may be empty",
+      },
+      { campo: "pace", forma: "text", obligatorio: true, que: "calm, normal or full" },
+      { campo: "language", forma: "text", obligatorio: true, que: "The traveller's language, two letters" },
+      { campo: "currency", forma: "text", obligatorio: true, que: "The currency they see prices in, three letters" },
+      {
+        campo: "trip",
+        forma: "text",
+        obligatorio: false,
+        nulo: true,
+        que: "The id of one of the traveller's trips: the place is its destination, taken by the house",
+      },
+      LUGAR,
       TECHO,
     ],
     comprueba: ["ai", "ceiling", "your_button", "daily_cap", "fields"],
     gasta: "always",
     coste: "seat:sights-picker",
-    deja: "The sights found, the ones picked and their tickets",
+    deja:
+      "A search of what to see running, kept with the account; its number. Its choice passes gate 9 and its " +
+      "tickets gate 13",
     lee: false,
     cambia: true,
     motor: "activities",
-    estado: "to_build",
-    punto: "17.4",
+    estado: "built",
+    ruta: "POST /actividades",
+  },
+  {
+    clave: "activities_state",
+    que: "How a search of what to see is: working, or its days with each stop, its ticket and its opening hours",
+    necesita: "account",
+    pide: [{ campo: "n", forma: "integer", obligatorio: true, que: "The number of the search" }],
+    comprueba: ["owner", "fields"],
+    gasta: "never",
+    coste: null,
+    deja: "The search: what was asked, its state and its days",
+    lee: true,
+    cambia: false,
+    motor: "activities",
+    estado: "built",
+    ruta: "GET /actividades/<n>",
   },
 ];
 
@@ -1138,10 +1178,11 @@ export const REQUISITOS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7, viajeros
 
 /**
  * Los topes del motor del alojamiento, de partida (el PM, 1-dic): cuántas búsquedas por cuenta en unas horas, y
- * cuántos días vale una para pasar a un viaje (los precios cambian); y el radio con que se busca alrededor de un punto
- * si no se dice otro, el mismo que en un viaje.
+ * cuántos días vale una para pasar a un viaje (los precios cambian); el radio con que se busca alrededor de un punto
+ * si no se dice otro, el mismo que en un viaje; y a cuántos se pide precio como mucho, los mismos que en el primer
+ * vistazo (`PRECIOS_DEL_VISTAZO`): con una ciudad grande, pasan el primer escalón cientos.
  */
-export const ALOJAMIENTO_SUELTO = { deUnaCuenta: 10, horas: 24, diasQueVale: 2, radioDePartida: 1500 };
+export const ALOJAMIENTO_SUELTO = { deUnaCuenta: 10, horas: 24, diasQueVale: 2, radioDePartida: 1500, precios: 100 };
 
 /**
  * La forma común de un motor suelto (17.1), en datos. Lo que hace cada uno está en su archivo de la casa, y lo común
@@ -1202,11 +1243,10 @@ export const MOTORES: readonly Motor[] = [
   {
     clave: "activities",
     que: "What to do somewhere on some dates: the sights, the ones picked and their tickets",
-    pide: ["where", "dates", "looking_for"],
+    pide: ["place", "dates", "travellers", "looking_for", "pace"],
     asientos: ["sights-picker", "tickets"],
-    acciones: ["find_activities"],
-    estado: "to_build",
-    punto: "17.4",
+    acciones: ["find_activities", "activities_state"],
+    estado: "built",
     carpeta: "actividades",
     pantalla: "activities_search",
     deja: "activities",

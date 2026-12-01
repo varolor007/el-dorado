@@ -8,17 +8,33 @@
 // la web: su dirección, su clave de pantalla y lo que se le pide a la casa.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { VARIABLE_DE_LOS_LANZAMIENTOS } from "../../agent/data/pasos.ts";
+import { MOTOR_DEL_ALOJAMIENTO } from "../../agent/launcher/alojamiento_suelto.ts";
+import type { Fuentes } from "../../agent/launcher/investigar.ts";
+import type { Entendido } from "../../agent/scripts/formas.ts";
 import { ACCIONES, accionDe, CLAVES_DE_MOTOR, MOTORES, REQUISITOS } from "../../agent/data/acciones.ts";
 import { PANTALLAS_DEL_CHAT } from "../../agent/data/chat.ts";
 import { paraElConductor, type Hecho, type Quien } from "../../agent/launcher/acciones.ts";
 import { sesionDe, type Cuenta } from "../../agent/launcher/cuentas.ts";
-import { leerViaje } from "../../agent/launcher/mesa.ts";
-import { consultaDeCara, lugarQueVale } from "../../agent/launcher/motor.ts";
+import { darElAdelante } from "../../agent/launcher/casa.ts";
+import { gastoPorLlamada } from "../../agent/launcher/gasto.ts";
+import { guardarJson, leerViaje } from "../../agent/launcher/mesa.ts";
+import { montarPuesto } from "../../agent/launcher/puesto.ts";
+import {
+  carpetaDeUnaConsulta,
+  consultaDeCara,
+  llevarConsulta,
+  loQueCostaria,
+  lugarQueVale,
+  MISMO_SITIO,
+  type MotorSuelto,
+  type Paso,
+} from "../../agent/launcher/motor.ts";
 import { MOTORES_SUELTOS, construidos } from "../../agent/launcher/motores.ts";
 import { PAPELES } from "../../agent/launcher/papeles.ts";
 import { CABECERA_DE_LA_SESION, puertaALaWeb, type Puerta } from "../../agent/launcher/puerta_a_la_web.ts";
@@ -28,13 +44,18 @@ import {
   MOTOR_DE_LOS_REQUISITOS,
   pedirRequisitos,
 } from "../../agent/launcher/requisitos.ts";
-import { cerrarLoCortadoDeLaMesa } from "../../agent/launcher/trabajos.ts";
+import { acaboSinEntregar, cerrarLoCortadoDeLaMesa } from "../../agent/launcher/trabajos.ts";
 import { respuestasDe } from "../../agent/scripts/empezar.ts";
-import { fuentesInventadas, lanzadorDeMentira, leerJson } from "../cases/inventado/asientos.ts";
+import { fuentesInventadas, GASTO, lanzadorDeMentira, leerJson } from "../cases/inventado/asientos.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
 import { ESTANCIA } from "../cases/inventado/inventado.ts";
 import { dondeSeVe, loHabladoQueVale, pantallaDelPlan } from "../../web/src/lib/chat.ts";
-import { consultaQueVale, dondeSeVeLaConsulta, MOTORES_DE_LA_WEB } from "../../web/src/lib/motores.ts";
+import {
+  consultaQueVale,
+  dondeSeVeLaConsulta,
+  loQueCostariaUnaConsulta,
+  MOTORES_DE_LA_WEB,
+} from "../../web/src/lib/motores.ts";
 import { pedidoDeLosRequisitos, respuestasDeLaConsulta, SIN_SITIO } from "../../web/src/lib/requisitos.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
 
@@ -193,6 +214,221 @@ test("el sitio del mapa se mira: su forma o nada, y ningún campo de más", () =
     assert.throws(() => lugarQueVale(malo), /bad_place/, JSON.stringify(malo));
 });
 
+// ---------- 1 bis. lo que comparten los motores: las fuentes, lo que va a la vez y lo que cuesta
+
+/** Tres puestos del de las entradas que pueden ir a la vez. */
+const TRES = ["t1", "t2", "t3"];
+
+/**
+ * Un motor de prueba, con la forma común: le falta algo de fuera hasta que se trae (`traido.json`); después monta tres
+ * puestos que pueden ir a la vez, y acaba cuando han entregado todos.
+ */
+function motorDePrueba(traer: (carpeta: string) => Promise<void>, veces = 1): MotorSuelto<Record<string, never>> {
+  return {
+    datos: MOTORES[0],
+    comprobar: () => ({}),
+    sigue: (carpeta): Paso => {
+      if (existsSync(join(carpeta, "hecho.json"))) return { estado: "ready" };
+      if (!existsSync(join(carpeta, "traido.json"))) return { estado: "working", espera: null };
+      for (const id of TRES) if (!existsSync(join(carpeta, "puestos", id))) montarPuesto(carpeta, id, "tickets", []);
+      const pendientes = TRES.filter(
+        (id) => !existsSync(join(carpeta, "puestos", id, "out", "delivery.json")) && !acaboSinEntregar(carpeta, id),
+      );
+      if (pendientes.length > 0) return { estado: "working", espera: pendientes[0], aLaVez: pendientes };
+      guardarJson(join(carpeta, "hecho.json"), {});
+      return { estado: "ready" };
+    },
+    resultado: () => null,
+    llamadas: () => ({ tickets: TRES.length }),
+    impacto: () => ({}),
+    pasos: 4,
+    conLasFuentes: { traer: (carpeta) => traer(carpeta), veces },
+  };
+}
+
+/** Una consulta de prueba, con lo pedido y el botón del viajero. */
+function consultaDePrueba(mesa: string): string {
+  const carpeta = carpetaDeUnaConsulta(mesa, "u-ana", MOTORES[0], 1);
+  mkdirSync(carpeta, { recursive: true });
+  const cuando = new Date(DESDE).toISOString();
+  guardarJson(join(carpeta, "pedida.json"), { n: 1, motor: "requirements", pedido: {}, cuando, lugar: null });
+  darElAdelante(carpeta, null, new Date(DESDE));
+  return carpeta;
+}
+
+test("lo común trae de las fuentes lo que le falta a un motor, y lanza a la vez lo que puede ir a la vez", async () => {
+  const mesa = mkdtempSync(join(tmpdir(), "el-dorado-mesa-"));
+  try {
+    const carpeta = consultaDePrueba(mesa);
+    let traidas = 0;
+    const motor = motorDePrueba(async (c) => {
+      traidas++;
+      guardarJson(join(c, "traido.json"), {});
+    });
+    const lanzador = lanzadorDeMentira();
+    const e = await llevarConsulta(motor, carpeta, lanzador, {
+      hoy: () => new Date(DESDE),
+      fuentes: fuentesInventadas(),
+    });
+    assert.equal(e.estado, "ready");
+    assert.equal(traidas, 1, "lo de fuera, una vez");
+    assert.equal(lanzador.ordenes.length, 3);
+    assert.equal(lanzador.aLaVez, 3, "los tres a la vez");
+    // Lo que costó cada llamada, contando las de las consultas sueltas, y lo que costaría por las que hace.
+    const cada = gastoPorLlamada("u-ana", mesa);
+    assert.equal(cada.tickets.de, 3);
+    assert.ok(Math.abs(cada.tickets.usd - GASTO.usd) < 1e-9);
+    const deUnaLlamada = (a: string) => ({ usd: cada[a]?.usd ?? null, from: cada[a]?.de ?? 0 });
+    assert.ok(Math.abs((loQueCostaria({ tickets: 3 }, deUnaLlamada).usd ?? 0) - 3 * GASTO.usd) < 1e-9);
+    assert.deepEqual(loQueCostaria({ tickets: 3, papers: 1 }, deUnaLlamada), { usd: null, from: 0 });
+    // El del alojamiento mira hasta cinco: lo que costaría es cinco llamadas al que mira.
+    const conMiradas = (a: string) => (a === "lodging-viewer" ? { usd: 0.2, from: 4 } : { usd: null, from: 0 });
+    const imp = MOTOR_DEL_ALOJAMIENTO.impacto(null as never, conMiradas) as { seat: { usd: number } };
+    assert.ok(Math.abs(imp.seat.usd - 0.2 * MOTOR_DEL_ALOJAMIENTO.llamadas(null)["lodging-viewer"]) < 1e-9);
+    // Y la web suma igual: cada asiento por sus llamadas, y sin saber uno que llama, no se sabe.
+    assert.ok(
+      Math.abs(
+        (loQueCostariaUnaConsulta([
+          { seat: "sights-picker", usd: 0.1, from: 1, calls: 1 },
+          { seat: "tickets", usd: 0.05, from: 3, calls: 3 },
+        ]) ?? 0) - 0.25,
+      ) < 1e-9,
+    );
+    assert.equal(loQueCostariaUnaConsulta([{ seat: "tickets", usd: null, from: 0, calls: 3 }]), null);
+    assert.equal(loQueCostariaUnaConsulta([{ seat: "tickets", usd: null, from: 0, calls: 0 }]), 0);
+  } finally {
+    rmSync(mesa, { recursive: true, force: true });
+  }
+});
+
+test("lo que va a la vez nunca pasa del tope de asientos de la casa", async () => {
+  const mesa = mkdtempSync(join(tmpdir(), "el-dorado-mesa-"));
+  const antes = process.env[VARIABLE_DE_LOS_LANZAMIENTOS];
+  process.env[VARIABLE_DE_LOS_LANZAMIENTOS] = "2";
+  try {
+    const carpeta = consultaDePrueba(mesa);
+    const motor = motorDePrueba(async (c) => guardarJson(join(c, "traido.json"), {}));
+    const lanzador = lanzadorDeMentira();
+    const e = await llevarConsulta(motor, carpeta, lanzador, {
+      hoy: () => new Date(DESDE),
+      fuentes: fuentesInventadas(),
+    });
+    assert.equal(e.estado, "ready");
+    assert.equal(lanzador.ordenes.length, 3);
+    assert.equal(lanzador.aLaVez, 2);
+  } finally {
+    if (antes === undefined) delete process.env[VARIABLE_DE_LOS_LANZAMIENTOS];
+    else process.env[VARIABLE_DE_LOS_LANZAMIENTOS] = antes;
+    rmSync(mesa, { recursive: true, force: true });
+  }
+});
+
+test("sin las fuentes, si no contestan o si no trae lo que falta, la consulta se para sin lanzar a nadie", async () => {
+  const casos: [string, (c: string) => Promise<void>, Fuentes | undefined][] = [
+    ["sin fuentes", async (c) => guardarJson(join(c, "traido.json"), {}), undefined],
+    [
+      "no contestan",
+      async () => {
+        throw new Error("la fuente dice algo que no se guarda");
+      },
+      fuentesInventadas(),
+    ],
+    ["no trae nada", async () => {}, fuentesInventadas()],
+  ];
+  for (const [que, traer, fuentes] of casos) {
+    const mesa = mkdtempSync(join(tmpdir(), "el-dorado-mesa-"));
+    try {
+      const carpeta = consultaDePrueba(mesa);
+      const lanzador = lanzadorDeMentira();
+      const e = await llevarConsulta(motorDePrueba(traer), carpeta, lanzador, { hoy: () => new Date(DESDE), fuentes });
+      assert.deepEqual([e.estado, e.estado === "stopped" ? e.por : null], ["stopped", "house"], que);
+      assert.equal(lanzador.ordenes.length, 0, que);
+      assert.ok(!JSON.stringify(leerJson(join(carpeta, "parada.json"))).includes("no se guarda"), que);
+    } finally {
+      rmSync(mesa, { recursive: true, force: true });
+    }
+  }
+});
+
+test("pedir lo mismo: los tres comparan igual el sitio, las fechas y el grupo", () => {
+  const fechas = { check_in: ESTANCIA.entrada, check_out: ESTANCIA.salida };
+  const centro = ENTENDIDO.destination.centre;
+  const lugar = {
+    name: "Villa Inventada",
+    country: "ZZ",
+    kind: "city",
+    centre: centro,
+    box: ENTENDIDO.destination.box,
+  };
+  const crudo: Record<string, Record<string, unknown>> = {
+    requirements: { passports: ["YY", "YY", "YY", "YY"], children: [9, 4], countries: ["ZZ"], dates: fechas },
+    lodging: {
+      where: { name: lugar.name, country: "ZZ", centre: centro, box: lugar.box },
+      dates: fechas,
+      who: { adults: 2, children: [9, 4], rooms: 1, passport: "YY", currency: "EUR" },
+      tastes: [
+        { thing: "gym", weight: "must" },
+        { thing: "views", weight: "like" },
+      ],
+    },
+    activities: {
+      dates: fechas,
+      travellers: { adults: 2, children: [9, 4] },
+      looking_for: [...ENTENDIDO.looking_for],
+      pace: "normal",
+      language: "es",
+      currency: "EUR",
+    },
+  };
+  const viaje: Entendido = {
+    ...ENTENDIDO,
+    travellers: { ...ENTENDIDO.travellers, children: [4, 9], passports: ["YY", "YY", "YY", "YY"] },
+  };
+  const motores = construidos();
+  assert.deepEqual(
+    motores.map((m) => [m.datos.clave, m.pideLoMismo !== undefined]),
+    [
+      ["requirements", true],
+      ["lodging", true],
+      ["activities", true],
+    ],
+  );
+  const pide = (cambio: Partial<Entendido>): Record<string, boolean> =>
+    Object.fromEntries(
+      motores.map((m) => {
+        const pedido = m.comprobar(crudo[m.datos.clave], "2027-01-01");
+        const pedida = { n: 1, motor: m.datos.clave, cuando: new Date(DESDE).toISOString(), pedido, lugar };
+        return [m.datos.clave, m.pideLoMismo!(pedida as never, { ...viaje, ...cambio } as Entendido)];
+      }),
+    );
+  const todos = (v: boolean) => ({ requirements: v, lodging: v, activities: v });
+  // Lo mismo, con los niños en otro orden y otro nombre del sitio: los tres, sí.
+  assert.deepEqual(pide({}), todos(true));
+  assert.deepEqual(pide({ destination: { ...viaje.destination, name: "Inventada" } }), todos(true));
+  // Otras fechas, u otra edad de un niño: los tres, no.
+  assert.deepEqual(pide({ dates: { ...viaje.dates, check_out: "2027-03-09" } }), todos(false));
+  assert.deepEqual(pide({ travellers: { ...viaje.travellers, children: [4, 10] } }), todos(false));
+  // El centro a menos de `MISMO_SITIO`, el mismo sitio; más lejos, otro. Los requisitos no tienen un punto en el
+  // mapa: su sitio son sus países, y un adulto más con el mismo pasaporte pide los mismos papeles.
+  const corrido = (metros: number) => ({ lat: centro.lat + metros / 111_320, lon: centro.lon });
+  assert.deepEqual(pide({ destination: { ...viaje.destination, centre: corrido(MISMO_SITIO / 2) } }), todos(true));
+  assert.deepEqual(pide({ destination: { ...viaje.destination, centre: corrido(MISMO_SITIO * 3) } }), {
+    requirements: true,
+    lodging: false,
+    activities: false,
+  });
+  assert.deepEqual(
+    pide({ travellers: { ...viaje.travellers, adults: 3, passports: ["YY", "YY", "YY", "YY", "YY"] } }),
+    {
+      requirements: true,
+      lodging: false,
+      activities: false,
+    },
+  );
+  // Otro país, los tres no.
+  assert.deepEqual(pide({ destination: { ...viaje.destination, country: "YY" } }), todos(false));
+});
+
 // ---------- 2. una consulta suelta, de principio a fin, sin viaje
 
 test("una consulta suelta de principio a fin, sin viaje: su botón, su tabla, su lista y lo que gastó", async () => {
@@ -222,7 +458,7 @@ test("una consulta suelta de principio a fin, sin viaje: su botón, su tabla, su
     assert.equal(lista.checks[0].state, "ready");
     assert.equal("papers" in lista.checks[0], false);
     assert.equal(lista.running, false);
-    assert.deepEqual(Object.keys(lista.each), ["requirements", "lodging"]);
+    assert.deepEqual(Object.keys(lista.each), ["requirements", "lodging", "activities"]);
     assert.equal(lista.each.requirements[0].seat, "papers");
     // La web lo lee con su forma.
     const deLaWeb = consultaQueVale(c);
@@ -393,8 +629,16 @@ test("la web: la pantalla del motor dice su clave y su consulta, y su dirección
     at: "requirements",
     ref: "4",
   });
-  // Uno sin su pantalla no se inventa una.
+  // Los tres, cada uno con la suya; uno que no es un motor no se inventa una.
+  assert.deepEqual(pantallaDelPlan({ ...plan, etapa: "motor", motor: { clave: "lodging", n: 2 } }), {
+    at: "lodging_search",
+    ref: "2",
+  });
   assert.deepEqual(pantallaDelPlan({ ...plan, etapa: "motor", motor: { clave: "activities", n: null } }), {
+    at: "activities_search",
+    ref: null,
+  });
+  assert.deepEqual(pantallaDelPlan({ ...plan, etapa: "motor", motor: { clave: "flights", n: null } }), {
     at: "world",
     ref: null,
   });

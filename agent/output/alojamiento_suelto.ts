@@ -28,6 +28,8 @@ export type DelAlojamiento = {
   left_out: { total: number; by: Partial<Record<FueraPor, number>>; some: Fuera[] };
   /** Los que pasan los mínimos y no tienen precio para esas noches y ese grupo. */
   without_price: number;
+  /** Los que pasan los mínimos y se quedaron sin pedir su precio, por el tope de la búsqueda. */
+  not_asked: number;
   /** Sin sitios que ver, la nota de cada uno va sin la parte de la zona: siempre verdadero aquí, y se dice. */
   no_zone_score: true;
 };

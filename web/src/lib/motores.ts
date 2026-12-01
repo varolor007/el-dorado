@@ -11,6 +11,7 @@ import { CLASES_DE_DESTINO } from "../../../agent/scripts/formas.ts";
 import type { SitioElegido } from "../../../agent/scripts/empezar.ts";
 import type { DeLosPapeles } from "../../../agent/output/viaje.ts";
 import type { DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
+import { actividadesQueValen, type DeLasActividades } from "./actividades.ts";
 
 /** Un motor, como lo ve la web: su ruta en la casa, su pantalla y lo que deja, de su fila en `MOTORES`. */
 export type MotorDeLaWeb = { clave: ClaveDeMotor; ruta: string; pantalla: string; deja: string; hecho: boolean };
@@ -76,6 +77,8 @@ export type Consulta = {
   papers?: DeLosPapeles | null;
   /** Lo del alojamiento (17.3): cada alojamiento con su ficha, como en un viaje, y lo que se quedó fuera. */
   lodgings?: DelAlojamiento | null;
+  /** Lo del de las actividades (17.4): sus días, con la forma de los de un viaje. */
+  activities?: DeLasActividades | null;
 };
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -120,6 +123,7 @@ export function consultaQueVale(x: unknown): Consulta | null {
     ...(objeto(x.lodgings) && Array.isArray(x.lodgings.lodgings) && objeto(x.lodgings.stay)
       ? { lodgings: x.lodgings as unknown as DelAlojamiento }
       : {}),
+    ...(objeto(x.activities) ? { activities: actividadesQueValen(x.activities) } : {}),
   };
 }
 
@@ -131,5 +135,24 @@ export function dondeSeVeLaConsulta(motor: ClaveDeMotor, n: number | null, lang:
   return `/plan?${q.toString()}`;
 }
 
-/** Lo que costó de media cada asiento de un motor en tu cuenta (`usd` null si aún no se sabe). */
-export type CosteDeUnMotor = { seat: string; usd: number | null; from: number }[];
+/**
+ * Lo que costó de media una llamada de cada asiento de un motor en tu cuenta (`usd` null si aún no se sabe), y cuántas
+ * le hace el motor como mucho (`calls`).
+ */
+export type CosteDeUnMotor = { seat: string; usd: number | null; from: number; calls: number }[];
+
+/**
+ * Lo que costaría una consulta: cada asiento, por sus llamadas, con lo que costó una suya. Si de uno que llama no se
+ * sabe, no se sabe (null). La misma cuenta que la casa (`loQueCostaria`, en `agent/launcher/motor.ts`).
+ */
+export function loQueCostariaUnaConsulta(coste: CosteDeUnMotor | undefined): number | null {
+  if (coste === undefined || coste.length === 0) return null;
+  let usd = 0;
+  for (const c of coste) {
+    const veces = typeof c.calls === "number" && Number.isFinite(c.calls) && c.calls > 0 ? c.calls : 0;
+    if (veces === 0) continue;
+    if (typeof c.usd !== "number" || !Number.isFinite(c.usd)) return null;
+    usd += c.usd * veces;
+  }
+  return usd;
+}

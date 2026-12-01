@@ -184,7 +184,7 @@ test("la lista: lo que la hoja nombra, una sola vez, con lo que pide, si gasta y
     [
       ["requirements", "built"],
       ["lodging", "built"],
-      ["activities", "to_build"],
+      ["activities", "built"],
     ],
   );
   for (const m of MOTORES)
@@ -307,6 +307,16 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       guide: {},
       check_requirements: PEDIDO,
       search_lodging: PEDIDO_DE_ALOJAMIENTO,
+      // Las actividades sueltas (17.4): el sitio, del viaje.
+      find_activities: {
+        dates: PEDIDO.dates,
+        travellers: { adults: 2, children: [] },
+        looking_for: [],
+        pace: "normal",
+        language: "en",
+        currency: "EUR",
+        trip: id,
+      },
       // Lo tuyo (16.5): el conductor no lo hace; espera tu botón, con lo que costaría.
       add_own_lodging: { lodging: "Hotel Tres Estrellas Inventado", ceiling: 100 },
       add_own_flight: { screenshot: 1 },
@@ -336,6 +346,7 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
       "add_own_flight",
       "change_route",
       "search_lodging",
+      "find_activities",
     ]);
     // No se lanzó a nadie, ni se abrió ninguna investigación, ni hay consulta de los requisitos.
     await puerta.esperar();
@@ -347,9 +358,12 @@ test("ninguna acción que gasta se hace por el camino sin el botón del viajero 
     const botones = ((espera as Extract<Hecho, { hecho: true }>).respuesta.cuerpo as any).buttons as {
       action: string;
     }[];
-    // Los de este viaje: los de los motores sueltos no son de ningún viaje.
-    const sueltos = ["check_requirements", "search_lodging"];
-    assert.deepEqual(botones.map((b) => b.action).sort(), esperan.filter((c) => !sueltos.includes(c)).sort());
+    // Los de este viaje: los de los motores sueltos (los requisitos, el alojamiento, las actividades) no son de
+    // ningún viaje.
+    assert.deepEqual(
+      botones.map((b) => b.action).sort(),
+      esperan.filter((c) => accionDe(c)?.necesita !== "account").sort(),
+    );
   });
 });
 
