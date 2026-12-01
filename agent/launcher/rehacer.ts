@@ -15,6 +15,8 @@ import { puertaEntendido } from "../gates/puerta_entendido.ts";
 import type { Entendido } from "../scripts/formas.ts";
 import { impactoDe, type Impacto } from "../scripts/impacto.ts";
 import { pedidoDelTransporte } from "../scripts/otro_transporte.ts";
+import { FRASES_DE_ANTES } from "../data/ruta_y_sitios.ts";
+import { esUnCambioDeRuta, esUnSitioTuyo } from "../scripts/ruta_y_sitios.ts";
 import { ESCUCHADO, type Escuchado } from "./escuchar.ts";
 import { apuntar, guardarJson, nuevoRun, quedarseComoSuVersion, ultimoRun, type ViajeEnLaMesa } from "./mesa.ts";
 import { turnoDeLosPapeles } from "./papeles.ts";
@@ -41,15 +43,20 @@ export type Rehecho = {
 
 /**
  * Las piezas de lo que se pide en un momento que duran por la cadena de versiones: el transporte (el vuelo elegido y
- * los países de más de los papeles, 8.3) y el alojamiento (la zona, los mínimos, el tope y los gustos marcados, 8.2).
+ * los países de más de los papeles, 8.3), el alojamiento (la zona, los mínimos, el tope y los gustos marcados, 8.2), lo
+ * que dijiste de la ruta (sus frases, 16.6) y tus sitios, los que añadiste y no estaban entre tus paradas (16.6).
  */
-export const PIEZAS_PEDIDAS = ["transport", "lodging"] as const;
+export const PIEZAS_PEDIDAS = ["transport", "lodging", "route", "sights"] as const;
 export type PiezaPedida = (typeof PIEZAS_PEDIDAS)[number];
 
 /** Lo de una pieza en el pedido de un momento, como lo deja cada uno; null si no lo trae. */
 function deLaPieza(pedido: unknown, pieza: PiezaPedida): unknown {
   if (typeof pedido !== "object" || pedido === null) return null;
   const p = pedido as Record<string, unknown>;
+  // La ruta deja tus frases, de la más vieja a la de ahora; tus sitios, todos los tuyos (16.6).
+  if (pieza === "route")
+    return esUnCambioDeRuta(p) ? { said: [...p.before, p.said].slice(-(FRASES_DE_ANTES + 1)) } : null;
+  if (pieza === "sights") return esUnSitioTuyo(p) ? { added: p.sights } : null;
   // El transporte deja su pedido entero, con su momento; el alojamiento, bajo su clave («lodging»).
   if (pieza === "transport") return p.moment === "transport" ? p : null;
   const suyo = Object.hasOwn(p, "lodging") ? p.lodging : null;
@@ -86,6 +93,11 @@ function heredar(
     if (deLaPieza(pedido, pieza) !== null) continue;
     const antes = loPedidoDe(desde, pieza);
     if (antes === null) continue;
+    // Lo que dijiste de la ruta y tus sitios siguen valiendo: es el mismo destino.
+    if (pieza === "route" || pieza === "sights") {
+      heredado[pieza] = antes;
+      continue;
+    }
     if (pieza === "transport") {
       const vuelo = pedidoDelTransporte(antes)?.flight;
       const dia = (x: string | null | undefined): string => (x ?? "").slice(0, 10);

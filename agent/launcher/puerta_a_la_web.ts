@@ -170,6 +170,8 @@ import {
   prepararUnDia,
 } from "./dia_a_dia.ts";
 import { impactoDeUnDia, MensajeQueNoVale } from "../scripts/dia_a_dia.ts";
+import { anadirUnSitio, FalloDeLaRuta, pedirLaRuta, prepararLaRuta, quitarUnSitio } from "./ruta_y_sitios.ts";
+import { SitioQueNoVale } from "../scripts/ruta_y_sitios.ts";
 import { TOPE_DE_CAMBIOS, TOPES_DE_UN_VIAJE } from "../data/momentos.ts";
 import { cambioQueNoVale, queTrae } from "../scripts/cambios.ts";
 import { cartasDelViaje } from "./carrusel.ts";
@@ -406,6 +408,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   const guias = new Map<string, Promise<void>>();
   /** Los viajes que están buscando otra vez su transporte ahora: una búsqueda a la vez por viaje (8.3). */
   const buscandoTransporte = new Set<string>();
+  /** Los viajes que están buscando un sitio por su nombre ahora, para añadirlo (16.6): uno a la vez por viaje. */
+  const buscandoSitio = new Set<string>();
   /** Las consultas sueltas de los requisitos que se están llevando ahora, por su dueño: una a la vez por cuenta. */
   const consultas = new Map<string, Promise<void>>();
   /** Los mensajes al conductor que se están contestando ahora, por su dueño: uno a la vez por cuenta (16.3). */
@@ -1341,6 +1345,121 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     return { estado: 202, cuerpo: { run: hecho.n, sights: hecho.pedido.sights } };
   }
 
+  // ---------- la ruta y los sitios, con un mensaje (16.6)
+
+  /**
+   * Cambiar la ruta con tus palabras (16.6), solo su dueño, con el viaje en el mapa o cerrado y sin nada en marcha.
+   * Sin `go`, lo que costaría, sin cambiar nada: la ruta otra vez y lo que sale de ella. Con `go: true` es tu botón: se
+   * abre la investigación que la rehace, con tu adelante, y la lleva la casa como cualquier otra.
+   */
+  function cambiarLaRuta(p: Peticion): Respuesta {
+    const v = suViaje(p);
+    const id = v.ficha.id;
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
+    const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+    const al = { said: pedido.said, cuando: hoy() };
+    const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
+    if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
+      throw new Fallo(400, "bad_ceiling");
+    if (pedido.go !== true) {
+      try {
+        prepararLaRuta(v, al);
+      } catch (error) {
+        throw falloDeLaRuta(error);
+      }
+      return { estado: 200, cuerpo: { impact: impactoDe(["route"], gastoPorAsiento(p.dueno, o.mesa)) } };
+    }
+    const conQue = conQuePiensa(p.cuenta);
+    if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
+    const clave = conQue === "house" ? null : claveDe(p.dueno, o.secreto, o.mesa);
+    if (conQue !== "house" && clave === null) throw new Fallo(409, "no_key");
+    let hecho: ReturnType<typeof pedirLaRuta>;
+    try {
+      hecho = pedirLaRuta(v, al);
+    } catch (error) {
+      throw falloDeLaRuta(error);
+    }
+    // El cierre que esperaba tu sí era de la versión de antes: queda abandonado.
+    abandonarElCierre(v);
+    darElAdelante(hecho.run, techo, hoy());
+    apuntar(v, "button", { boton: "route", run: hecho.n, techo }, hoy());
+    const lanzador =
+      conQue === "house"
+        ? (o.lanzadorDeLaCasa as Lanzador)
+        : (o.lanzador as (clave: string) => Lanzador)(clave as string);
+    marchar(id, hecho.run, lanzador);
+    return { estado: 202, cuerpo: { run: hecho.n } };
+  }
+
+  /**
+   * Añadir un sitio que has visto, por su nombre (16.6), solo su dueño y con el viaje en el mapa. No gasta: si es una
+   * de tus paradas, se guarda como tu elección, como el mando de la web; si no lo era, la versión nueva que lo pone en
+   * tus días la hace el código, sin IA ni adelante. Varios con ese nombre: se dicen, para elegir uno por su id.
+   */
+  async function anadirElSitio(p: Peticion): Promise<Respuesta> {
+    const v = suViaje(p);
+    const id = v.ficha.id;
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
+    const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+    buscandoSitio.add(id);
+    let r: Awaited<ReturnType<typeof anadirUnSitio>>;
+    try {
+      r = await anadirUnSitio(v, {
+        sight: pedido.sight,
+        day: pedido.day,
+        cuando: hoy(),
+        buscar: o.fuentes().sitiosPorNombre,
+      });
+    } catch (error) {
+      throw falloDeLaRuta(error);
+    } finally {
+      buscandoSitio.delete(id);
+    }
+    if (r.estado === "choose") throw new Fallo(409, "several_sights", { candidates: r.candidates });
+    if (r.estado === "already") return { estado: 200, cuerpo: { state: "already", sight: r.sight } };
+    if (r.estado === "in_your_days")
+      return { estado: 200, cuerpo: { state: "in_your_days", sight: r.sight, choices: r.choices } };
+    abandonarElCierre(v);
+    // No lanza ningún asiento: los días son código. Si alguno lo pidiera, sin adelante no se lanza, y se para.
+    const sinIA: Lanzador = async () => {
+      throw new Error("añadir un sitio no lanza asientos");
+    };
+    marchar(id, r.run, sinIA);
+    return { estado: 202, cuerpo: { state: "new_version", sight: r.sight, run: r.n } };
+  }
+
+  /** Quitar un sitio de tus días (16.6), por su nombre o su id: tu elección, la misma que el mando de la web. */
+  function quitarElSitio(p: Peticion): Respuesta {
+    const v = suViaje(p);
+    if (algoEnMarcha(v.ficha.id)) throw new Fallo(409, "already_running");
+    const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+    let r: ReturnType<typeof quitarUnSitio>;
+    try {
+      r = quitarUnSitio(v, { sight: pedido.sight, cuando: hoy() });
+    } catch (error) {
+      throw falloDeLaRuta(error);
+    }
+    if (r.estado === "choose") throw new Fallo(409, "several_sights", { candidates: r.candidates });
+    if (r.estado === "already") return { estado: 200, cuerpo: { state: "already", sight: r.sight } };
+    return { estado: 200, cuerpo: { state: "out_of_your_days", sight: r.sight, choices: r.choices } };
+  }
+
+  /** Por qué no se hace lo que pides de la ruta o de un sitio, con su estado. */
+  function falloDeLaRuta(error: unknown): unknown {
+    if (error instanceof MensajeQueNoVale || error instanceof SitioQueNoVale) return new Fallo(400, error.message);
+    if (error instanceof FalloDeLaRuta) {
+      const m = error.message;
+      if (m.startsWith("too_many_")) return new Fallo(429, m);
+      if (m === "bad_day" || m === "bad_choice") return new Fallo(400, m);
+      if (m === "no_such_sight" || m === "not_in_your_trip") return new Fallo(404, m);
+      if (m === "source_failed") return new Fallo(502, m);
+      return new Fallo(409, m);
+    }
+    if (error instanceof FalloAlRehacer)
+      return new Fallo(error.message === "too_many_versions" ? 429 : 409, error.message);
+    return error;
+  }
+
   /** Por qué no se manda un mensaje, con su estado: tus palabras, el momento, el tope o que no se puede rehacer. */
   function falloDeUnDia(error: unknown): unknown {
     if (error instanceof MensajeQueNoVale) return new Fallo(400, error.message);
@@ -1525,6 +1644,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       return con("POST", "other_lodging");
     }
     if (que === "transporte" && cual === "elegir") return con("POST", "choose_transport");
+    if (que === "sitios" && cual === "quitar") return con("POST", "remove_sight");
     if (que === "guia" && cual === "documento") return con("GET", "guide_document");
     if (cual !== undefined) throw NO_HAY();
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
@@ -1567,6 +1687,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
         return con("POST", "look_tickets");
       case "dia":
         return p.metodo === "POST" ? "day_message" : con("GET", "day_state");
+      case "ruta":
+        return con("POST", "change_route");
+      case "sitios":
+        return con("POST", "add_sight");
     }
     throw NO_HAY();
   }
@@ -1580,7 +1704,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
 
   /** Hay algo en marcha en un viaje: una investigación o un cierre, una guía, una pregunta o una búsqueda. */
   const algoEnMarcha = (id: string): boolean =>
-    marchas.has(id) || guias.has(id) || preguntas.has(id) || buscandoTransporte.has(id);
+    marchas.has(id) || guias.has(id) || preguntas.has(id) || buscandoTransporte.has(id) || buscandoSitio.has(id);
 
   /** Lo que espera del viajero un viaje, por claves; y los botones que le esperan. */
   function loQueEspera(p: Peticion): Respuesta {
@@ -1732,6 +1856,9 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       return { estado: 200, cuerpo: { message: mensajeDeCara(v, marchas.has(v.ficha.id)) } };
     },
     look_tickets: mirarLasEntradas,
+    change_route: cambiarLaRuta,
+    add_sight: anadirElSitio,
+    remove_sight: quitarElSitio,
     close: cerrarElViaje,
     close_go_on: cerrarElViaje,
     closing_state: (p) => {
@@ -1861,6 +1988,19 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       } catch (error) {
         throw falloDeUnDia(error);
       }
+    },
+    change_route: (p) => {
+      const v = suViaje(p);
+      const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
+      try {
+        prepararLaRuta(v, { said: pedido.said, cuando: hoy() });
+      } catch (error) {
+        throw falloDeLaRuta(error);
+      }
+      return {
+        gasta: true,
+        impacto: { changes: ["route"], impact: impactoDe(["route"], gastoPorAsiento(p.dueno, o.mesa)) },
+      };
     },
     close: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
     close_go_on: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),

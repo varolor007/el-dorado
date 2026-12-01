@@ -1181,6 +1181,8 @@ const en = {
       flight: "other tickets for the same days",
       new_country: "a new country on the way",
       tickets: "the tickets of the stops not looked at yet",
+      route: "the route, with your words",
+      sight: "a place you added",
     } as Record<string, string>,
     piezas: {
       lodging: "where you sleep",
@@ -1674,6 +1676,14 @@ const en = {
               source_failed: "A source did not answer. Try again in a moment.",
               expired: "The button expired before it was pressed.",
               step_order: "It has to wait for something that comes before.",
+              several_sights: "There are several places with that name: say which one.",
+              no_such_sight: "That place is not in the open data near your destination.",
+              not_in_your_trip: "That place is not one of the stops of your trip.",
+              not_your_words: "Say it in your own words, in your message, and it will be done.",
+              bad_sight: "That is not the name of a place.",
+              long_sight: "That name is too long.",
+              bad_day: "That day is not one of your trip.",
+              bad_choice: "With that, your days would not fit.",
             } as Record<string, string>
           )[clave ?? ""]) ?? "The house did not allow it right now.",
     claves: {
@@ -2779,6 +2789,8 @@ const es: Textos = {
       flight: "otros billetes para los mismos días",
       new_country: "un país nuevo en el camino",
       tickets: "las entradas de las paradas aún sin mirar",
+      route: "la ruta, con tus palabras",
+      sight: "un sitio que has añadido",
     },
     piezas: {
       lodging: "dónde duermes",
@@ -3259,6 +3271,14 @@ const es: Textos = {
               source_failed: "Una fuente no contestó. Prueba otra vez en un momento.",
               expired: "El botón caducó antes de pulsarlo.",
               step_order: "Tiene que esperar a algo que va antes.",
+              several_sights: "Hay varios sitios con ese nombre: di cuál.",
+              no_such_sight: "Ese sitio no está en los datos abiertos cerca de tu destino.",
+              not_in_your_trip: "Ese sitio no es una de las paradas de tu viaje.",
+              not_your_words: "Dilo con tus palabras, en tu mensaje, y se hace.",
+              bad_sight: "Eso no es el nombre de un sitio.",
+              long_sight: "Ese nombre es demasiado largo.",
+              bad_day: "Ese día no es de tu viaje.",
+              bad_choice: "Con eso, tus días no cabrían.",
             } as Record<string, string>
           )[clave ?? ""]) ?? "La casa no lo ha dejado hacer ahora.",
     claves: {
