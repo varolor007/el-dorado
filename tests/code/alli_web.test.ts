@@ -448,7 +448,7 @@ test("un tramo que solo se hace en coche no lleva billete: ni en el tramo, ni en
     assert.match(TEXTOS[idioma].alli.soloEnCoche(1, true), idioma === "es" ? /coche/ : /car/);
 });
 
-test("con varias bases, cada punta va en su sentido: de donde llegas a la primera base, y de la última a donde sales", () => {
+test("con varias bases, cada punta va en su sentido: a la primera base, y de la última a donde sales", () => {
   const v = viajeDeBasesConCapas();
   const m = v.moverse!;
   const sentido = m.llegar.map((x) => [x.desde.codigo, esParaVolver(v, x)]);
