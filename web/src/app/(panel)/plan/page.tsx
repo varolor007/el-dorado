@@ -26,6 +26,7 @@ import { EnCasa } from "../../../piezas/EnCasa.tsx";
 import { Hoja } from "../../../piezas/Hoja.tsx";
 import { Mapa, type Camara, type Marca } from "../../../piezas/Mapa.tsx";
 import { ATuGuia } from "../../../piezas/TuGuia.tsx";
+import { Compartir } from "../../../piezas/Compartir.tsx";
 import { EnVivo, Ficha, Mundo, TuViaje, Vistazo, type Pestana } from "../../../piezas/Pantallas.tsx";
 import { ElImpacto, TuCambioParado, TusVersiones } from "../../../piezas/Momentos.tsx";
 import { TuAlojamiento } from "../../../piezas/Alojamiento.tsx";
@@ -1045,6 +1046,8 @@ export default function Planear() {
             {pedido != null && versiones !== null && versiones.length > 0 && (
               <TusVersiones {...comun} id={pedido} versiones={versiones} />
             )}
+            {/* Compartir tu viaje (11.5): un enlace de solo lectura para quien viaja contigo. */}
+            {typeof pedido === "string" && enElMapa && <Compartir {...comun} viaje={pedido} />}
           </Hoja>
         )}
       {etapa === "viaje" && viaje !== null && abierta !== null && (

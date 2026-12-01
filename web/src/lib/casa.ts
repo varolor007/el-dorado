@@ -12,7 +12,12 @@ export const CABECERA_DE_LA_SESION = "x-eldorado-session";
 /** Donde se le dice a la casa quién pide, resumido: para sus frenos, nunca la dirección tal cual. */
 export const CABECERA_DEL_CLIENTE = "x-eldorado-client";
 /** Lo que lleva freno por cliente en la casa: solo esas peticiones le dicen quién pide. */
-const CON_CLIENTE = new Set(["vistazo", "cuentas", "sesiones", "cuenta/clave"]);
+const CON_CLIENTE = new Set(["vistazo", "cuentas", "sesiones", "cuenta/clave", "compartido"]);
+/**
+ * Lo que se pide sin la sesión de quien mira, aunque la tenga (11.5): abrir un viaje compartido. El enlace no da
+ * ninguna sesión ni usa la tuya.
+ */
+const SIN_SESION = new Set(["compartido"]);
 const DIAS = 30;
 
 type Entorno = Record<string, string | undefined>;
@@ -99,6 +104,10 @@ const ADMITIDO: [RegExp, string[]][] = [
   // El de las actividades (17.4): pedirla con tu botón y ver cómo va.
   [/^actividades$/, ["POST"]],
   [/^actividades\/[1-9][0-9]{0,5}$/, ["GET"]],
+  // Compartir un viaje (11.5): tu enlace, verlo, crearlo y quitarlo; y abrir uno, sin sesión, con su secreto en el
+  // cuerpo y no en la dirección.
+  [new RegExp(`^viajes/${ID}/compartir$`), ["GET", "POST", "DELETE"]],
+  [/^compartido$/, ["POST"]],
 ];
 
 /** Si la web le pasa esa petición a la casa: "ok", o por qué no. */
@@ -182,8 +191,8 @@ export async function aLaCasa(p: DeLaWeb, entorno: Entorno, pedir: typeof fetch 
   if (cambia && p.cuerpo !== null && p.cuerpo !== "" && !(p.cabeceras.tipo ?? "").startsWith("application/json"))
     return dice(415, "bad_type");
   const segura = (p.cabeceras.origen ?? "").startsWith("https://") || entorno.NODE_ENV === "production";
-  const sesion = sesionDeLaCookie(p.cabeceras.cookie);
   const ruta = p.partes.join("/");
+  const sesion = SIN_SESION.has(ruta) ? null : sesionDeLaCookie(p.cabeceras.cookie);
   const enVivo = p.metodo === "GET" && ruta.endsWith("/eventos");
   const cliente = CON_CLIENTE.has(ruta) ? clienteDe(p.cabeceras.direccion, casa.llave) : null;
 

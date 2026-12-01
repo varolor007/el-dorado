@@ -25,7 +25,14 @@ async function pasa(peticion: Request, contexto: { params: Promise<{ path: strin
     cuerpo: peticion.method === "GET" ? null : await peticion.text(),
   };
   const r = await aLaCasa(p, process.env);
-  const cabeceras = new Headers({ "content-type": r.tipo, "cache-control": "no-store" });
+  // Nada de lo que contesta la casa se guarda en una caché compartida ni lo indexa un buscador: tampoco un viaje
+  // compartido (11.5).
+  const cabeceras = new Headers({
+    "content-type": r.tipo,
+    "cache-control": "no-store, private",
+    "x-robots-tag": "noindex, nofollow",
+    "referrer-policy": "no-referrer",
+  });
   if (r.cookie !== null) cabeceras.append("set-cookie", r.cookie);
   if (typeof r.cuerpo !== "string" && r.cuerpo !== null) cabeceras.set("x-accel-buffering", "no");
   return new Response(r.cuerpo, { status: r.estado, headers: cabeceras });

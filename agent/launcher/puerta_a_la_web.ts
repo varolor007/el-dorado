@@ -65,6 +65,11 @@
 //                                       contesta de fondo; su número
 //   POST   /chat/botones/<id>          tu botón para lo que pidió el conductor ({ "ceiling", "price_for", "place":
 //                                       el sitio que elegiste con el nombre que dio, para un motor suelto })
+//   GET    /viajes/<id>/compartir      tu enlace para compartir el viaje (11.5): si lo tienes y hasta cuándo vale
+//   POST   /viajes/<id>/compartir      crea el enlace y lo da una sola vez; el de antes deja de valer
+//                                       DELETE lo quita, y deja de abrir en el momento
+//   POST   /compartido                 abre un viaje compartido ({ "secret" }): sin sesión y con su freno; la foto
+//                                       de solo lectura, o lo mismo para uno que no existe, se quitó o caducó
 //
 // Cada ruta de un viaje y del motor es una acción de la casa (`agent/data/acciones.ts`), y pasa por su único camino
 // (`agent/launcher/acciones.ts`), el mismo que usa el conductor sin HTTP (`puerta.acciones`): la ruta es el botón
@@ -236,6 +241,7 @@ import {
   type MotorSuelto,
 } from "./motor.ts";
 import { construidos, motorSuelto } from "./motores.ts";
+import { abrirEnlace, crearEnlace, enlaceDe, quitarEnlace, viajeCompartido } from "./compartir.ts";
 
 /** Lo más que pesa lo que manda la web en una petición, los viajes que puede tener un dueño y los que le escuchan. */
 export const PESO_DE_UNA_PETICION = 64 * 1024;
@@ -689,6 +695,65 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const dada = Buffer.from(/^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? "");
     return dada.length === llave.length && timingSafeEqual(dada, llave);
   };
+
+  // ---------- un viaje compartido (11.5): la única ruta de un viaje que se abre sin sesión
+  //
+  // Con la llave de la web, como todo, pero sin mirar ninguna sesión: el enlace no da ninguna, y su secreto solo abre
+  // la foto de solo lectura de ese viaje (`viajeCompartido`), nunca otra ruta ni otro viaje. Cada cliente tiene su
+  // freno, y sus fallos uno más corto; toda la casa, el suyo. Un enlace que no existe, uno quitado y uno caducado
+  // contestan lo mismo, sin decir cuál; y nada de la respuesta dice de quién es. No se guarda en ninguna caché
+  // compartida ni lo indexa un buscador.
+  const frenosDelCompartido = {
+    porCliente: ventana(f.compartidos.porCliente, f.compartidos.minutos),
+    fallosPorCliente: ventana(f.compartidos.fallosPorCliente, f.compartidos.minutos),
+    enLaCasa: ventana(f.compartidos.enLaCasa, f.compartidos.minutos),
+  };
+  /** Lo más que pesa lo que se manda para abrir un enlace: su secreto, y poco más. */
+  const PESO_DEL_COMPARTIDO = 1024;
+  const CABECERAS_DEL_COMPARTIDO = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store, private",
+    "x-robots-tag": "noindex, nofollow, noarchive",
+    "referrer-policy": "no-referrer",
+  };
+
+  async function abrirElCompartido(req: IncomingMessage, cliente: string | null): Promise<Respuesta> {
+    if (req.method !== "POST") throw new Fallo(405, "method");
+    const fr = frenosDelCompartido;
+    if (cliente !== null)
+      siEspera("too_many_attempts", fr.porCliente.espera(cliente), fr.fallosPorCliente.espera(cliente));
+    const enLaCasa = fr.enLaCasa.espera(CASA);
+    if (enLaCasa > 0) throw new Fallo(503, "busy", { wait: enLaCasa });
+    if (cliente !== null) fr.porCliente.apunta(cliente);
+    fr.enLaCasa.apunta(CASA);
+    let cuerpo: unknown = null;
+    try {
+      cuerpo = await cuerpoDe(req, PESO_DEL_COMPARTIDO);
+    } catch {
+      // Lo que no se deja leer cuenta como un enlace que no abre.
+    }
+    const abierto = abrirEnlace(objeto(cuerpo) ? cuerpo.secret : undefined, o.mesa, hoy());
+    if (abierto === null) {
+      if (cliente !== null) fr.fallosPorCliente.apunta(cliente);
+      throw NO_HAY();
+    }
+    return { estado: 200, cuerpo: { shared: viajeCompartido(abierto.viaje, abierto.caduca) } };
+  }
+
+  async function compartido(req: IncomingMessage, res: ServerResponse, cliente: string | null): Promise<void> {
+    let r: Respuesta;
+    try {
+      r = await abrirElCompartido(req, cliente);
+    } catch (e) {
+      r =
+        e instanceof Fallo
+          ? { estado: e.estado, cuerpo: { error: e.message, ...e.mas } }
+          : { estado: 500, cuerpo: { error: "house" } };
+    }
+    if (res.headersSent) return void res.end();
+    res.writeHead(r.estado, CABECERAS_DEL_COMPARTIDO);
+    res.end(JSON.stringify(r.cuerpo));
+  }
 
   // Un viaje que no es del dueño, o que no existe, es lo mismo para quien pregunta: no hay tal viaje.
   const suViaje = (p: Peticion): ViajeEnLaMesa => {
@@ -1919,6 +1984,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     if (que === "sitios" && cual === "quitar") return con("POST", "remove_sight");
     if (que === "guia" && cual === "documento") return con("GET", "guide_document");
     if (cual !== undefined) throw NO_HAY();
+    // Compartir un viaje (11.5): verlo, crearlo y quitarlo, por su método.
+    if (que === "compartir") {
+      const clave = { GET: "share_state", POST: "share_trip", DELETE: "unshare_trip" }[p.metodo];
+      if (clave === undefined) throw new Fallo(405, "method");
+      return clave;
+    }
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
     switch (que) {
       case "entendido":
@@ -2393,6 +2464,15 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
         cuerpo: { reading: lecturaDeCara(v, lecturas.has(v.ficha.id)), each_usd: deUnAsiento(p, "flight-reader").usd },
       };
     },
+    // Compartir un viaje (11.5): solo su dueño ve, crea y quita su enlace. El secreto sale una vez, al crearlo.
+    share_state: (p) => ({ estado: 200, cuerpo: { link: enlaceDe(suViaje(p), o.mesa, hoy()) } }),
+    share_trip: (p) => {
+      return { estado: 201, cuerpo: { link: crearEnlace(suViaje(p), o.mesa, hoy()) } };
+    },
+    unshare_trip: (p) => {
+      quitarEnlace(suViaje(p), o.mesa);
+      return { estado: 200, cuerpo: { link: null } };
+    },
   };
 
   /** Lo que cambiaría y costaría cada acción que gasta, sin gastar ni cambiar nada: lo que el viajero ve antes. */
@@ -2800,6 +2880,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
         const sesion = req.headers[CABECERA_DE_LA_SESION];
         const dicho = req.headers[CABECERA_DEL_CLIENTE];
         const cliente = typeof dicho === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(dicho) ? dicho : null;
+        // Un viaje compartido (11.5): antes de mirar ninguna sesión, que no da ni usa.
+        if (partes.length === 1 && partes[0] === "compartido") return await compartido(req, res, cliente);
         if (partes.length === 1 && partes[0] === "vistazo") {
           const r = await vistazo(metodo, await cuerpoDe(req), cliente);
           return responder(res, r.estado, r.cuerpo);

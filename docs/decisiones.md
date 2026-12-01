@@ -1057,6 +1057,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   de llegar y volver se tiran, y se dice; y un viaje de varias bases no se cierra todavía, hasta el 15.7. Del PM: la
   regla de la distinta, y mover fechas con varias bases.
 
+- **Compartir un viaje (11.5), junto** (1-dic). Lo que decidió su sesión, a la vista del PM: el enlace vale 30 días;
+  salen solo datos del viaje, nunca frases que la IA escribió para el dueño, porque se escriben con sus gustos
+  delante; cuántos viajan sí, sus edades no; sin enlaces de reserva ni tabla de papeles; de dónde sale el vuelo, sí;
+  el secreto va detrás de la almohadilla del enlace, para que no llegue a ningún registro, y en la casa queda solo su
+  huella, así que el dueño lo ve una sola vez; un enlace que no vale contesta siempre lo mismo; crear el enlace no lo
+  pide el conductor, y quitarlo sí, con el botón del viajero; y un freno por cliente contra quien pruebe enlaces. Del
+  PM: los 30 días, si salen las frases de la IA, y si sale de dónde sale el vuelo.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

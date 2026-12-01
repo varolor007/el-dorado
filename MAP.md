@@ -214,6 +214,25 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   `agent/gates/puerta_captura.ts`). Sus fuentes y asientos de mentira, en `tests/cases/inventado/varias_bases.ts`;
   sus pruebas, en `tests/code/varias_bases.test.ts`.
 
+## Compartir un viaje, archivo a archivo (11.5)
+
+Un enlace de solo lectura para quien viaja contigo. Cada archivo, una vez.
+
+- **Sus números y sus listas**: lo que dura un enlace, lo largo que es su secreto, y lo que sale y lo que no sale nunca
+  en un viaje compartido (`agent/data/compartir.ts`); el freno de quien abre enlaces, con los de la puerta
+  (`compartidos`, en `agent/data/frenos.ts`).
+- **La foto de solo lectura**: su forma y cómo se arma campo a campo, sin copiar nunca el viaje entero
+  (`agent/output/compartido.ts`, `fotoCompartida`).
+- **El enlace en la casa**: crearlo, verlo, quitarlo y abrirlo, con solo la huella del secreto en la mesa
+  (`compartidos/` y `compartido.json` de cada viaje), en `agent/launcher/compartir.ts`; sus tres acciones
+  (`share_state`, `share_trip`, solo de la web, y `unshare_trip`), en `agent/data/acciones.ts`; su ruta sin sesión y
+  con su freno, en su bloque de `agent/launcher/puerta_a_la_web.ts`, y abierta en `agent/arranque/Caddyfile`.
+- **En la web**: la pasarela, que la deja pasar sin la sesión de quien mira (`web/src/lib/casa.ts`); tu enlace y
+  abrir el de otro (`web/src/lib/compartir.ts`, sin navegador, y `web/src/lib/usarCompartir.ts`); «Compartir este viaje», al pie de tu viaje
+  (`web/src/piezas/Compartir.tsx`); la página de quien lo abre, fuera del panel (`web/src/app/shared/`, con
+  `web/src/piezas/ViajeCompartido.tsx`); sus textos, en el bloque `compartir` de `web/src/lib/textos.ts`.
+- **Sus pruebas**: `tests/code/compartir.test.ts` (la casa) y `tests/code/compartir_web.test.ts` (la web).
+
 ## Lo que aún no existe
 
 El contrato del asiento del transporte (en `agent/contracts/`, junto al método común y a los quince que ya hay) y

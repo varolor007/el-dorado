@@ -75,6 +75,15 @@ web reparte todavía los días ella sola: lo que cabe en el día del traslado es
 bloque 17). Del PM: cuántos
 minutos son medio día de traslado, y si el nombre de una base es el de la ruta.
 
+**Compartir un viaje (11.5), junto (1-dic)** (batería, 1.357). En la casa: `agent/launcher/compartir.ts` (crear, ver,
+quitar y abrir; en la mesa, solo la huella del secreto: `compartidos/<huella>.json` y `compartido.json` de cada viaje),
+`agent/output/compartido.ts` (`fotoCompartida`, la foto de solo lectura, campo a campo), `agent/data/compartir.ts` (los
+30 días y las listas de lo que sale y lo que no) y el freno `compartidos` de `agent/data/frenos.ts`; sus rutas, en un
+bloque propio de la puerta: `POST /compartido`, antes de mirar ninguna sesión, y `/viajes/<id>/compartir`. En la web:
+`web/src/piezas/Compartir.tsx`, `ViajeCompartido.tsx` y `web/src/app/shared/` (el secreto va detrás de la almohadilla).
+Sus pruebas, en `tests/code/compartir.test.ts` y `compartir_web.test.ts`. Es la primera ruta de un viaje que se abre
+sin sesión: la miran los adversarios con el bloque 15.
+
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con
 lo construido el 1-dic. La hoja ya no va por momentos: sus once columnas son lo que haces en El Dorado (la portada y tu

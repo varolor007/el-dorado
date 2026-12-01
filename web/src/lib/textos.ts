@@ -1693,6 +1693,9 @@ const en = {
       versions: "Read the versions of your trip",
       version: "Read a version of your trip",
       pieces: "Read each piece of your trip",
+      share_state: "See whether your trip has a link to share it",
+      share_trip: "Make a link to share your trip",
+      unshare_trip: "Remove the link to your trip",
       choices: "Read your choices",
       impact: "Work out what a change would redo and cost",
       lodging_impact: "Work out what another search would redo and cost",
@@ -2196,6 +2199,62 @@ const en = {
     noSeSabe: (partes: string[]) =>
       `Not known yet, and not added: ${new Intl.ListFormat("en", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo: string | null) => (modo === null ? "with no known way yet" : modo),
+  },
+  // Compartir un viaje (11.5): tu enlace, en tu viaje, y la página de quien lo abre, que solo mira.
+  compartir: {
+    titulo: "Share this trip",
+    texto:
+      "A link for those travelling with you: they see the trip on the map, its days and what it costs. They cannot change anything, and they do not see your account, your chat or your AI.",
+    crear: "Make a link",
+    otro: "Make a new link",
+    otroTexto: "A new link replaces this one, which stops working at once.",
+    copiar: "Copy the link",
+    copiado: "Copied",
+    soloAhora: "Copy it now: for your safety it is shown only this once.",
+    hasta: (fecha: string) => `It works until ${fecha}.`,
+    tienes: (desde: string, hasta: string) =>
+      `You have a link, made ${desde}, that works until ${hasta}. We do not keep it: to send it again, make a new one.`,
+    ninguno: "There is no link: nobody can open this trip from outside.",
+    quitar: "Remove the link",
+    quitarTexto: "It stops working at once.",
+    etiqueta: "Link to your shared trip",
+    fallo: (clave: string) =>
+      (
+        ({
+          no_session: "Your session has ended. Sign in again.",
+          not_found: "This trip is not yours, or it no longer exists.",
+          no_house: "El Dorado cannot be reached right now. Try again in a moment.",
+          house_down: "El Dorado cannot be reached right now. Try again in a moment.",
+        }) as Record<string, string>
+      )[clave] ?? "Something went wrong. Try again in a moment.",
+    // La página de quien abre el enlace.
+    rotulo: "Shared trip",
+    linea: "A trip shared with you on El Dorado. You can look at it; nothing can be changed from here.",
+    viajeros: (adultos: number, ninos: number) =>
+      ninos === 0
+        ? EN.cuenta(adultos, "adult", "adults")
+        : `${EN.cuenta(adultos, "adult", "adults")} and ${EN.cuenta(ninos, "child", "children")}`,
+    pestanas: { days: "Days", stay: "Sleep", money: "Money" } as Record<string, string>,
+    elegida: "Chosen",
+    dormirEn: (noches: string) => `Where you sleep, ${noches}`,
+    porNoches: (noches: number) => `for ${tusNochesEn(noches)}`,
+    nota: (n: number) => `Rating ${EN.cifra(n)}`,
+    estrellas: (n: number) => EN.cuenta(n, "star", "stars"),
+    opiniones: (n: number) => EN.cuenta(n, "review", "reviews"),
+    zona: (zona: string) => `Around ${zona}`,
+    llegar: (clase: string, de: string, a: string) => `${conMayuscula(transporteEn(clase))}, ${de} to ${a}`,
+    escalas: (n: number) => (n === 0 ? "direct" : EN.cuenta(n, "stop", "stops")),
+    guardado: "a saved price, seen days ago",
+    visto: (fecha: string) => `Seen ${fecha}`,
+    cerrado: (manera: string, fecha: string) => `Closed on ${fecha}, with "${manera}".`,
+    caduca: (fecha: string) => `This link works until ${fecha}.`,
+    llegando: "Opening the trip",
+    sinMapa: "This trip is still being made: there is nothing to see yet. Open the link again later.",
+    noVale: "This link does not work",
+    noValeTexto: "It may have been removed, or it has expired. Ask whoever sent it to you for a new one.",
+    espera: "Too many tries from here. Wait a few minutes and open the link again.",
+    sinCasa: "El Dorado cannot be reached right now. Open the link again in a moment.",
+    tuyo: "Plan your own trip with El Dorado",
   },
 };
 
@@ -3752,6 +3811,9 @@ const es: Textos = {
       versions: "Leer las versiones de tu viaje",
       version: "Leer una versión de tu viaje",
       pieces: "Leer cada pieza de tu viaje",
+      share_state: "Ver si tu viaje tiene un enlace para compartirlo",
+      share_trip: "Crear un enlace para compartir tu viaje",
+      unshare_trip: "Quitar el enlace de tu viaje",
       choices: "Leer tus elecciones",
       impact: "Calcular lo que rehace y cuesta un cambio",
       lodging_impact: "Calcular lo que rehace y cuesta otra búsqueda",
@@ -4228,6 +4290,60 @@ const es: Textos = {
     noSeSabe: (partes) =>
       `Todavía no se sabe, y no se suma: ${new Intl.ListFormat("es", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo) => (modo === null ? "sin un modo sabido todavía" : modo),
+  },
+  compartir: {
+    titulo: "Compartir este viaje",
+    texto:
+      "Un enlace para quien viaja contigo: ve el viaje en el mapa, sus días y lo que cuesta. No puede cambiar nada, y no ve tu cuenta, tu chat ni tu IA.",
+    crear: "Crear un enlace",
+    otro: "Crear otro enlace",
+    otroTexto: "Un enlace nuevo sustituye a este, que deja de valer en el momento.",
+    copiar: "Copiar el enlace",
+    copiado: "Copiado",
+    soloAhora: "Cópialo ahora: por tu seguridad, solo se enseña esta vez.",
+    hasta: (fecha) => `Vale hasta el ${fecha}.`,
+    tienes: (desde, hasta) =>
+      `Tienes un enlace, creado el ${desde}, que vale hasta el ${hasta}. No lo guardamos: para mandarlo otra vez, crea otro.`,
+    ninguno: "No hay enlace: nadie puede abrir este viaje desde fuera.",
+    quitar: "Quitar el enlace",
+    quitarTexto: "Deja de valer en el momento.",
+    etiqueta: "Enlace a tu viaje compartido",
+    fallo: (clave) =>
+      (
+        ({
+          no_session: "Tu sesión ha terminado. Vuelve a entrar.",
+          not_found: "Este viaje no es tuyo, o ya no existe.",
+          no_house: "Ahora no se puede llegar a El Dorado. Vuelve a probar en un momento.",
+          house_down: "Ahora no se puede llegar a El Dorado. Vuelve a probar en un momento.",
+        }) as Record<string, string>
+      )[clave] ?? "Algo ha fallado. Vuelve a probar en un momento.",
+    rotulo: "Viaje compartido",
+    linea: "Un viaje que te han compartido en El Dorado. Puedes mirarlo; desde aquí no se puede cambiar nada.",
+    viajeros: (adultos, ninos) =>
+      ninos === 0
+        ? ES.cuenta(adultos, "adulto", "adultos")
+        : `${ES.cuenta(adultos, "adulto", "adultos")} y ${ES.cuenta(ninos, "niño", "niños")}`,
+    pestanas: { days: "Días", stay: "Dormir", money: "Cuentas" },
+    elegida: "La elegida",
+    dormirEn: (noches) => `Dónde se duerme, ${noches}`,
+    porNoches: (noches) => `por ${tusNochesEs(noches)}`,
+    nota: (n) => `Nota ${ES.cifra(n)}`,
+    estrellas: (n) => ES.cuenta(n, "estrella", "estrellas"),
+    opiniones: (n) => ES.cuenta(n, "opinión", "opiniones"),
+    zona: (zona) => `Por ${zona}`,
+    llegar: (clase, de, a) => `${conMayuscula(transporteEs(clase))}, de ${de} a ${a}`,
+    escalas: (n) => (n === 0 ? "directo" : ES.cuenta(n, "escala", "escalas")),
+    guardado: "un precio guardado, visto hace días",
+    visto: (fecha) => `Visto el ${fecha}`,
+    cerrado: (manera, fecha) => `Cerrado el ${fecha}, con «${manera}».`,
+    caduca: (fecha) => `Este enlace vale hasta el ${fecha}.`,
+    llegando: "Abriendo el viaje",
+    sinMapa: "Este viaje todavía se está haciendo: aún no hay nada que ver. Vuelve a abrir el enlace más tarde.",
+    noVale: "Este enlace no vale",
+    noValeTexto: "Puede que lo hayan quitado, o que haya caducado. Pide uno nuevo a quien te lo mandó.",
+    espera: "Demasiados intentos desde aquí. Espera unos minutos y vuelve a abrir el enlace.",
+    sinCasa: "Ahora no se puede llegar a El Dorado. Vuelve a abrir el enlace en un momento.",
+    tuyo: "Planea tu propio viaje con El Dorado",
   },
 };
 
