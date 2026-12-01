@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
 import {
+  basesDelBoton,
   clavesDeCara,
   comoEstaElBoton,
   conMapa,
@@ -69,10 +70,21 @@ function LoQueCostaria({ t, idioma, impacto }: Comun & { impacto: Record<string,
   return <p className="dato impacto__cuesta">{cuesta(c.usd)}</p>;
 }
 
+/**
+ * De qué bases es lo que espera tu botón, en un viaje de varias (arreglo del bloque 15): la única que cambia, por su
+ * nombre, y que las demás se quedan como están; o que es en todas.
+ */
+function LasBases({ c, impacto }: { c: Textos["chat"]; impacto: Record<string, unknown> }) {
+  const b = basesDelBoton(impacto);
+  if (b === null) return null;
+  return <p className="dato">{"todas" in b ? c.enTodas(b.de) : c.soloEstaBase(b.sola.nombre, b.de - 1)}</p>;
+}
+
 /** Un valor de lo pedido, en palabras: su nombre si la casa lo sabe; una lista, separada por comas. */
 const valorDe = (l: LineaPedida, c: Textos["chat"]): string =>
   l.name ??
   (l.field === "screenshot" && typeof l.value === "number" ? c.laCaptura(l.value) : null) ??
+  (l.field === "base" && l.value === "all" ? c.todasLasBases : null) ??
   (Array.isArray(l.value)
     ? l.value.map((v) => String(v)).join(", ")
     : typeof l.value === "boolean"
@@ -270,6 +282,7 @@ function LaAccion({
         <span>{nombre}</span>
       </span>
       {b !== null && <LoPedido c={c} asked={b.asked} />}
+      {b !== null && <LasBases c={c} impacto={b.impact} />}
       {/* Para cuántos es el precio va con lo que va a hacer, antes de lo que cuesta. */}
       {b !== null && como === "vale" && a.key === "add_own_flight" && trip !== null && (
         <ParaCuantos t={t} idioma={idioma} id={trip} valor={paraCuantos} alCambiar={setParaCuantos} />

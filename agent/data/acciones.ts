@@ -138,6 +138,26 @@ export type Accion = {
    * suya, y no lo que el conductor diga que dijo; y el botón la enseña como su cita.
    */
   cita?: string;
+  /**
+   * Si con varias bases es de una base (15.7, arreglo del bloque 15): pedida por el conductor en un viaje de varias
+   * bases, lleva `base`, un id de la lista de bases de ese viaje, que la casa comprueba antes de dejar el botón. Sin
+   * ella no se hace y se dice que falta (`base_needed`, con las bases para preguntar cuál); con una que no es del
+   * viaje, `bad_base`. `una_o_todas`: también todas a la vez (`TODAS_LAS_BASES`), solo con las palabras del viajero
+   * que lo piden (su cita). En un viaje de una base no se pide. Por la web, como siempre: la ficha manda su base.
+   */
+  deUnaBase?: "una" | "una_o_todas";
+};
+
+/** La base que dice «todas a la vez», en `base` de una acción `una_o_todas`: solo con las palabras del viajero. */
+export const TODAS_LAS_BASES = "all";
+
+/** La base de una acción de una base (`deUnaBase`): un id de la lista de bases del viaje, nunca texto libre. */
+const BASE: Campo = {
+  campo: "base",
+  forma: "text",
+  obligatorio: false,
+  nulo: true,
+  que: "Several bases only: the id of the one base, from bases.json; the others stay. If unclear, ask; never guess",
 };
 
 const TECHO: Campo = {
@@ -366,17 +386,34 @@ export const ACCIONES: readonly Accion[] = [
         obligatorio: true,
         que: "{ zone, minimums, max_price, tastes }: the area, the minimums, the top price or the tastes",
       },
+      {
+        ...BASE,
+        que:
+          `Several bases only: one base id of bases.json; "${TODAS_LAS_BASES}" ` +
+          "only if the traveller asked for every base",
+      },
+      {
+        campo: "said",
+        forma: "text",
+        obligatorio: false,
+        nulo: true,
+        que:
+          `With base "${TODAS_LAS_BASES}" only: the traveller's words asking for every base, ` +
+          "a whole sentence of theirs",
+      },
       TECHO,
     ],
     momentos: CON_VERSION,
     comprueba: [...QUE_GASTA, "daily_cap", "fields"],
     gasta: "always",
     coste: "impact",
-    deja: "A new version with the new lodging search; the one before stays",
+    deja: "A new version with the new lodging search; the one before stays. With several bases, only that base's",
     lee: false,
     cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento",
+    cita: "said",
+    deUnaBase: "una_o_todas",
   },
   {
     clave: "ask_lodging",
@@ -750,7 +787,10 @@ export const ACCIONES: readonly Accion[] = [
     clave: "lodging_impact",
     que: "What another lodging search would redo and cost, before doing anything",
     necesita: "trip",
-    pide: [{ campo: "search", forma: "object", obligatorio: false, que: "The area, the minimums or the top price" }],
+    pide: [
+      { campo: "search", forma: "object", obligatorio: false, que: "The area, the minimums or the top price" },
+      BASE,
+    ],
     momentos: CON_VERSION,
     comprueba: ["owner", "trip_state", "fields"],
     gasta: "never",
@@ -961,7 +1001,13 @@ export const ACCIONES: readonly Accion[] = [
     clave: "find_own_lodging",
     que: "Find in the lodging source a lodging the traveller found on their own, by its name or a link; code, no AI",
     necesita: "trip",
-    pide: [{ campo: "lodging", forma: "text", obligatorio: true, que: "The name (and where it is) or link they give" }],
+    pide: [
+      { campo: "lodging", forma: "text", obligatorio: true, que: "The name (and where it is) or link they give" },
+      {
+        ...BASE,
+        que: "Only on a trip with several bases, if known: the id of the base to look around; else around each",
+      },
+    ],
     momentos: CON_VERSION,
     comprueba: ["owner", "trip_state", "daily_cap", "fields"],
     gasta: "never",
@@ -985,17 +1031,19 @@ export const ACCIONES: readonly Accion[] = [
         nulo: true,
         que: "The id of the one they picked, if several",
       },
+      BASE,
       TECHO,
     ],
     momentos: CON_VERSION,
     comprueba: [...QUE_GASTA, "daily_cap", "fields"],
     gasta: "always",
     coste: "impact",
-    deja: "A new version with the lodging as one more, marked as theirs; or that it is not in the source",
+    deja: "A new version with the lodging as one more, marked as theirs, in its base; or that it is not in the source",
     lee: false,
     cambia: true,
     estado: "built",
     ruta: "POST /viajes/<id>/alojamiento/tuyo",
+    deUnaBase: "una",
   },
   {
     clave: "flight_screenshot",

@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { PiezaDelViaje } from "../data/momentos.ts";
 import { PARADO } from "../data/pasos.ts";
-import type { Viaje } from "../output/viaje.ts";
-import { comprobarElecciones, SIN_ELEGIR, type Elecciones } from "../scripts/elecciones.ts";
+import { baseDeUnAlojamiento, maneraPorBasesDe, porBasesDe, type Viaje } from "../output/viaje.ts";
+import { comprobarElecciones, maneraDe, SIN_ELEGIR, type Elecciones } from "../scripts/elecciones.ts";
 import { estadoDe, type EstadoDelViaje } from "../scripts/estado.ts";
 import { impactoDe } from "../scripts/impacto.ts";
 import { apuntar, guardarJson, leerVersion, ultimoRun, type ViajeEnLaMesa } from "./mesa.ts";
@@ -217,6 +217,47 @@ export function huellaDelViaje(v: ViajeEnLaMesa): string {
   const diario = join(v.carpeta, "diario.jsonl");
   h.update(`diario\0${existsSync(diario) ? statSync(diario).size : 0}`);
   return h.digest("hex").slice(0, 32);
+}
+
+/** Una base de un viaje de varias bases, como la ve el conductor: en datos, sin frases. */
+export type BaseParaElConductor = {
+  id: string;
+  name: string;
+  check_in: string;
+  check_out: string;
+  nights: number;
+  /** Su alojamiento en la manera elegida (o el que elegiste para ella), por su id y su nombre del viaje. */
+  lodging: { id: string; name: string } | null;
+  /** Los alojamientos del viaje que son de esta base, por su id: así sabe de qué base es una ficha. */
+  lodgings: string[];
+};
+
+/**
+ * Las bases de la versión que se enseña, para el conductor (arreglo del bloque 15): cada una con su id, su nombre, sus
+ * fechas, sus noches y su alojamiento en la manera elegida. Vacío en un viaje de una base, que sigue como estaba.
+ */
+export function basesParaElConductor(v: ViajeEnLaMesa): BaseParaElConductor[] {
+  const viaje = viajeDeLaVersion(v);
+  if (viaje === null) return [];
+  const { bases } = porBasesDe(viaje);
+  if (bases.length <= 1) return [];
+  const e = leerElecciones(v);
+  const manera = maneraDe(viaje, e);
+  const enLaManera = manera === null ? [] : maneraPorBasesDe(viaje, manera).alojamientos;
+  const tuyo = e.lodging === null ? null : baseDeUnAlojamiento(viaje, e.lodging);
+  const nombre = (id: string | null | undefined): { id: string; name: string } | null => {
+    const a = viaje.alojamientos.find((x) => x.id === id);
+    return a === undefined ? null : { id: a.id, name: a.nombre };
+  };
+  return bases.map((b) => ({
+    id: b.id,
+    name: b.nombre,
+    check_in: b.entrada,
+    check_out: b.salida,
+    nights: b.noches,
+    lodging: nombre(tuyo === b.id ? e.lodging : enLaManera.find((x) => x.base === b.id)?.alojamiento),
+    lodgings: viaje.alojamientos.map((a) => a.id).filter((id) => baseDeUnAlojamiento(viaje, id) === b.id),
+  }));
 }
 
 /** Los nombres de los alojamientos y los sitios de la versión que se enseña, por su identificador: para un botón. */
