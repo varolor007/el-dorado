@@ -30,6 +30,7 @@ import {
 } from "../../agent/launcher/puerta_a_la_web.ts";
 import { fotoCompartida, type Compartido } from "../../agent/output/compartido.ts";
 import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
+import type { Elecciones } from "../../agent/scripts/elecciones.ts";
 import { repartirPorBases } from "../../web/src/lib/bases.ts";
 import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
 import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
@@ -460,6 +461,121 @@ test("un viaje a medias, o sin mapa todavía, se dice y no se enseña nada más"
     assert.equal((abierto.cuerpo.shared as { listo: boolean }).listo, false);
     assert.ok(!abierto.texto.includes(ENTENDIDO.destination.name));
   });
+});
+
+test("cada hoja de la foto pasa por su forma: un objeto donde iba un texto o un número no sale nunca", () => {
+  // El viaje de una base, con todo lo que puede llevar puesto; y el de varias bases, como es.
+  const una = structuredClone(viajeInventado()) as Viaje & Record<string, unknown>;
+  const primera = una.paradas[0];
+  primera.mejorHora = "morning";
+  primera.reservar = true;
+  Object.assign(una.alojamientos[0], { zona: "Centro", andando: 12, aPie: true, puntos: 8.1 });
+  una.zonasDeLaRuta = [{ id: "z1", nombre: "Centro" }];
+  una.caminos = {
+    fuente: "inventada",
+    visto: "2026-11-23T10:00:00.000Z",
+    caminos: [{ de: primera.punto, a: una.paradas[1].punto, aPie: { metros: 800, minutos: 10 } }],
+  };
+  una.entradas = {
+    sitios: [
+      {
+        parada: primera.id,
+        precios: null,
+        horarios: [
+          {
+            desde: "2027-01-01",
+            hasta: "2027-12-31",
+            franjas: [{ dias: ["mon", "tue"], abre: "09:00", cierra: "18:00" }],
+            cierra: ["2027-02-13"],
+            fuente: { url: "https://horarios.example/", visto: "2026-11-23" },
+          },
+        ],
+        reservar: null,
+        web: null,
+        mirado: true,
+      },
+    ],
+    falta: null,
+  };
+  una.cierre = {
+    cuando: "2027-01-02T10:00:00.000Z",
+    manera: "cheapest",
+    moneda: "EUR",
+    total: { antes: 400, hoy: 410 },
+  } as unknown as Viaje["cierre"];
+  const elecciones = {
+    way: "cheapest",
+    lodging: una.alojamientos[0].id,
+    transport: una.transportes[0]?.id ?? null,
+    pace: "calm",
+    removed: [primera.id],
+    added: [una.paradas[1].id],
+    moved: { [primera.id]: 1 },
+    tastes: [],
+  } as unknown as Elecciones;
+
+  /** Los caminos a cada hoja (un texto, un número, un sí o un null) de lo que se le da. */
+  const hojas = (x: unknown, camino: (string | number)[] = []): (string | number)[][] =>
+    typeof x === "object" && x !== null
+      ? Object.entries(x).flatMap(([k, y]) => hojas(y, [...camino, Array.isArray(x) ? Number(k) : k]))
+      : [camino];
+  const poner = (raiz: unknown, camino: (string | number)[], valor: unknown): void => {
+    let x = raiz as Record<string | number, unknown>;
+    for (const k of camino.slice(0, -1)) x = x[k] as Record<string | number, unknown>;
+    x[camino[camino.length - 1]] = valor;
+  };
+  const marcaDe = (n: number): { marca: string; toString: () => string } => {
+    const marca = `MARCA-QUE-NO-SALE-${n}`;
+    return { marca, toString: () => marca };
+  };
+
+  let n = 0;
+  for (const original of [una, viajeDeBasesInventado()]) {
+    for (const camino of hojas(original)) {
+      const v = structuredClone(original);
+      const marca = marcaDe(n++);
+      poner(v, camino, marca);
+      let c: Compartido;
+      try {
+        c = fotoCompartida(v, elecciones, "2027-02-01T00:00:00.000Z");
+      } catch (e) {
+        assert.fail(`${camino.join(".")}: la foto se rompe (${String(e)})`);
+      }
+      assert.ok(!JSON.stringify(c).includes(marca.marca), camino.join("."));
+    }
+    // Y en lo que eligió el dueño.
+    for (const camino of hojas(elecciones)) {
+      const e = structuredClone(elecciones);
+      const marca = marcaDe(n++);
+      poner(e, camino, marca);
+      assert.ok(!JSON.stringify(fotoCompartida(original, e, "2027-02-01T00:00:00.000Z")).includes(marca.marca));
+    }
+  }
+  assert.ok(n > 300, `solo se cambiaron ${n} hojas`);
+
+  // Las fotos de un alojamiento, solo direcciones seguras; y lo que sí tiene su forma, sale tal cual.
+  const conFotos = structuredClone(una);
+  conFotos.alojamientos[0].fotos = ["http://fotos.invalid/a.jpg", "javascript:alert(1)", "https://fotos.invalid/b.jpg"];
+  conFotos.alojamientos[0].fotosDeHabitacion = 3;
+  const sale = fotoCompartida(conFotos, elecciones, "2027-02-01T00:00:00.000Z");
+  assert.ok(sale.listo);
+  const suyo = sale.viaje.alojamientos.find((a) => a.id === una.alojamientos[0].id)!;
+  assert.deepEqual(suyo.fotos, ["https://fotos.invalid/b.jpg"]);
+  assert.equal(suyo.fotosDeHabitacion, 1);
+  assert.equal(suyo.zona, "Centro");
+  assert.equal(sale.viaje.entradas?.sitios[0].horarios?.[0].franjas[0].abre, "09:00");
+  assert.deepEqual(sale.cerrado, { manera: "cheapest", total: 410, moneda: "EUR", cuando: "2027-01-02" });
+  assert.equal(sale.elegido.ritmo, "calm");
+  assert.deepEqual(sinFrases(comprobarViaje(sale.viaje)), []);
+});
+
+test("comprobar un viaje no se rompe si de dónde sale una parada no es un texto: da su pega", () => {
+  const v = structuredClone(viajeInventado());
+  (v.paradas[0].origen as { fuente: unknown }).fuente = { marca: 1 };
+  (v.paradas[1] as { porQue: unknown }).porQue = 7;
+  const pegas = comprobarViaje(v);
+  assert.ok(pegas.some((p) => p.donde === `paradas.${v.paradas[0].id}` && p.que === "no dice de dónde sale"));
+  assert.ok(pegas.some((p) => p.donde === `paradas.${v.paradas[1].id}` && p.que === "no dice por qué ir"));
 });
 
 // ---------- 6. el freno

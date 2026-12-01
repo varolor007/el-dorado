@@ -924,8 +924,16 @@ export function comprobarViaje(v: Viaje): Pega[] {
     const donde = `paradas.${p.id}`;
     if (!enElMapa(p.punto)) pega(donde, "la parada no está en el mapa");
     if (!(p.minutos > 0)) pega(donde, "no dice lo que lleva verla");
-    if (p.porQue.trim() === "") pega(donde, "no dice por qué ir");
-    if (p.origen.fuente.trim() === "" || Number.isNaN(Date.parse(p.origen.visto))) pega(donde, "no dice de dónde sale");
+    // Lo que no es un texto da su pega, y no rompe la comprobación.
+    if (typeof p.porQue !== "string" || p.porQue.trim() === "") pega(donde, "no dice por qué ir");
+    const origen = p.origen as { fuente: unknown; visto: unknown } | null;
+    if (
+      typeof origen?.fuente !== "string" ||
+      origen.fuente.trim() === "" ||
+      typeof origen.visto !== "string" ||
+      Number.isNaN(Date.parse(origen.visto))
+    )
+      pega(donde, "no dice de dónde sale");
     if (p.foto !== null && (p.foto.autor === null || p.foto.licencia === null))
       pega(donde, "su foto no lleva su autor o su licencia");
   }

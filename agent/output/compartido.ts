@@ -12,7 +12,10 @@
 // Sin nada de Node: la web lo lee igual.
 
 import type { Elecciones } from "../scripts/elecciones.ts";
+import { MODOS_DE_TRASLADO } from "../data/bases.ts";
+import { DIAS_DE_LA_SEMANA, FALTAS_DE_UNA_CAPA } from "../data/capas.ts";
 import { FOTOS_DE_UN_ALOJAMIENTO } from "../data/compartir.ts";
+import { MOTIVOS_DE_FUERA } from "../data/dias.ts";
 import { avisosDe } from "../data/palabras.ts";
 import type {
   Alojamiento,
@@ -35,6 +38,7 @@ import type {
   Traslado,
   Viaje,
 } from "./viaje.ts";
+import { MANERAS, RITMOS, TRANSPORTES } from "./viaje.ts";
 
 /** Lo que eligió el dueño encima de la versión: la manera, dónde duerme, cómo llega, el ritmo y sus paradas. */
 export type ElegidoDelDueno = {
@@ -73,205 +77,356 @@ export type Compartido =
 /** El número del viaje que lleva la foto: ninguno de la casa. */
 export const ID_DEL_COMPARTIDO = "shared";
 
-const punto = (p: Punto): Punto => ({ lat: p.lat, lon: p.lon });
-const tramo = (t: Tramo | undefined): Tramo | undefined =>
-  t === undefined ? undefined : { metros: t.metros, minutos: t.minutos };
-const sinUndefined = <T extends Record<string, unknown>>(o: T): T =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+// Cada hoja que sale pasa por una de estas ayudas, sin excepción: un texto recortado a su tope, un número finito, una
+// fecha con su forma, una clave de su lista o un sí. Lo que no es eso sale vacío (null, cero, falso o nada): si un
+// productor cambia de forma mañana y deja un objeto donde iba un texto, no sale lo que traiga.
+
+/** Lo largo de cada clase de texto, como mucho. */
+const TOPE = { clave: 120, codigo: 16, nombre: 300, url: 2048 } as const;
+
+/** Un texto, recortado a su tope; null si no es un texto. */
+export const texto = (x: unknown, tope: number): string | null => (typeof x === "string" ? x.slice(0, tope) : null);
+/** Un número finito; null si no lo es. */
+export const numero = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
+/** Una fecha (`2027-02-12`) o una hora (`2027-02-12T10:00:00.000Z`) con su forma; null si no la tiene. */
+const FECHA = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+export const fecha = (x: unknown): string | null => (typeof x === "string" && FECHA.test(x) ? x : null);
+/** Una hora del día, `HH:MM`. */
+const hora = (x: unknown): string | null => (typeof x === "string" && /^\d{2}:\d{2}$/.test(x) ? x : null);
+/** Una clave de su lista cerrada; null si no es de ella. */
+const de = <T extends string>(x: unknown, lista: readonly T[]): T | null =>
+  typeof x === "string" && (lista as readonly string[]).includes(x) ? (x as T) : null;
+const si = (x: unknown): boolean => x === true;
+/** Una lista; vacía si no lo es. */
+const lista = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+/** Una lista de textos: lo que no es un texto se cae. */
+const textos = (x: unknown, tope: number): string[] =>
+  lista(x).flatMap((y) => {
+    const t = texto(y, tope);
+    return t === null ? [] : [t];
+  });
+const clave = (x: unknown): string => texto(x, TOPE.clave) ?? "";
+const nombre = (x: unknown): string => texto(x, TOPE.nombre) ?? "";
+const nombreONull = (x: unknown): string | null => texto(x, TOPE.nombre);
+const fechaONada = (x: unknown): string => fecha(x) ?? "";
+const cero = (x: unknown): number => numero(x) ?? 0;
+/** Un objeto, para leer sus campos sin romperse: lo que no es un objeto se lee vacío. */
+const o = (x: unknown): Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
+
+const punto = (x: unknown): Punto => ({ lat: cero(o(x).lat), lon: cero(o(x).lon) });
+const tramo = (x: unknown): Tramo | undefined =>
+  x === undefined ? undefined : { metros: cero(o(x).metros), minutos: cero(o(x).minutos) };
+const sinUndefined = <T extends Record<string, unknown>>(x: T): T =>
+  Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as T;
+/** Un campo que el viaje puede no traer: si no lo trae, no sale; si lo trae, pasa por su ayuda. */
+const siLoTrae = <T>(x: unknown, como: (y: unknown) => T): T | undefined => (x === undefined ? undefined : como(x));
 
 /** Un precio, sin su enlace: lo que cuesta, en qué moneda, quién lo vende y de cuándo es. */
-const precio = (p: Precio): Precio => ({
-  total: p.total,
-  moneda: p.moneda,
-  vendedor: p.vendedor,
-  visto: p.visto,
-  enlace: null,
-});
+const precio = (x: unknown): Precio => {
+  const p = o(x);
+  return {
+    total: cero(p.total),
+    moneda: texto(p.moneda, TOPE.codigo) ?? "",
+    vendedor: nombreONull(p.vendedor),
+    visto: fechaONada(p.visto),
+    enlace: null,
+  };
+};
 
-const foto = (f: Foto | null): Foto | null =>
-  f === null ? null : { url: f.url, autor: f.autor, licencia: f.licencia, pagina: f.pagina };
+/** Una dirección de la web segura: un texto que empieza por `https:`. */
+const https = (x: unknown): string | null => {
+  const t = texto(x, TOPE.url);
+  return t !== null && t.startsWith("https:") ? t : null;
+};
 
-function parada(p: Parada): Parada {
+function foto(x: unknown): Foto | null {
+  if (x === null || x === undefined) return null;
+  const f = o(x);
+  const url = texto(f.url, TOPE.url);
+  if (url === null) return null;
+  return { url, autor: nombreONull(f.autor), licencia: nombreONull(f.licencia), pagina: texto(f.pagina, TOPE.url) };
+}
+
+function parada(x: unknown): Parada {
+  const p = o(x);
+  const origen = o(p.origen);
   return sinUndefined({
-    id: p.id,
-    nombre: p.nombre,
-    clase: p.clase,
+    id: clave(p.id),
+    nombre: nombre(p.nombre),
+    clase: clave(p.clase),
     punto: punto(p.punto),
     // El porqué lo escribe un asiento para el dueño, con sus gustos delante: no sale.
     porQue: "",
-    minutos: p.minutos,
-    imprescindible: p.imprescindible,
+    minutos: cero(p.minutos),
+    imprescindible: si(p.imprescindible),
     foto: foto(p.foto),
-    origen: { fuente: p.origen.fuente, visto: p.origen.visto, enlace: null },
-    mejorHora: p.mejorHora,
-    reservar: p.reservar,
+    origen: { fuente: clave(origen.fuente), visto: fechaONada(origen.visto), enlace: null },
+    mejorHora: siLoTrae(p.mejorHora, (y) => texto(y, TOPE.codigo) ?? undefined),
+    reservar: siLoTrae(p.reservar, (y) => (typeof y === "boolean" ? y : undefined)),
   });
 }
 
-const dia = (d: Dia): Dia => ({ fecha: d.fecha, titulo: d.titulo, paradas: [...d.paradas], metros: [...d.metros] });
+const dia = (x: unknown): Dia => {
+  const d = o(x);
+  return {
+    fecha: fechaONada(d.fecha),
+    titulo: nombre(d.titulo),
+    paradas: textos(d.paradas, TOPE.clave),
+    metros: lista(d.metros).map(cero),
+  };
+};
 
-function alojamiento(a: Alojamiento): Alojamiento {
-  const fotos = a.fotos.slice(0, FOTOS_DE_UN_ALOJAMIENTO);
+function alojamiento(x: unknown): Alojamiento {
+  const a = o(x);
+  // Las fotos, solo direcciones seguras: lo que no empieza por `https:` se cae.
+  const fotos = lista(a.fotos)
+    .slice(0, FOTOS_DE_UN_ALOJAMIENTO)
+    .flatMap((f) => {
+      const u = https(f);
+      return u === null ? [] : [u];
+    });
   return sinUndefined({
-    id: a.id,
-    nombre: a.nombre,
+    id: clave(a.id),
+    nombre: nombre(a.nombre),
     punto: punto(a.punto),
-    estrellas: a.estrellas,
-    nota: a.nota,
-    opiniones: a.opiniones,
-    habitacion: a.habitacion,
-    metros: a.metros,
+    estrellas: numero(a.estrellas),
+    nota: numero(a.nota),
+    opiniones: numero(a.opiniones),
+    habitacion: nombreONull(a.habitacion),
+    metros: numero(a.metros),
     precio: precio(a.precio),
     otrasOfertas: [],
     fotos,
-    fotosDeHabitacion: Math.min(a.fotosDeHabitacion, fotos.length),
+    fotosDeHabitacion: Math.max(0, Math.min(cero(a.fotosDeHabitacion), fotos.length)),
     // Cómo es, lo que se dice y sus avisos son de la ficha que mira el dueño: no salen.
     comoEs: [],
     seDice: [],
     avisos: [],
-    zona: a.zona,
-    andando: a.andando,
-    aPie: a.aPie,
-    puntos: a.puntos,
+    zona: siLoTrae(a.zona, nombreONull),
+    andando: siLoTrae(a.andando, numero),
+    aPie: siLoTrae(a.aPie, (y) => (typeof y === "boolean" ? y : undefined)),
+    puntos: siLoTrae(a.puntos, numero),
     descartado: null,
   });
 }
 
-const transporte = (t: Transporte): Transporte => ({
-  id: t.id,
-  clase: t.clase,
-  de: t.de,
-  a: t.a,
-  sale: t.sale,
-  vuelve: t.vuelve,
-  escalas: t.escalas,
-  precio: precio(t.precio),
-  guardado: t.guardado,
-});
-
-function porBasesDeLaManera(p: ManeraPorBases): ManeraPorBases {
+const transporte = (x: unknown): Transporte => {
+  const t = o(x);
   return {
-    alojamientos: p.alojamientos.map((x) => ({ base: x.base, alojamiento: x.alojamiento })),
-    vuelta: p.vuelta,
-    traslados: p.traslados.map((x) => ({ traslado: x.traslado, modo: x.modo })),
+    id: clave(t.id),
+    clase: de(t.clase, TRANSPORTES) ?? "flight",
+    de: nombre(t.de),
+    a: nombre(t.a),
+    sale: fechaONada(t.sale),
+    vuelve: fecha(t.vuelve),
+    escalas: numero(t.escalas),
+    precio: precio(t.precio),
+    guardado: si(t.guardado),
+  };
+};
+
+const claveONull = (x: unknown): string | null => texto(x, TOPE.clave);
+
+function porBasesDeLaManera(x: unknown): ManeraPorBases {
+  const p = o(x);
+  const partes = o(p.partes);
+  return {
+    alojamientos: lista(p.alojamientos).map((y) => ({ base: clave(o(y).base), alojamiento: clave(o(y).alojamiento) })),
+    vuelta: claveONull(p.vuelta),
+    traslados: lista(p.traslados).map((y) => ({
+      traslado: clave(o(y).traslado),
+      modo: de(o(y).modo, MODOS_DE_TRASLADO),
+    })),
     partes: {
-      dormir: p.partes.dormir.map((x) => ({ base: x.base, total: x.total })),
-      llegar: p.partes.llegar,
-      volver: p.partes.volver,
-      traslados: p.partes.traslados,
+      dormir: lista(partes.dormir).map((y) => ({ base: clave(o(y).base), total: cero(o(y).total) })),
+      llegar: numero(partes.llegar),
+      volver: numero(partes.volver),
+      traslados: numero(partes.traslados),
     },
   };
 }
 
-function manera(m: Manera): Manera {
+function manera(x: unknown): Manera {
+  const m = o(x);
   return sinUndefined({
-    id: m.id,
-    alojamiento: m.alojamiento,
-    transporte: m.transporte,
-    total: m.total,
-    moneda: m.moneda,
+    id: de(m.id, MANERAS) ?? "cheapest",
+    alojamiento: clave(m.alojamiento),
+    transporte: claveONull(m.transporte),
+    total: cero(m.total),
+    moneda: texto(m.moneda, TOPE.codigo) ?? "",
     // Lo que gana y pierde cada manera, y su porqué, lo escribe el que explica para el dueño: no sale.
     gana: "",
     pierde: "",
-    porBases: m.porBases === undefined ? undefined : porBasesDeLaManera(m.porBases),
+    porBases: siLoTrae(m.porBases, porBasesDeLaManera),
   });
 }
 
-const base = (b: BaseDelViaje): BaseDelViaje => ({
-  id: b.id,
-  nombre: b.nombre,
-  punto: punto(b.punto),
-  noches: b.noches,
-  entrada: b.entrada,
-  salida: b.salida,
-  zonas: [...b.zonas],
-  dias: [...b.dias],
-});
+const base = (x: unknown): BaseDelViaje => {
+  const b = o(x);
+  return {
+    id: clave(b.id),
+    nombre: nombre(b.nombre),
+    punto: punto(b.punto),
+    noches: cero(b.noches),
+    entrada: fechaONada(b.entrada),
+    salida: fechaONada(b.salida),
+    zonas: textos(b.zonas, TOPE.clave),
+    dias: lista(b.dias).flatMap((d) => (fecha(d) === null ? [] : [d as string])),
+  };
+};
 
-const modo = (m: ModoMedido): ModoMedido => ({
-  modo: m.modo,
-  minutos: m.minutos,
-  coste: m.coste === null ? null : { importe: m.coste.importe, moneda: m.coste.moneda },
-  origen: m.origen === null ? null : { fuente: m.origen.fuente, visto: m.origen.visto, enlace: null },
-});
+const modo = (x: unknown): ModoMedido => {
+  const m = o(x);
+  const coste = o(m.coste);
+  const origen = o(m.origen);
+  return {
+    modo: de(m.modo, MODOS_DE_TRASLADO) ?? "car",
+    minutos: numero(m.minutos),
+    coste:
+      m.coste === null || m.coste === undefined
+        ? null
+        : { importe: cero(coste.importe), moneda: texto(coste.moneda, TOPE.codigo) ?? "" },
+    origen:
+      m.origen === null || m.origen === undefined
+        ? null
+        : { fuente: clave(origen.fuente), visto: fechaONada(origen.visto), enlace: null },
+  };
+};
 
-const traslado = (t: Traslado): Traslado => ({ id: t.id, de: t.de, a: t.a, fecha: t.fecha, modos: t.modos.map(modo) });
+const traslado = (x: unknown): Traslado => {
+  const t = o(x);
+  return {
+    id: clave(t.id),
+    de: clave(t.de),
+    a: clave(t.a),
+    fecha: fechaONada(t.fecha),
+    modos: lista(t.modos).map(modo),
+  };
+};
 
-const porBases = (p: PorBases): PorBases => ({
-  bases: p.bases.map(base),
-  traslados: p.traslados.map(traslado),
-  llegar: { base: p.llegar.base, fecha: p.llegar.fecha, transportes: [...p.llegar.transportes] },
-  volver: { base: p.volver.base, fecha: p.volver.fecha, transportes: [...p.volver.transportes] },
-});
+const extremo = (x: unknown): PorBases["llegar"] => {
+  const e = o(x);
+  return { base: clave(e.base), fecha: fechaONada(e.fecha), transportes: textos(e.transportes, TOPE.clave) };
+};
 
-const camino = (c: CaminoGuardado): CaminoGuardado =>
-  sinUndefined({ de: punto(c.de), a: punto(c.a), aPie: tramo(c.aPie), enCoche: tramo(c.enCoche) });
+const porBases = (x: unknown): PorBases => {
+  const p = o(x);
+  return {
+    bases: lista(p.bases).map(base),
+    traslados: lista(p.traslados).map(traslado),
+    llegar: extremo(p.llegar),
+    volver: extremo(p.volver),
+  };
+};
 
-const horario = (h: Horario): Horario => ({
-  desde: h.desde,
-  hasta: h.hasta,
-  franjas: h.franjas.map((f) => ({ dias: [...f.dias], abre: f.abre, cierra: f.cierra })),
-  cierra: [...h.cierra],
-  fuente: { url: h.fuente.url, visto: h.fuente.visto },
-});
+const camino = (x: unknown): CaminoGuardado => {
+  const c = o(x);
+  return sinUndefined({ de: punto(c.de), a: punto(c.a), aPie: tramo(c.aPie), enCoche: tramo(c.enCoche) });
+};
+
+const horario = (x: unknown): Horario => {
+  const h = o(x);
+  const fuente = o(h.fuente);
+  return {
+    desde: fecha(h.desde),
+    hasta: fecha(h.hasta),
+    franjas: lista(h.franjas).map((y) => ({
+      dias: lista(o(y).dias).flatMap((d) => {
+        const dd = de(d, DIAS_DE_LA_SEMANA);
+        return dd === null ? [] : [dd];
+      }),
+      abre: hora(o(y).abre) ?? "",
+      cierra: hora(o(y).cierra) ?? "",
+    })),
+    cierra: lista(h.cierra).flatMap((d) => (fecha(d) === null ? [] : [d as string])),
+    fuente: { url: texto(fuente.url, TOPE.url) ?? "", visto: fechaONada(fuente.visto) },
+  };
+};
 
 /**
  * De las entradas, solo los horarios de las paradas que salen: con ellos la web sabe qué día cierra cada sitio y
  * reparte los días como la casa. Ni sus precios (para quién y a qué edad), ni dónde se reserva, ni su web.
  */
-function entradas(e: DeLasEntradas, paradas: ReadonlySet<string>): DeLasEntradas {
+function entradas(x: unknown, paradas: ReadonlySet<string>): DeLasEntradas {
+  const e = o(x);
   return {
-    sitios: e.sitios
-      .filter((s) => paradas.has(s.parada))
+    sitios: lista(e.sitios)
+      .map(o)
+      .filter((s) => typeof s.parada === "string" && paradas.has(s.parada))
       .map((s) => ({
-        parada: s.parada,
+        parada: clave(s.parada),
         precios: null,
-        horarios: s.horarios === null ? null : s.horarios.map(horario),
+        horarios: s.horarios === null ? null : lista(s.horarios).map(horario),
         reservar: null,
         web: null,
-        mirado: s.mirado,
+        mirado: si(s.mirado),
       })),
-    falta: e.falta,
+    falta: de(e.falta, FALTAS_DE_UNA_CAPA),
   };
 }
 
 /** Los alojamientos y transportes que hacen falta para enseñar las tres maneras y lo que eligió el dueño. */
-function usados(v: Viaje, e: ElegidoDelDueno): { alojamientos: Set<string>; transportes: Set<string> } {
+function usados(
+  maneras: readonly Manera[],
+  pb: PorBases | undefined,
+  e: ElegidoDelDueno,
+): { alojamientos: Set<string>; transportes: Set<string> } {
   const alojamientos = new Set<string>();
   const transportes = new Set<string>();
-  for (const m of v.maneras) {
+  for (const m of maneras) {
     alojamientos.add(m.alojamiento);
     if (m.transporte !== null) transportes.add(m.transporte);
     for (const x of m.porBases?.alojamientos ?? []) alojamientos.add(x.alojamiento);
     if (m.porBases?.vuelta) transportes.add(m.porBases.vuelta);
   }
-  for (const id of [...(v.porBases?.llegar.transportes ?? []), ...(v.porBases?.volver.transportes ?? [])])
-    transportes.add(id);
+  for (const id of [...(pb?.llegar.transportes ?? []), ...(pb?.volver.transportes ?? [])]) transportes.add(id);
   if (e.alojamiento !== null) alojamientos.add(e.alojamiento);
   if (e.transporte !== null) transportes.add(e.transporte);
   return { alojamientos, transportes };
 }
 
 /** Lo elegido por el dueño, solo con lo que es de este viaje; sin sus gustos. */
-function elegidoDe(v: Viaje, e: Elecciones | null): ElegidoDelDueno {
-  const paradas = new Set(v.paradas.map((p) => p.id));
-  const dias = Math.max(0, v.dias.length);
-  const deParadas = (ids: readonly string[] | undefined): string[] => [
-    ...new Set((ids ?? []).filter((id) => paradas.has(id))),
+function elegidoDe(
+  v: { paradas: Set<string>; dias: number; maneras: Set<string>; alojamientos: Set<string>; transportes: Set<string> },
+  e: Elecciones | null,
+): ElegidoDelDueno {
+  const x = o(e);
+  const deLas = (id: unknown, ids: Set<string>): string | null => (typeof id === "string" && ids.has(id) ? id : null);
+  const deParadas = (ids: unknown): string[] => [
+    ...new Set(lista(ids).flatMap((id) => (typeof id === "string" && v.paradas.has(id) ? [id] : []))),
   ];
   return {
-    manera: e?.way != null && v.maneras.some((m) => m.id === e.way) ? e.way : null,
-    alojamiento: e?.lodging != null && v.alojamientos.some((a) => a.id === e.lodging) ? e.lodging : null,
-    transporte: e?.transport != null && v.transportes.some((t) => t.id === e.transport) ? e.transport : null,
-    ritmo: e?.pace ?? null,
-    quitadas: deParadas(e?.removed),
-    anadidas: deParadas(e?.added),
+    manera: deLas(x.way, v.maneras) as Manera["id"] | null,
+    alojamiento: deLas(x.lodging, v.alojamientos),
+    transporte: deLas(x.transport, v.transportes),
+    ritmo: de(x.pace, RITMOS),
+    quitadas: deParadas(x.removed),
+    anadidas: deParadas(x.added),
     fijadas: Object.fromEntries(
-      Object.entries(e?.moved ?? {}).filter(
-        ([id, n]) => paradas.has(id) && Number.isInteger(n) && n >= 0 && n < Math.max(dias, 64),
+      Object.entries(o(x.moved)).filter(
+        (par): par is [string, number] =>
+          v.paradas.has(par[0]) &&
+          typeof par[1] === "number" &&
+          Number.isInteger(par[1]) &&
+          par[1] >= 0 &&
+          par[1] < Math.max(v.dias, 64),
       ),
     ),
   };
+}
+
+/** El cierre, en corto: con qué manera, su total, su moneda y el día. Si algo no tiene su forma, no se dice. */
+function cerradoDe(x: unknown): CerradoDelViaje | null {
+  if (x === undefined || x === null) return null;
+  const c = o(x);
+  const t = o(c.total);
+  const total = numero(t.hoy) ?? numero(t.antes);
+  const manera = de(c.manera, MANERAS);
+  const moneda = texto(c.moneda, TOPE.codigo);
+  const cuando = fecha(c.cuando);
+  if (total === null || manera === null || moneda === null || cuando === null) return null;
+  return { manera, total, moneda, cuando: cuando.slice(0, 10) };
 }
 
 /**
@@ -279,64 +434,89 @@ function elegidoDe(v: Viaje, e: Elecciones | null): ElegidoDelDueno {
  * campo a campo. `caduca` es hasta cuándo vale el enlace.
  */
 export function fotoCompartida(v: Viaje, elecciones: Elecciones | null, caduca: string): Compartido {
-  const elegido = elegidoDe(v, elecciones);
-  const usa = usados(v, elegido);
-  const paradas = v.paradas.map(parada);
+  const x = o(v);
+  const destino = o(x.destino);
+  const encuadre = o(destino.encuadre);
+  const paradas = lista(x.paradas).map(parada);
   const deLasParadas = new Set(paradas.map((p) => p.id));
+  const dias = lista(x.dias).map(dia);
+  const maneras = lista(x.maneras).map(manera);
+  const pb = siLoTrae(x.porBases, porBases);
+  const todosLosAlojamientos = lista(x.alojamientos).map(alojamiento);
+  const todosLosTransportes = lista(x.transportes).map(transporte);
+  const elegido = elegidoDe(
+    {
+      paradas: deLasParadas,
+      dias: dias.length,
+      maneras: new Set(maneras.map((m) => m.id)),
+      alojamientos: new Set(todosLosAlojamientos.map((a) => a.id)),
+      transportes: new Set(todosLosTransportes.map((t) => t.id)),
+    },
+    elecciones,
+  );
+  const usa = usados(maneras, pb, elegido);
+  const idioma = texto(x.idioma, TOPE.codigo) ?? "en";
+  const caminos = o(x.caminos);
   const viaje: Viaje = sinUndefined({
     id: ID_DEL_COMPARTIDO,
     version: 1,
-    muestra: v.muestra === true,
-    idioma: v.idioma,
+    muestra: si(x.muestra),
+    idioma,
     destino: {
-      nombre: v.destino.nombre,
-      pais: v.destino.pais,
-      punto: punto(v.destino.punto),
+      nombre: nombre(destino.nombre),
+      pais: texto(destino.pais, TOPE.codigo) ?? "",
+      punto: punto(destino.punto),
       encuadre: {
-        oeste: v.destino.encuadre.oeste,
-        sur: v.destino.encuadre.sur,
-        este: v.destino.encuadre.este,
-        norte: v.destino.encuadre.norte,
+        oeste: cero(encuadre.oeste),
+        sur: cero(encuadre.sur),
+        este: cero(encuadre.este),
+        norte: cero(encuadre.norte),
       },
     },
-    entrada: v.entrada,
-    salida: v.salida,
-    adultos: v.adultos,
+    entrada: fechaONada(x.entrada),
+    salida: fechaONada(x.salida),
+    adultos: cero(x.adultos),
     // Las edades de los niños no salen: cuántos son va en la foto (`ninos`).
     ninos: [],
-    habitaciones: v.habitaciones,
-    ritmo: v.ritmo,
+    habitaciones: cero(x.habitaciones),
+    ritmo: de(x.ritmo, RITMOS) ?? "normal",
     paradas,
-    dias: v.dias.map(dia),
-    fuera: v.fuera.filter((id) => deLasParadas.has(id)),
-    porQueFuera: Object.fromEntries(Object.entries(v.porQueFuera ?? {}).filter(([id]) => deLasParadas.has(id))),
-    alojamientos: v.alojamientos.filter((a) => usa.alojamientos.has(a.id)).map(alojamiento),
-    transportes: v.transportes.filter((t) => usa.transportes.has(t.id)).map(transporte),
-    maneras: v.maneras.map(manera),
+    dias,
+    fuera: lista(x.fuera).flatMap((id) => (typeof id === "string" && deLasParadas.has(id) ? [id] : [])),
+    porQueFuera: Object.fromEntries(
+      Object.entries(o(x.porQueFuera)).flatMap(([id, m]) => {
+        const motivo = de(m, MOTIVOS_DE_FUERA);
+        return deLasParadas.has(id) && motivo !== null ? [[id, motivo]] : [];
+      }),
+    ),
+    alojamientos: todosLosAlojamientos.filter((a) => usa.alojamientos.has(a.id)),
+    transportes: todosLosTransportes.filter((t) => usa.transportes.has(t.id)),
+    maneras,
     palancas: [],
     // De los avisos, solo los dos de siempre, en el idioma del viaje: nunca sin ellos, y nunca uno de la casa.
-    avisos: [avisosDe(v.idioma).ia, avisosDe(v.idioma).precios],
+    avisos: [avisosDe(idioma).ia, avisosDe(idioma).precios],
     vistazo: null,
     caminos:
-      v.caminos === undefined
+      x.caminos === undefined
         ? undefined
-        : { fuente: v.caminos.fuente, visto: v.caminos.visto, caminos: v.caminos.caminos.map(camino) },
-    zonasDeLaRuta: v.zonasDeLaRuta?.map((z) => ({ id: z.id, nombre: z.nombre })),
-    entradas: v.entradas === undefined ? undefined : entradas(v.entradas, deLasParadas),
-    porBases: v.porBases === undefined ? undefined : porBases(v.porBases),
+        : {
+            fuente: clave(caminos.fuente),
+            visto: fechaONada(caminos.visto),
+            caminos: lista(caminos.caminos).map(camino),
+          },
+    zonasDeLaRuta: siLoTrae(x.zonasDeLaRuta, (z) =>
+      lista(z).map((y) => ({ id: clave(o(y).id), nombre: nombre(o(y).nombre) })),
+    ),
+    entradas: siLoTrae(x.entradas, (e) => entradas(e, deLasParadas)),
+    porBases: pb,
   });
-  const c = v.cierre;
-  const total = c === undefined ? null : (c.total.hoy ?? c.total.antes);
   return {
     formato: "compartido/1",
     listo: true,
     viaje,
-    ninos: v.ninos.length,
+    ninos: lista(x.ninos).length,
     elegido,
-    cerrado:
-      c === undefined || total === null
-        ? null
-        : { manera: c.manera, total, moneda: c.moneda, cuando: c.cuando.slice(0, 10) },
+    cerrado: cerradoDe(x.cierre),
     caduca,
   };
 }
