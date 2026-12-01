@@ -29,7 +29,9 @@
 //   falta algo de fuera, y lo común lo trae y sigue, antes de lanzar a nadie y entre un paso y otro. Si no contesta, se
 //   para sin guardar lo que dijo. Es la única manera: ni la puerta ni nadie lleva una consulta de otro modo.
 // - **Lo que va a la vez.** Un paso puede dar varios puestos que van a la vez (`aLaVez`), como las tandas de las
-//   entradas en un viaje; lo común los lanza juntos, y el tope de asientos de la casa lo guarda cada lanzamiento.
+//   entradas en un viaje; lo común los lanza juntos, y el tope de asientos de la casa lo guarda cada lanzamiento. Con
+//   techo, como en un run: lo que dicen que llevan los que trabajan cuenta, al llegar a él se les corta, y la consulta
+//   se para por el techo; lo que no llegó a arrancar no cuenta como lanzado.
 // - **Su botón.** Pedir una consulta gasta, así que es una acción de la casa con `cambia` y `gasta: "always"`: por la
 //   web, su ruta es el botón; pedida por el conductor, espera el botón del viajero, con lo pedido campo a campo
 //   (`agent/launcher/acciones.ts`). Nada se lanza sin `adelante.json`, ni por encima de su techo (`llevarConsulta`).
@@ -72,14 +74,14 @@ import type { Entendido } from "../scripts/formas.ts";
 import { motorDe, type ClaveDeMotor, type Motor } from "../data/acciones.ts";
 import { TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
-import type { Lanzador, Tope } from "./asiento.ts";
+import { SIN_EMPEZAR, type Lanzador, type Tope } from "./asiento.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
 import type { Fuentes } from "./investigar.ts";
 import { lanzarConOtraLlamada } from "./llamadas.ts";
 import { guardarJson } from "./mesa.ts";
 import { puestosDe } from "./puesto.ts";
-import { gastoDe, trabajosDe } from "./trabajos.ts";
+import { gastoDe, gastoParaElTecho, quitarTrabajo, trabajosDe, type EnMarcha } from "./trabajos.ts";
 
 /** Por qué no vale lo pedido, o por qué no se puede ahora, por su clave. */
 export class FalloDelMotor extends Error {}
@@ -339,20 +341,55 @@ export async function llevarConsulta<P>(
       if (puesto === undefined) throw new Error(`falta el puesto ${id}`);
       return puesto;
     });
-    // Si no entrega por algo que se pasa solo, se le llama otra vez, con lo mismo y bajo el mismo techo (16.1).
+    // Como en un run (`casa.ts`): lo que dicen que llevan los que trabajan cuenta para el techo, y al llegar a él se
+    // les corta a todos; el que esperaba su hueco ya no arranca. Si no entrega por algo que se pasa solo, se le llama
+    // otra vez, con lo mismo y bajo el mismo techo (16.1).
+    const techo = adelante.techo;
+    const enMarcha = new Map<string, EnMarcha>();
+    const corte = new AbortController();
+    const contado = (): number | null => gastoParaElTecho(carpeta, enMarcha);
     const puedeGastar = (): boolean => {
-      const g = gastoDe(carpeta);
-      return adelante.techo === null || (g.sabido && g.usd < adelante.techo);
+      if (techo === null) return true;
+      const c = contado();
+      return c !== null && c < techo;
     };
-    await Promise.all(
+    const lanzamientos = await Promise.allSettled(
       puestos.map((puesto) =>
         lanzarConOtraLlamada(carpeta, puesto, lanzador, {
           ahora,
           tope: o.tope ?? topeDe(puesto.asiento, TOPE_DE_UN_ASIENTO),
           puedeGastar,
+          corte: corte.signal,
+          alContar: (g, cota) => {
+            enMarcha.set(puesto.id, { usd: g.usd, cota });
+            if (techo !== null && !puedeGastar()) corte.abort();
+          },
+          alAcabarUna: () => enMarcha.delete(puesto.id),
         }),
       ),
     );
+    // Lo que no arrancó porque se llegó al techo mientras esperaba su hueco queda como si no se hubiera lanzado: ni es
+    // una llamada ni gastó.
+    let sinEmpezar = false;
+    lanzamientos.forEach((l, i) => {
+      if (l.status === "fulfilled" && l.value.r.error === SIN_EMPEZAR) {
+        quitarTrabajo(carpeta, l.value.puesto.id);
+        sinEmpezar = true;
+      }
+      // Lo que se rompió antes de arrancar (esperaba su turno) tampoco se lanzó.
+      const suyo = trabajosDe(carpeta).find((t) => t.puesto === puestos[i].id);
+      if (l.status === "rejected" && suyo?.estado === "queued") quitarTrabajo(carpeta, puestos[i].id);
+    });
+    // Se espera a todos antes de soltar: lo que va a la vez no sigue gastando por detrás con la cuenta ya suelta.
+    const roto = lanzamientos.find((l) => l.status === "rejected");
+    if (roto !== undefined) throw (roto as PromiseRejectedResult).reason;
+    // Cortado o sin arrancar por el techo, lo que sale estaría a medias: se para y se dice, como en un run.
+    if (corte.signal.aborted || sinEmpezar)
+      return pararConsulta(
+        carpeta,
+        [{ donde: "spend", que: "lo gastado llegó al techo que aceptó el viajero mientras trabajaban a la vez" }],
+        "ceiling",
+      );
   }
   const e = sigueConsulta(motor, carpeta, ahora());
   return e.estado === "working"
