@@ -7,6 +7,7 @@
 // El transporte público lo da de dos maneras: con los horarios oficiales, donde los tiene, y aproximado con las
 // líneas del mapa abierto, donde no. Se pide primero el de verdad; si no hay, el aproximado, y se dice que lo es.
 
+import { POST_QUE_SE_REPITEN } from "../../data/fuentes.ts";
 import type { ManeraDeIr } from "../../data/moverse.ts";
 import type { Punto } from "../distancias.ts";
 import { ahora, ErrorDeFuente, lista, numero, objeto, pedirJson } from "./http.ts";
@@ -144,7 +145,11 @@ export async function matrizDeCaminos(
     try {
       const url = `${BASE}/routematrix?${new URLSearchParams({ apiKey: clave }).toString()}`;
       medida = leerMatriz(
-        await pedirJson(FUENTE, url, { metodo: "POST", cuerpo: cuerpoDeMatriz(origenes, destinos, modo) }),
+        await pedirJson(FUENTE, url, {
+          metodo: "POST",
+          cuerpo: cuerpoDeMatriz(origenes, destinos, modo),
+          soloPregunta: POST_QUE_SE_REPITEN.matrizDeDistancias,
+        }),
         origenes.length,
         destinos.length,
       );

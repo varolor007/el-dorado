@@ -1,7 +1,7 @@
 // Los trabajos de la IA en un run: cada asiento que se lanzó, cómo está y lo que gastó de la clave del viajero.
 // Quedan en la carpeta del run, y de ahí salen lo que ve el viajero de cada trabajo y lo que lleva gastado.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ESTADOS_DE_UN_TRABAJO, type EstadoDeUnTrabajo } from "../data/pasos.ts";
 import { gastoQueVale, type Gasto } from "./asiento.ts";
@@ -69,6 +69,14 @@ export function apuntarTrabajo(run: string, t: Trabajo): void {
   guardarJson(join(run, TRABAJOS), todos);
 }
 
+/** Quita el trabajo de un puesto que no llegó a arrancar: su puesto queda como sin lanzar. */
+export function quitarTrabajo(run: string, puesto: string): void {
+  guardarJson(
+    join(run, TRABAJOS),
+    trabajosDe(run).filter((x) => x.puesto !== puesto),
+  );
+}
+
 /**
  * Aparta el trabajo de una llamada que no entregó (16.1): queda en su sitio con otro nombre, el de su llamada
  * apartada, y con lo que gastó, que sigue contando para el techo y para lo gastado. Su puesto queda libre.
@@ -91,7 +99,8 @@ export function acaboSinEntregar(run: string, puesto: string): boolean {
 /**
  * Lo que lleva gastado un run; `sabido` es falso si de algún trabajo acabado no se sabe lo que gastó, o si de uno
  * cortado solo se sabe lo que gastó hasta el corte. `deCortados` es la parte de lo gastado que es de asientos cortados,
- * que ya va dentro de `usd`.
+ * que ya va dentro de `usd`. Lo que aún trabaja no cuenta como no sabido; lo que se quedó trabajando porque la casa se
+ * cortó deja de estarlo al cerrarse (`cerrarLoCortado`), y entonces sí.
  */
 export function gastoDe(run: string): Gasto & { sabido: boolean; deCortados: number } {
   const total = { turnos: 0, entrada: 0, salida: 0, usd: 0, sabido: true, deCortados: 0 };
@@ -140,3 +149,66 @@ export function gastoParaElTecho(run: string, enMarcha?: ReadonlyMap<string, EnM
 
 /** Lo que dice que lleva gastado un asiento que aún trabaja, y lo más que puede estar gastando su vuelta en marcha. */
 export type EnMarcha = { usd: number; cota: number | null };
+
+/** Por qué acabó un trabajo que se quedó trabajando cuando la casa se cortó. */
+export const CORTADO_CON_LA_CASA = "la casa se cortó mientras trabajaba";
+
+/**
+ * Cierra lo que se quedó trabajando en una carpeta que nadie lleva ya, porque la casa se cortó (16.1): el que llegó a
+ * dejar su entrega queda hecho, y el que no, fallido. Lo que gastó no se sabe, y así se cuenta. Es la única manera de
+ * cerrarlo fuera de un run: la usan el chat, las lecturas de una captura y las consultas sueltas, al arrancar la casa
+ * (`cerrarLoCortadoDeLaMesa`) y al abrir su carpeta para seguir. Quien la llama sabe que nada trabaja en ella. Devuelve
+ * los que cerró.
+ */
+export function cerrarLoCortado(carpeta: string, ahora: Date): Trabajo[] {
+  const cerrados: Trabajo[] = [];
+  for (const t of trabajosDe(carpeta)) {
+    if (t.estado !== "queued" && t.estado !== "working") continue;
+    const entregado = existsSync(join(carpeta, "puestos", t.puesto, "out", "delivery.json"));
+    const cerrado: Trabajo = {
+      ...t,
+      // Lo que aún esperaba su turno no llegó a arrancar: no gastó nada.
+      ...(t.estado === "queued" && t.gasto === null ? { gasto: { turnos: 0, entrada: 0, salida: 0, usd: 0 } } : {}),
+      estado: entregado ? "done" : "failed",
+      hasta: ahora.toISOString(),
+      fallo: entregado ? null : CORTADO_CON_LA_CASA,
+    };
+    apuntarTrabajo(carpeta, cerrado);
+    cerrados.push(cerrado);
+  }
+  return cerrados;
+}
+
+/** Las carpetas numeradas que tiene una carpeta, si la tiene. */
+function numeradas(carpeta: string): string[] {
+  if (!existsSync(carpeta)) return [];
+  return readdirSync(carpeta)
+    .filter((x) => /^[1-9]\d*$/.test(x))
+    .map((x) => join(carpeta, x));
+}
+
+/** Las de dentro de una carpeta, sean cuales sean sus nombres. */
+function dentro(carpeta: string): string[] {
+  if (!existsSync(carpeta)) return [];
+  return readdirSync(carpeta, { withFileTypes: true })
+    .filter((x) => x.isDirectory())
+    .map((x) => join(carpeta, x.name));
+}
+
+/**
+ * Al arrancar la casa, nada suyo trabaja todavía: lo que se quedó trabajando en un turno del chat
+ * (`chat/<dueño>/<viaje>/<turno>/`), en la lectura de una captura (`viajes/<id>/capturas/<n>/`) o en una consulta
+ * suelta de los requisitos (`consultas/<dueño>/requisitos/<n>/`) se cortó, y se cierra (`cerrarLoCortado`). Los runs
+ * no: los cierra la casa al llevarlos, y les da su otra llamada (`casa.ts`). Lo lanzado desde la terminal mientras
+ * tanto, en otro proceso, no se distingue de lo cortado: no se llevan las dos a la vez sobre la misma mesa.
+ */
+export function cerrarLoCortadoDeLaMesa(mesa: string, ahora: Date): number {
+  const carpetas = [
+    ...dentro(join(mesa, "chat")).flatMap(dentro).flatMap(numeradas),
+    ...dentro(join(mesa, "viajes")).flatMap((v) => numeradas(join(v, "capturas"))),
+    ...dentro(join(mesa, "consultas")).flatMap((d) => numeradas(join(d, "requisitos"))),
+  ];
+  let n = 0;
+  for (const carpeta of carpetas) if (existsSync(join(carpeta, TRABAJOS))) n += cerrarLoCortado(carpeta, ahora).length;
+  return n;
+}

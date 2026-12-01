@@ -176,17 +176,19 @@ import { TOPE_DE_CAMBIOS, TOPES_DE_UN_VIAJE } from "../data/momentos.ts";
 import { cambioQueNoVale, queTrae } from "../scripts/cambios.ts";
 import { cartasDelViaje } from "./carrusel.ts";
 import { guardarJson } from "./mesa.ts";
-import { gastoDe, trabajosDe } from "./trabajos.ts";
+import { cerrarLoCortadoDeLaMesa, gastoDe, trabajosDe } from "./trabajos.ts";
 import { leerVivo } from "./vivo.ts";
 import type { Accion } from "../data/acciones.ts";
 import { ALOJAMIENTOS_TUYOS, BUSQUEDAS_DE_LO_TUYO, CAPTURA, PESO_DE_LA_CAPTURA } from "../data/tuyo.ts";
 import { abrirConElTuyo, buscarElTuyo, FalloDeLoTuyo, impactoDeUnTuyo, prepararElTuyo } from "./tuyo.ts";
 import {
+  carpetaDeLaCaptura,
   guardarCaptura,
   guardarLoDecidido,
   lecturaDeCara,
   llevarLaLectura,
   loQuePideLaCaptura,
+  noEntroPor,
   pedirLectura,
   type AlLlevarLaLectura,
   type Encoger,
@@ -437,6 +439,9 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   const oyentesDeCuenta = new Map<string, number>();
   const abiertos = new Set<ServerResponse>();
   const deLaCasa = new Set((o.correosDeLaCasa ?? []).flatMap((c) => correoQueVale(c) ?? []));
+  // Al arrancar, nada de esta casa trabaja aún: lo que se quedó trabajando en un chat, en la lectura de una captura o
+  // en una consulta suelta se cortó con la casa de antes, y se cierra, con lo que gastó como no sabido.
+  cerrarLoCortadoDeLaMesa(o.mesa, hoy());
 
   /** Con qué piensa una cuenta: la de la casa, solo si su correo está en la lista; si no, su clave, o nada. */
   const conQuePiensa = (c: Cuenta): "house" | "key" | null => {
@@ -665,7 +670,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const v = suViaje(p);
     const id = v.ficha.id;
     // Ni con un cierre en marcha (va en `marchas`, como la investigación) ni con su guía escribiéndose.
-    if (marchas.has(id) || guias.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const conQue = conQuePiensa(p.cuenta);
     if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
@@ -709,7 +714,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function confirmarLoEntendido(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const run = ultimoRun(v);
     const deLosPapeles = run !== null && !turnoDelViajero(run) && turnoDeLosPapeles(run);
     if (run === null || !(turnoDelViajero(run) || deLosPapeles)) throw new Fallo(409, "not_now");
@@ -747,12 +752,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function reintentarElPaso(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id)) throw new Fallo(409, "already_running");
-    // Con el viaje como su versión, solo se reintenta el cambio que se paró: el último run, de la versión que se
-    // enseña, y sin nada más en marcha.
+    // Sin nada en marcha. Con el viaje como su versión, solo se reintenta el cambio que se paró: el último run, de la
+    // versión que se enseña.
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const enSuVersion = v.ficha.estado === "on_map" || v.ficha.estado === "closed";
-    if (enSuVersion && (guias.has(id) || buscandoTransporte.has(id) || preguntas.has(id)))
-      throw new Fallo(409, "already_running");
     if (enSuVersion && cambioParado(v) === null) throw new Fallo(409, "not_now");
     const run = ultimoRun(v);
     if (run === null) throw new Fallo(409, "not_now");
@@ -789,7 +792,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function cerrarElViaje(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
     let cierre: { carpeta: string; n: number };
     if (pedido.prices !== undefined) {
@@ -935,7 +938,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function pedirLaGuia(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (guias.has(id) || marchas.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     if (v.ficha.estado !== "closed") throw new Fallo(409, "not_closed");
     if (apuntadoDesde(v, "guide", f.guias.horas) >= f.guias.deUnViaje) throw new Fallo(429, "too_many_guides");
     const conQue = conQuePiensa(p.cuenta);
@@ -980,7 +983,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     if (v.ficha.estado !== "on_map" || v.ficha.version === null) throw new Fallo(409, "not_now");
     if (p.metodo === "GET") return { estado: 200, cuerpo: { version: v.ficha.version, choices: leerElecciones(v) } };
     if (p.metodo !== "PUT") throw new Fallo(405, "method");
-    if (marchas.has(v.ficha.id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(v.ficha.id)) throw new Fallo(409, "already_running");
     if (!objeto(p.cuerpo) || !objeto(p.cuerpo.choices)) throw new Fallo(400, "bad_request");
     // Lo que se guarda dice de qué versión es: si mientras tanto se enseña otra, no se guarda encima de ella.
     const de = p.cuerpo.version;
@@ -1027,7 +1030,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     if (raiz !== "viajes" || que !== "transporte" || cual !== undefined || p.metodo !== "POST") return null;
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id) || guias.has(id) || buscandoTransporte.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     if (v.ficha.estado !== "on_map") throw new Fallo(409, "not_now");
     if (!objeto(p.cuerpo)) throw new Fallo(400, "bad_request");
     if (apuntadoDesde(v, "transport_search", BUSQUEDAS_DE_TRANSPORTE.horas) >= BUSQUEDAS_DE_TRANSPORTE.deUnViaje)
@@ -1055,7 +1058,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function elegirOtroTransporte(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id) || guias.has(id) || buscandoTransporte.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     // Cada elección rehace y puede gastar: tiene su freno, contado del diario.
     if (apuntadoDesde(v, "transport_choice", ELECCIONES_DE_TRANSPORTE.horas) >= ELECCIONES_DE_TRANSPORTE.deUnViaje)
       throw new Fallo(429, "too_many_choices");
@@ -1102,7 +1105,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
    */
   function volverALaVersion(p: Peticion): Respuesta {
     const v = suViaje(p);
-    if (marchas.has(v.ficha.id) || guias.has(v.ficha.id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(v.ficha.id)) throw new Fallo(409, "already_running");
     if (v.ficha.estado !== "on_map" && v.ficha.estado !== "closed") throw new Fallo(409, "not_now");
     const n = objeto(p.cuerpo) ? p.cuerpo.version : undefined;
     if (typeof n !== "number" || !v.ficha.versiones.some((x) => x.n === n)) throw new Fallo(400, "bad_version");
@@ -1252,16 +1255,23 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     }
     apuntar(v, "flight_reading", { captura: n }, hoy());
     apuntar(v, "button", { boton: "own_flight", captura: n, techo }, hoy());
+    const carpeta = carpetaDeLaCaptura(v, n);
     const marcha = llevarLaLectura(v, n, lanzador, { hoy, ...o.alLlevarLaLectura })
       .then((e) => {
         if (e.estado !== "ready") return;
         const ahora = leerViaje(id, p.dueno, o.mesa);
         const { decidido, pedido } = loQuePideLaCaptura(ahora, n, e.entrega);
         if (!decidido.casa || pedido === null) return guardarLoDecidido(ahora, n, decidido);
-        // Si el viaje cambió de versión mientras se leía, tu vuelo no entra en otra que no es la que veías.
+        // Si el viaje cambió de versión mientras se leía, tu vuelo no entra en otra que no es la que veías, y se dice.
         if (ahora.ficha.version !== v.ficha.version || ahora.ficha.estado !== "on_map")
-          return guardarLoDecidido(ahora, n, { casa: false, porQue: ["other_dates"] });
-        const hecho = rehacer(ahora, { clases: decidido.clases, pedido, cuando: hoy() });
+          return guardarLoDecidido(ahora, n, { ...decidido, run: null, noEntro: "trip_changed" });
+        let hecho: ReturnType<typeof rehacer>;
+        try {
+          hecho = rehacer(ahora, { clases: decidido.clases, pedido, cuando: hoy() });
+        } catch (error) {
+          // Leída y pagada, pero no entra: queda dicho por qué, con su clave, y la web lo enseña.
+          return guardarLoDecidido(ahora, n, { ...decidido, run: null, noEntro: noEntroPor(error) });
+        }
         guardarLoDecidido(ahora, n, { ...decidido, run: hecho.n });
         abandonarElCierre(ahora);
         // Lo que queda del techo que diste, después de leerla.
@@ -1271,7 +1281,13 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
         apuntar(ahora, "transport_choice", { captura: n, run: hecho.n }, hoy());
         marchar(id, hecho.run, lanzador);
       })
-      .catch(() => undefined)
+      .catch(() => {
+        // Si la casa se rompe a medias, la lectura no se queda colgada: queda parada, y se puede volver a pedir.
+        if (!existsSync(join(carpeta, "casa.json")) && !existsSync(join(carpeta, "parada.json")))
+          guardarJson(join(carpeta, "parada.json"), {
+            rojos: [{ donde: "house", que: "la casa se rompió mientras leía la captura" }],
+          });
+      })
       .finally(() => lecturas.delete(id));
     lecturas.set(id, marcha);
     return { estado: 202, cuerpo: { screenshot: n } };
@@ -1362,7 +1378,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function otroAlojamiento(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id) || guias.has(id) || preguntas.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const { pedido, dado } = elPedidoDelAlojamiento(v, p.cuerpo);
     const techo = dado.ceiling === undefined || dado.ceiling === null ? null : dado.ceiling;
     if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
@@ -1406,7 +1422,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function preguntarPorUnAlojamiento(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (preguntas.has(id) || marchas.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     if (apuntadoDesde(v, "lodging_question", PREGUNTA.horas) >= PREGUNTA.deUnViaje)
       throw new Fallo(429, "too_many_questions");
     const conQue = conQuePiensa(p.cuenta);
@@ -1446,7 +1462,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function unMensajeParaElDia(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id) || guias.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
     const al = { said: pedido.said, day: pedido.day, cuando: hoy() };
     const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
@@ -1492,7 +1508,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function mirarLasEntradas(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id) || guias.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const pedido = objeto(p.cuerpo) ? p.cuerpo : {};
     const al = { sights: pedido.sights, cuando: hoy() };
     const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
@@ -1668,7 +1684,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
    * se puede: algo en marcha, un viaje sin confirmar o una investigación que corre o espera tu turno.
    */
   function comoSeCambia(v: ViajeEnLaMesa): { modo: "redo" | "again"; antes: Entendido } | null {
-    if (marchas.has(v.ficha.id) || guias.has(v.ficha.id)) return null;
+    if (algoEnMarcha(v.ficha.id)) return null;
     const estado = v.ficha.estado;
     const run = ultimoRun(v);
     const parado = run !== null && existsSync(join(run, PARADO));
@@ -1713,7 +1729,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function cambiarLoPedido(p: Peticion): Respuesta {
     const v = suViaje(p);
     const id = v.ficha.id;
-    if (marchas.has(id) || guias.has(id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(id)) throw new Fallo(409, "already_running");
     const { como, pedido, despues, clases, impacto, gasta } = elCambioPedido(p, v);
     if (gasta && pedido.go_ahead !== true) throw new Fallo(409, "go_ahead_needed", { impact: impacto });
     const techo = pedido.ceiling === undefined || pedido.ceiling === null ? null : pedido.ceiling;
@@ -1930,7 +1946,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   function dormirAqui(p: Peticion): Respuesta {
     const v = suViaje(p);
     if (v.ficha.estado !== "on_map" || v.ficha.version === null) throw new Fallo(409, "not_now");
-    if (marchas.has(v.ficha.id)) throw new Fallo(409, "already_running");
+    if (algoEnMarcha(v.ficha.id)) throw new Fallo(409, "already_running");
     const alojamiento = objeto(p.cuerpo) ? p.cuerpo.lodging : undefined;
     try {
       const choices = guardarElecciones(v, { ...leerElecciones(v), lodging: alojamiento }, hoy());

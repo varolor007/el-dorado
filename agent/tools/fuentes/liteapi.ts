@@ -1,6 +1,7 @@
 // El enchufe de LiteAPI: la lista de una zona, el precio de unas noches, el detalle y las opiniones de un alojamiento.
 // Leer la respuesta (las funciones «leer») va aparte de pedirla, para probarlo con datos inventados y sin internet.
 
+import { POST_QUE_SE_REPITEN } from "../../data/fuentes.ts";
 import { INSTALACIONES } from "../../data/niveles.ts";
 import { enLineaRecta } from "../distancias.ts";
 import { ahora, clave, lista, numero, objeto, pedirJson, texto } from "./http.ts";
@@ -357,6 +358,7 @@ export const liteapi: FuenteAlojamiento = {
         cuerpo,
         cabeceras: cabeceras(),
         esperaMs: 120_000,
+        soloPregunta: POST_QUE_SE_REPITEN.preciosDeLaLista,
       });
       salida.push(...leerPrecios(json, e, ahora()));
     }

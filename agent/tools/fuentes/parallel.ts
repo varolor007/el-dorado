@@ -2,6 +2,7 @@
 // enlace). Su búsqueda es por zona, no por nombre: cuál es cuál se sabe casando por posición (scripts/cruce.ts).
 // Sus condiciones no dejan guardar resultados para otros viajeros: lo que devuelve vive solo en el run que lo pidió.
 
+import { POST_QUE_SE_REPITEN } from "../../data/fuentes.ts";
 import { ahora, clave, enlace, lista, numero, objeto, pedirJson, texto } from "./http.ts";
 import type { Estancia, OfertaDeZona } from "./tipos.ts";
 
@@ -86,6 +87,7 @@ export async function ofertasDeZona(
     cuerpo,
     cabeceras: cabeceras(),
     esperaMs: 90_000,
+    soloPregunta: POST_QUE_SE_REPITEN.ofertasDeUnaZona,
   });
   return leerOfertas(json, ahora());
 }

@@ -15,7 +15,7 @@ import { CAPAS_DE_IA } from "../data/capas.ts";
 import { ASIENTOS_A_LA_VEZ, PASOS, TOPE_DE_UN_ASIENTO, topeDe, VUELTAS_DE_LA_CASA } from "../data/pasos.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import { escribirActa } from "./acta.ts";
-import { lanzarAsiento, type Gasto, type Lanzador, type Tope } from "./asiento.ts";
+import { lanzarAsiento, SIN_EMPEZAR, type Gasto, type Lanzador, type Tope } from "./asiento.ts";
 import { apuntarArreglos, conducir } from "./conductor.ts";
 import { pararRun, sigue, type Estado, type Fuentes } from "./investigar.ts";
 import { guardarJson } from "./mesa.ts";
@@ -28,6 +28,7 @@ import {
   apuntarTrabajo,
   gastoDe,
   gastoParaElTecho,
+  quitarTrabajo,
   trabajosDe,
   type EnMarcha,
   type Trabajo,
@@ -228,6 +229,8 @@ async function llevarlo(run: string, f: Fuentes, lanzador: Lanzador, o: AlLlevar
   const ahora = o.ahora ?? ((): Date => new Date());
   const tope = o.tope ?? TOPE_DE_UN_ASIENTO;
   const lanzados: string[] = [];
+  /** Los que esperaron su hueco y no arrancaron porque mientras tanto se llegó al techo: no cuentan como lanzados. */
+  const sinEmpezar = new Set<string>();
   // Lo que avisa cada vuelta se junta: quien llama una vez no pierde lo que se dijo por el camino.
   const avisos: string[] = [];
   cerrarLosCortados(run, ahora, o);
@@ -282,10 +285,24 @@ async function llevarlo(run: string, f: Fuentes, lanzador: Lanzador, o: AlLlevar
     let r: Awaited<ReturnType<typeof lanzarAsiento>>;
     try {
       // Cada asiento, con su tope: el de las entradas lleva uno más corto, porque los días lo esperan (14.4).
-      r = await lanzarAsiento(puesto, lanzador, topeDe(puesto.asiento, tope), { corte: vivo.corte.signal, alContar });
+      // El techo se mira otra vez al tener su hueco: mientras esperaba, otros pudieron llegar a él.
+      r = await lanzarAsiento(puesto, lanzador, topeDe(puesto.asiento, tope), {
+        corte: vivo.corte.signal,
+        alContar,
+        puedeEmpezar: sePuedeGastar,
+      });
     } finally {
       vivosDe(run).delete(id);
       if (vivosDe(run).size === 0) vivos.delete(resolve(run));
+    }
+    if (r.error === SIN_EMPEZAR) {
+      // No arrancó: queda como si no se hubiera lanzado, y la vuelta siguiente de la casa para por el techo y lo dice.
+      quitarTrabajo(run, id);
+      sinEmpezar.add(id);
+      const i = lanzados.indexOf(id);
+      if (i >= 0) lanzados.splice(i, 1);
+      const nada: Trabajo = { ...base, estado: "queued", fallo: null };
+      return { hecho: nada, apartable: nada, sePuede: false };
     }
     const entregado = existsSync(join(puesto.carpeta, "out", "delivery.json"));
     const cortado = r.fueraDeTope || r.cortadoDeFuera;
@@ -413,7 +430,7 @@ async function llevarlo(run: string, f: Fuentes, lanzador: Lanzador, o: AlLlevar
       o.aLaVez ?? ASIENTOS_A_LA_VEZ,
       (id) => deFondo.get(claveDe(run, id)) ?? lanzarUno(id),
     );
-    lanzados.push(...nuevos);
+    lanzados.push(...nuevos.filter((id) => !sinEmpezar.has(id)));
   }
   const estado = await enSuTurno(run, () => sigue(run, f));
   for (const aviso of estado.avisos) if (!avisos.includes(aviso)) avisos.push(aviso);

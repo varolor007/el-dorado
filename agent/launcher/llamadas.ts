@@ -97,10 +97,15 @@ export async function lanzarConOtraLlamada(
       gasto: null,
       ...(llamada > 1 ? { llamada } : {}),
     };
-    apuntarTrabajo(carpeta, { ...base, estado: "working", fallo: null });
-    const r = await lanzarAsiento(p, lanzador, o.tope);
+    // Espera su turno hasta tener su hueco, y no gasta; al tenerlo, se mira otra vez el techo, que pudo alcanzarse
+    // mientras esperaba (`puedeEmpezar`), y solo entonces trabaja.
+    apuntarTrabajo(carpeta, { ...base, estado: "queued", fallo: null });
+    const r = await lanzarAsiento(p, lanzador, o.tope, {
+      puedeEmpezar: o.puedeGastar,
+      alEmpezar: () => apuntarTrabajo(carpeta, { ...base, estado: "working", fallo: null }),
+    });
     const entregado = existsSync(join(p.carpeta, "out", "delivery.json"));
-    const estado = r.fueraDeTope ? "stopped" : r.error !== null || !entregado ? "failed" : "done";
+    const estado = r.fueraDeTope || r.cortadoDeFuera ? "stopped" : r.error !== null || !entregado ? "failed" : "done";
     const fallo = estado === "done" ? null : (r.error ?? "acabó sin dejar su entrega");
     const hecho: Trabajo = { ...base, estado, hasta: o.ahora().toISOString(), gasto: r.gasto, fallo };
     apuntarTrabajo(carpeta, hecho);
