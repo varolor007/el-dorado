@@ -1294,10 +1294,16 @@ function descarte(t: Textos, d: NonNullable<Alojamiento["descartado"]>): string 
   return t.dormir.quejas(t.dormir.queja[d.cosa] ?? d.cosa, t.menciones[d.detalle] ?? d.detalle);
 }
 
-type DeFicha = Comun & { a: Alojamiento; nochesDelViaje: number; alVolver: () => void };
+type DeFicha = Comun & {
+  a: Alojamiento;
+  nochesDelViaje: number;
+  alVolver: () => void;
+  /** A dónde se vuelve, si no es al viaje: el motor del alojamiento suelto vuelve a su lista (17.3). */
+  volver?: string;
+};
 
 /** La ficha de un alojamiento. Las noches son las del viaje, para decir de cuántas es su precio. */
-export function Ficha({ t, idioma, a, nochesDelViaje, alVolver }: DeFicha) {
+export function Ficha({ t, idioma, a, nochesDelViaje, alVolver, volver }: DeFicha) {
   const fecha = new Intl.DateTimeFormat(idioma, { day: "numeric", month: "short" }).format(new Date(a.precio.visto));
   // De la habitación de ese precio se dice lo que se sabe: su nombre, si lo hay, y sus metros o que no los da.
   const habitacion = [a.habitacion, a.metros === null ? t.ficha.sinMetros : t.ficha.metros(a.metros)]
@@ -1306,7 +1312,7 @@ export function Ficha({ t, idioma, a, nochesDelViaje, alVolver }: DeFicha) {
   return (
     <>
       <button type="button" className="enlace atras" onClick={alVolver}>
-        ← {t.ficha.volver}
+        ← {volver ?? t.ficha.volver}
       </button>
       <div className="cabecera">
         <h1 className="titulo titulo--grande">{a.nombre}</h1>

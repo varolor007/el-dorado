@@ -1578,6 +1578,7 @@ const en = {
       guide: "your guide",
       trips: "your trips",
       requirements: "your papers",
+      lodging_search: "where to sleep",
       key: "your AI key",
       account: "your account",
     } as Record<string, string>,
@@ -1688,6 +1689,7 @@ const en = {
       carousel: "Read the photos of your destination",
       check_requirements: "Check the papers to enter",
       requirements_state: "Read the check of the papers",
+      lodging_search_state: "Read the search for where to sleep",
       list_checks: "Read your checks",
       find_own_lodging: "Look for a place to stay you found",
       add_own_lodging: "Add a place to stay you found",
@@ -1905,19 +1907,25 @@ const en = {
       activities: "Only what to see",
     } as Record<string, string>,
     pronto: "Soon",
-    titulo: { requirements: "Your papers" } as Record<string, string>,
+    titulo: { requirements: "Your papers", lodging: "Where to sleep" } as Record<string, string>,
     sub: {
       requirements:
         "What the official sources ask each traveller to enter, with their dates. Without a whole trip: only the papers.",
+      lodging:
+        "The places that reach the minimums, each one looked at closely: what its score does not say, with its source.",
     } as Record<string, string>,
     loQuePides: "What you ask for",
-    boton: { requirements: "Check the papers" } as Record<string, string>,
+    boton: { requirements: "Check the papers", lodging: "Search where to sleep" } as Record<string, string>,
     gasta: "It spends your AI. Nothing starts without this button.",
     costaria: (dinero: string) => `It usually costs about ${dinero} of your AI.`,
     noSeSabe: "What it costs is not known yet: it will be after your first one.",
-    trabaja: { requirements: "Reading the official sources" } as Record<string, string>,
+    trabaja: {
+      requirements: "Reading the official sources",
+      lodging: "Searching, and looking at each place closely",
+    } as Record<string, string>,
     tarda: {
       requirements: "It usually takes a few minutes. You can leave: it stays with your trips.",
+      lodging: "It usually takes a few minutes: it looks at each one. You can leave: it stays with your trips.",
     } as Record<string, string>,
     parada: {
       no_button: "It stopped before starting: it had no go-ahead.",
@@ -1951,6 +1959,65 @@ const en = {
       countries: "Countries",
       dates: "Dates",
     } as Record<string, string>,
+    // El del alojamiento (17.3): lo que pide, lo que sale y lo que se quedó fuera.
+    alojamiento: {
+      sinSitio: "Pick a place on the map: search it in the bar.",
+      sinPaisDelSitio: "The place you picked has no country: search a city or a town.",
+      sinPasaporte: "Say the passport of the travellers: the price depends on it.",
+      sinMoneda: "Say the currency of the prices.",
+      moneda: "Prices in",
+      gustos: "What matters where you sleep",
+      gustosSub: "A must leaves out the ones that do not have it; what you like raises their score.",
+      mira: (n: number) =>
+        `It looks closely at up to ${EN.cifra(n)} places to stay, with their photos and their reviews.`,
+      pedido: {
+        where: "Where",
+        dates: "Dates",
+        who: "Who",
+        tastes: "What matters",
+      } as Record<string, string>,
+      quienes: (adultos: number, ninos: number, habitaciones: number) =>
+        [
+          `${EN.cifra(adultos)} ${adultos === 1 ? "adult" : "adults"}`,
+          ninos > 0 ? `${EN.cifra(ninos)} ${ninos === 1 ? "child" : "children"}` : null,
+          `${EN.cifra(habitaciones)} ${habitaciones === 1 ? "room" : "rooms"}`,
+        ]
+          .filter((x) => x !== null)
+          .join(", "),
+      lista: "Where to sleep",
+      precioDe: (noches: number) => `For ${EN.cifra(noches)} ${noches === 1 ? "night" : "nights"}, for your group`,
+      ninguno: {
+        nothing: "There is no place to stay there in the source.",
+        none_pass: "None of the places there reaches the minimums, even lowering them.",
+        none_priced: "None of the places that reach the minimums has a price for those nights and your group.",
+      } as Record<string, string>,
+      sinZona:
+        "Without sights to see, the score leaves out the area: how far it is from what you will see is not known yet.",
+      encontrados: (devueltos: number, pasan: number, conPrecio: number) =>
+        `${EN.cifra(devueltos)} found, ${EN.cifra(pasan)} reach the minimums, ${EN.cifra(conPrecio)} with a price.`,
+      minimos: (nota: number, opiniones: number, estrellas: number) =>
+        `Minimums: score ${EN.cifra(nota)}, ${EN.cifra(opiniones)} reviews` +
+        (estrellas > 0 ? `, ${EN.cifra(estrellas)} stars.` : "."),
+      bajados: "There were few: the minimums were lowered.",
+      ensanchado: "There were few: it searched wider.",
+      mirados: (n: number, de: number) => `${EN.cifra(n)} of ${EN.cifra(de)} looked at closely.`,
+      sinMirar: "Not looked at closely",
+      sinPrecio: (n: number) => `${EN.cifra(n)} reach the minimums and have no price for those nights.`,
+      fuera: (n: number) => `${EN.cifra(n)} left out by the minimums`,
+      porque: (por: string, dato: string): string =>
+        ({
+          no_score: "no score",
+          score: `score ${dato}`,
+          no_reviews: "no number of reviews",
+          reviews: `${dato} reviews`,
+          stars: `${dato} stars`,
+          must: `does not say it has ${dato}`,
+        })[por] ?? "other",
+      yMas: (n: number) => `And ${EN.cifra(n)} more.`,
+      sinSaber: (cosas: string) => `Not known: ${cosas}.`,
+      verFicha: "See it",
+      aLaLista: "Back to the list",
+    },
     tusConsultas: "Your checks",
     tusConsultasSub: "Each one made on its own, without a whole trip. It stays here.",
     estados: { working: "Working", ready: "Ready", stopped: "Stopped" } as Record<string, string>,
@@ -1962,6 +2029,13 @@ const en = {
         bad_countries: "Say up to five different countries.",
         bad_dates: "Say valid dates, from today on.",
         bad_place: "The place you picked is not valid. Search it again.",
+        bad_where: "The place you picked is not valid. Search it again.",
+        too_wide: "That is too wide to sleep in: pick a city or a smaller place.",
+        bad_who: "Say who travels.",
+        bad_rooms: "Say up to one room for each adult.",
+        bad_passport: "Say the passport of the travellers.",
+        bad_currency: "Say the currency of the prices.",
+        bad_tastes: "Mark each thing once.",
         too_many_checks: "You have made many checks today. Try again tomorrow.",
         already_running: "Another check of yours is still running. Wait until it ends.",
         no_key: "Put your AI key first.",
@@ -3418,6 +3492,7 @@ const es: Textos = {
       guide: "tu guía",
       trips: "tus viajes",
       requirements: "tus papeles",
+      lodging_search: "dónde dormir",
       key: "tu clave de IA",
       account: "tu cuenta",
     },
@@ -3527,6 +3602,7 @@ const es: Textos = {
       carousel: "Leer las fotos de tu destino",
       check_requirements: "Mirar los papeles para entrar",
       requirements_state: "Leer lo mirado de los papeles",
+      lodging_search_state: "Leer la búsqueda de dónde dormir",
       list_checks: "Leer tus consultas",
       find_own_lodging: "Buscar un alojamiento que encontraste",
       add_own_lodging: "Añadir un alojamiento que encontraste",
@@ -3736,19 +3812,25 @@ const es: Textos = {
       activities: "Solo qué ver",
     } as Record<string, string>,
     pronto: "Pronto",
-    titulo: { requirements: "Tus papeles" } as Record<string, string>,
+    titulo: { requirements: "Tus papeles", lodging: "Dónde dormir" } as Record<string, string>,
     sub: {
       requirements:
         "Lo que piden las fuentes oficiales a cada viajero para entrar, con sus fechas. Sin un viaje entero: solo los papeles.",
+      lodging:
+        "Los alojamientos que llegan a los mínimos, cada uno mirado de cerca: lo que su nota no dice, con su fuente.",
     } as Record<string, string>,
     loQuePides: "Lo que pides",
-    boton: { requirements: "Mirar los papeles" } as Record<string, string>,
+    boton: { requirements: "Mirar los papeles", lodging: "Buscar dónde dormir" } as Record<string, string>,
     gasta: "Gasta de tu IA. Nada empieza sin este botón.",
     costaria: (dinero: string) => `Suele costar unos ${dinero} de tu IA.`,
     noSeSabe: "Aún no se sabe lo que cuesta: se sabrá después de la primera.",
-    trabaja: { requirements: "Leyendo las fuentes oficiales" } as Record<string, string>,
+    trabaja: {
+      requirements: "Leyendo las fuentes oficiales",
+      lodging: "Buscando, y mirando de cerca cada alojamiento",
+    } as Record<string, string>,
     tarda: {
       requirements: "Suele tardar unos minutos. Puedes irte: se queda con tus viajes.",
+      lodging: "Suele tardar unos minutos: mira cada uno. Puedes irte: se queda con tus viajes.",
     } as Record<string, string>,
     parada: {
       no_button: "Se paró antes de empezar: no tenía tu adelante.",
@@ -3783,6 +3865,62 @@ const es: Textos = {
       countries: "Países",
       dates: "Fechas",
     } as Record<string, string>,
+    alojamiento: {
+      sinSitio: "Elige un sitio en el mapa: búscalo en la barra.",
+      sinPaisDelSitio: "El sitio que elegiste no tiene país: busca una ciudad o un pueblo.",
+      sinPasaporte: "Di el pasaporte de los viajeros: el precio depende de él.",
+      sinMoneda: "Di la moneda de los precios.",
+      moneda: "Precios en",
+      gustos: "Lo que te importa donde duermes",
+      gustosSub: "Lo imprescindible deja fuera a quien no lo tiene; lo que te gusta sube su nota.",
+      mira: (n: number) => `Mira de cerca hasta ${ES.cifra(n)} alojamientos, con sus fotos y sus opiniones.`,
+      pedido: {
+        where: "Dónde",
+        dates: "Fechas",
+        who: "Quiénes",
+        tastes: "Lo que importa",
+      } as Record<string, string>,
+      quienes: (adultos: number, ninos: number, habitaciones: number) =>
+        [
+          `${ES.cifra(adultos)} ${adultos === 1 ? "adulto" : "adultos"}`,
+          ninos > 0 ? `${ES.cifra(ninos)} ${ninos === 1 ? "niño" : "niños"}` : null,
+          `${ES.cifra(habitaciones)} ${habitaciones === 1 ? "habitación" : "habitaciones"}`,
+        ]
+          .filter((x) => x !== null)
+          .join(", "),
+      lista: "Dónde dormir",
+      precioDe: (noches: number) => `Por ${ES.cifra(noches)} ${noches === 1 ? "noche" : "noches"}, para tu grupo`,
+      ninguno: {
+        nothing: "La fuente no tiene ningún alojamiento ahí.",
+        none_pass: "Ninguno de los de ahí llega a los mínimos, ni bajándolos.",
+        none_priced: "Ninguno de los que llegan a los mínimos tiene precio para esas noches y tu grupo.",
+      } as Record<string, string>,
+      sinZona: "Sin sitios que ver, la nota deja fuera la zona: aún no se sabe lo lejos que queda de lo que vas a ver.",
+      encontrados: (devueltos: number, pasan: number, conPrecio: number) =>
+        `${ES.cifra(devueltos)} encontrados, ${ES.cifra(pasan)} llegan a los mínimos, ${ES.cifra(conPrecio)} con precio.`,
+      minimos: (nota: number, opiniones: number, estrellas: number) =>
+        `Mínimos: nota ${ES.cifra(nota)}, ${ES.cifra(opiniones)} opiniones` +
+        (estrellas > 0 ? `, ${ES.cifra(estrellas)} estrellas.` : "."),
+      bajados: "Había pocos: se bajaron los mínimos.",
+      ensanchado: "Había pocos: se buscó más lejos.",
+      mirados: (n: number, de: number) => `${ES.cifra(n)} de ${ES.cifra(de)} mirados de cerca.`,
+      sinMirar: "Sin mirar de cerca",
+      sinPrecio: (n: number) => `${ES.cifra(n)} llegan a los mínimos y no tienen precio para esas noches.`,
+      fuera: (n: number) => `${ES.cifra(n)} fuera por los mínimos`,
+      porque: (por: string, dato: string): string =>
+        ({
+          no_score: "sin nota",
+          score: `nota ${dato}`,
+          no_reviews: "sin número de opiniones",
+          reviews: `${dato} opiniones`,
+          stars: `${dato} estrellas`,
+          must: `no dice que tenga ${dato}`,
+        })[por] ?? "otro",
+      yMas: (n: number) => `Y ${ES.cifra(n)} más.`,
+      sinSaber: (cosas: string) => `No se sabe: ${cosas}.`,
+      verFicha: "Verlo",
+      aLaLista: "Volver a la lista",
+    },
     tusConsultas: "Tus consultas",
     tusConsultasSub: "Cada una hecha suelta, sin un viaje entero. Se queda aquí.",
     estados: { working: "Trabajando", ready: "Lista", stopped: "Parada" } as Record<string, string>,
@@ -3794,6 +3932,13 @@ const es: Textos = {
         bad_countries: "Di hasta cinco países distintos.",
         bad_dates: "Di unas fechas que valgan, de hoy en adelante.",
         bad_place: "El sitio que elegiste no vale. Búscalo otra vez.",
+        bad_where: "El sitio que elegiste no vale. Búscalo otra vez.",
+        too_wide: "Es demasiado ancho para dormir: elige una ciudad o un sitio más pequeño.",
+        bad_who: "Di quiénes viajan.",
+        bad_rooms: "Di como mucho una habitación por adulto.",
+        bad_passport: "Di el pasaporte de los viajeros.",
+        bad_currency: "Di la moneda de los precios.",
+        bad_tastes: "Marca cada cosa una vez.",
         too_many_checks: "Hoy has hecho muchas consultas. Prueba mañana.",
         already_running: "Otra consulta tuya sigue en marcha. Espera a que acabe.",
         no_key: "Pon antes tu clave de IA.",

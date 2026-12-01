@@ -12,9 +12,12 @@ estado, punto a punto, en [plan.md](plan.md), en su «Estamos aquí».
 su pantalla (17.2): lo común, en `agent/launcher/motor.ts` (con su receta en la cabecera) y `motores.ts`, y en la web
 `web/src/piezas/MotorSuelto.tsx`, `web/src/lib/motores.ts` y `usarMotores.ts`; los requisitos, en
 `agent/launcher/requisitos.ts` y `web/src/piezas/LosRequisitos.tsx`; sus pruebas, en `tests/code/motores.test.ts`. La
-batería, en 1.188. En obra, a la vez: el del alojamiento (17.3, rama `claude/eldorado-17-3-alojamiento`) y el de las
-actividades (17.4, rama `claude/eldorado-17-4-actividades`). Después: sus tres adversarios, y la tanda 10, los viajes de
-varias bases (bloque 15).
+batería, en 1.188. Junto también el del alojamiento (17.3): `agent/launcher/alojamiento_suelto.ts`,
+`agent/output/alojamiento_suelto.ts` y, en la web, `web/src/piezas/DondeDormir.tsx`; sus pruebas, en
+`tests/code/motor_alojamiento.test.ts`; la batería, en 1.199. En obra, el de las actividades (17.4, rama
+`claude/eldorado-17-4-actividades`). Para sus adversarios: `MotorSuelto.sigue` no recibe las fuentes, y el alojamiento
+lo salvó con `ANTES_DE_LLEVAR` en `motores.ts` y tres líneas en la puerta; lo que suele costar no cuenta las consultas
+sueltas. Después: sus tres adversarios, y la tanda 10, los viajes de varias bases (bloque 15).
 
 **Qué manda.** La hoja y el plan versión 3 ([hoja.md](hoja.md) y [plan.md](plan.md), de sus datos en
 `docs/paginas/`): lo que dicen lo firmó el PM el 30-nov; escritos, esperan su visto bueno (0.9). Se pusieron al día con

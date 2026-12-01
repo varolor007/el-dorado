@@ -967,6 +967,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   tienen pantalla. Números de partida de los motores que faltan, del PM: diez consultas al día, dos días de validez para
   el alojamiento y siete para las actividades.
 
+- **El motor del alojamiento (17.3), junto** (1-dic). Lo que decidió su sesión, a la vista del PM: una ciudad entera se
+  parte como en el primer vistazo, y una caja de más de 60 km del centro a la esquina se rechaza; se miran hasta cinco,
+  como en un viaje; para pasar a un viaje tiene que pedir lo mismo (país, centro a menos de 1 km, fechas, grupo,
+  habitaciones, pasaporte, moneda y gustos); sin sitios que ver, la nota va sin la zona. Para los adversarios del bloque
+  17: lo común no deja a un motor usar las fuentes antes de lanzar, y se resolvió con un paso propio en la puerta; lo
+  que suele costar no cuenta las consultas sueltas; y con una ciudad grande se pide precio a cientos a la vez. Del PM:
+  si los gustos cuentan para pasar a un viaje.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

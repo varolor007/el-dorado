@@ -1055,21 +1055,53 @@ export const ACCIONES: readonly Accion[] = [
     que: "Search lodging somewhere for some dates and some people, with their tastes, without a whole trip",
     necesita: "account",
     pide: [
-      { campo: "where", forma: "object", obligatorio: true, que: "A point and a radius, or an area" },
-      { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }" },
-      { campo: "who", forma: "object", obligatorio: true, que: "{ adults, children, rooms, passport, currency }" },
-      { campo: "tastes", forma: "list", de: "object", obligatorio: false, que: "What matters where they sleep" },
+      {
+        campo: "where",
+        forma: "object",
+        obligatorio: true,
+        que: "{ name, country (two letters), centre: { lat, lon }, radius_m } for a point, or with box for an area",
+      },
+      { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }, as YYYY-MM-DD" },
+      {
+        campo: "who",
+        forma: "object",
+        obligatorio: true,
+        que: "{ adults, children (their ages), rooms, passport (two letters), currency (three letters) }",
+      },
+      {
+        campo: "tastes",
+        forma: "list",
+        de: "object",
+        obligatorio: false,
+        que: "{ thing, weight }: views, gym, pool, space, light, bathroom or new; must, like or indifferent",
+      },
+      LUGAR,
       TECHO,
     ],
     comprueba: ["ai", "ceiling", "your_button", "daily_cap", "fields"],
     gasta: "always",
     coste: "seat:lodging-viewer",
-    deja: "The lodgings found, the ones looked at and how each fits the tastes",
+    deja: "A search for lodging running, kept with the account; its number. Gate 4 on the search, gate 5 on each look",
     lee: false,
     cambia: true,
     motor: "lodging",
-    estado: "to_build",
-    punto: "17.3",
+    estado: "built",
+    ruta: "POST /alojamiento",
+  },
+  {
+    clave: "lodging_search_state",
+    que: "How a search for lodging is: working, or its lodgings with their price and what was left out",
+    necesita: "account",
+    pide: [{ campo: "n", forma: "integer", obligatorio: true, que: "The number of the search" }],
+    comprueba: ["owner", "fields"],
+    gasta: "never",
+    coste: null,
+    deja: "The search: what was asked, its state and its lodgings",
+    lee: true,
+    cambia: false,
+    motor: "lodging",
+    estado: "built",
+    ruta: "GET /alojamiento/<n>",
   },
   {
     clave: "find_activities",
@@ -1103,6 +1135,13 @@ export type ClaveDeMotor = (typeof CLAVES_DE_MOTOR)[number];
  * pedido.
  */
 export const REQUISITOS = { deUnaCuenta: 10, horas: 24, diasQueVale: 7, viajeros: 9, paises: 5, diasDeViaje: 366 };
+
+/**
+ * Los topes del motor del alojamiento, de partida (el PM, 1-dic): cuántas búsquedas por cuenta en unas horas, y
+ * cuántos días vale una para pasar a un viaje (los precios cambian); y el radio con que se busca alrededor de un punto
+ * si no se dice otro, el mismo que en un viaje.
+ */
+export const ALOJAMIENTO_SUELTO = { deUnaCuenta: 10, horas: 24, diasQueVale: 2, radioDePartida: 1500 };
 
 /**
  * La forma común de un motor suelto (17.1), en datos. Lo que hace cada uno está en su archivo de la casa, y lo común
@@ -1149,13 +1188,16 @@ export const MOTORES: readonly Motor[] = [
     que: "Where to sleep somewhere, for some dates and some people, with their tastes",
     pide: ["where", "dates", "who", "tastes"],
     asientos: ["lodging-viewer"],
-    acciones: ["search_lodging"],
-    estado: "to_build",
-    punto: "17.3",
+    acciones: ["search_lodging", "lodging_search_state"],
+    estado: "built",
     carpeta: "alojamiento",
     pantalla: "lodging_search",
     deja: "lodgings",
-    tope: { deUnaCuenta: 10, horas: 24, diasQueVale: 2 },
+    tope: {
+      deUnaCuenta: ALOJAMIENTO_SUELTO.deUnaCuenta,
+      horas: ALOJAMIENTO_SUELTO.horas,
+      diasQueVale: ALOJAMIENTO_SUELTO.diasQueVale,
+    },
   },
   {
     clave: "activities",

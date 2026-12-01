@@ -280,7 +280,7 @@ test("lo que no existe o con campos malos se le dice por su clave, y lo demás s
       [
         ["fly_me_there", "refused", "unknown_action"],
         ["back_to_version", "refused", "bad_request"],
-        ["search_lodging", "refused", "not_built"],
+        ["search_lodging", "refused", "bad_where"],
       ],
     );
     assert.equal(ultimo(hablado).text, null);

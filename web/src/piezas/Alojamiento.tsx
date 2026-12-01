@@ -155,33 +155,11 @@ function TusGustos({ t, idioma, id, a, gustos, alGustos }: Props) {
       vivo = false;
     };
   }, [id, a.id, gustos]);
-  const pesoDe = (cosa: string): PesoDeGusto | null => marcados.find((g) => g.thing === cosa)?.weight ?? null;
-  const marca = (cosa: string, peso: PesoDeGusto): void =>
-    alGustos([...marcados.filter((g) => g.thing !== cosa), { thing: cosa, weight: peso }]);
   return (
     <div className="grupo">
       <h2 className="titulo">{m.gustos}</h2>
       <p className="suave">{m.gustosSub}</p>
-      <div className="gustos">
-        {Object.keys(COSAS).map((cosa) => (
-          <div key={cosa} className="gustos__una">
-            <span className="rotulo">{m.cosas[cosa] ?? cosa}</span>
-            <div className="gustos__pesos" role="group" aria-label={m.cosas[cosa] ?? cosa}>
-              {PESOS.map((peso) => (
-                <button
-                  key={peso}
-                  type="button"
-                  className="toque"
-                  aria-pressed={pesoDe(cosa) === peso}
-                  onClick={() => marca(cosa, peso)}
-                >
-                  {m.pesos[peso]}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+      <MarcarGustos t={t} marcados={marcados} alMarcar={alGustos} />
       {aqui !== null && (
         <div className="gustos__aqui">
           {aqui.discarded !== null ? (
@@ -205,6 +183,47 @@ function TusGustos({ t, idioma, id, a, gustos, alGustos }: Props) {
         </button>
       )}
       <ElCambio t={t} idioma={idioma} id={id} cambio={cambio} search={{ tastes: gustos }} />
+    </div>
+  );
+}
+
+/**
+ * Los mandos de tus gustos de las cosas del alojamiento: de cada una, imprescindible, te gusta o te da igual. Los usan
+ * la ficha de un alojamiento de tu viaje y el motor del alojamiento suelto (17.3).
+ */
+export function MarcarGustos({
+  t,
+  marcados,
+  alMarcar,
+}: {
+  t: Textos;
+  marcados: GustoMarcado[];
+  alMarcar: (g: GustoMarcado[]) => void;
+}) {
+  const m = t.alojamiento;
+  const pesoDe = (cosa: string): PesoDeGusto | null => marcados.find((g) => g.thing === cosa)?.weight ?? null;
+  const marca = (cosa: string, peso: PesoDeGusto): void =>
+    alMarcar([...marcados.filter((g) => g.thing !== cosa), { thing: cosa, weight: peso }]);
+  return (
+    <div className="gustos">
+      {Object.keys(COSAS).map((cosa) => (
+        <div key={cosa} className="gustos__una">
+          <span className="rotulo">{m.cosas[cosa] ?? cosa}</span>
+          <div className="gustos__pesos" role="group" aria-label={m.cosas[cosa] ?? cosa}>
+            {PESOS.map((peso) => (
+              <button
+                key={peso}
+                type="button"
+                className="toque"
+                aria-pressed={pesoDe(cosa) === peso}
+                onClick={() => marca(cosa, peso)}
+              >
+                {m.pesos[peso]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

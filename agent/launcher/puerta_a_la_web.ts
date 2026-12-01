@@ -50,6 +50,10 @@
 //                                       pasaportes, unos países y unas fechas, sin un viaje ({ "passports",
 //                                       "children", "countries", "dates", "place", "ceiling" }); es tu botón
 //   GET    /requisitos/<n>             cómo está esa consulta, y su tabla
+//   POST   /alojamiento                el motor del alojamiento, suelto (17.3): dónde dormir en un sitio, unas
+//                                       noches y un grupo, sin un viaje ({ "where", "dates", "who", "tastes",
+//                                       "place", "ceiling" }); es tu botón
+//   GET    /alojamiento/<n>            cómo está esa búsqueda, y sus alojamientos
 //   GET    /consultas                  tus consultas sueltas, de todos los motores (17.1), y lo que cuesta una
 //   GET    /chat                       lo hablado con el conductor (16.3): el de un viaje tuyo (`?trip=<id>`) o, sin
 //                                       él, el de sin viaje; si está contestando, y lo que ha gastado ese chat
@@ -225,7 +229,7 @@ import {
   type AlLlevarUnaConsulta,
   type MotorSuelto,
 } from "./motor.ts";
-import { construidos, motorSuelto } from "./motores.ts";
+import { ANTES_DE_LLEVAR, construidos, motorSuelto } from "./motores.ts";
 
 /** Lo más que pesa lo que manda la web en una petición, los viajes que puede tener un dueño y los que le escuchan. */
 export const PESO_DE_UNA_PETICION = 64 * 1024;
@@ -2060,7 +2064,10 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
           ? (o.lanzadorDeLaCasa as Lanzador)
           : (o.lanzador as (clave: string) => Lanzador)(clave_ as string);
       const carpeta = carpetaDeUnaConsulta(o.mesa, dueno, motor.datos, n);
-      const marcha = llevarConsulta(motor, carpeta, lanzador, { hoy, ...o.alLlevarLosRequisitos })
+      // Lo que el motor hace antes con las fuentes, sin gastar IA (17.3: el del alojamiento busca); después, lo común.
+      const antes = ANTES_DE_LLEVAR[motor.datos.clave];
+      const marcha = (antes === undefined ? Promise.resolve() : antes(carpeta, o.fuentes()))
+        .then(() => llevarConsulta(motor, carpeta, lanzador, { hoy, ...o.alLlevarLosRequisitos }))
         .then(() => undefined)
         .catch(() => undefined)
         .finally(() => {
@@ -2250,6 +2257,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     // Los motores sueltos (17.1): lo común, con la clave de su acción.
     check_requirements: pedirUnaConsulta("check_requirements"),
     requirements_state: unaConsulta("requirements_state"),
+    search_lodging: pedirUnaConsulta("search_lodging"),
+    lodging_search_state: unaConsulta("lodging_search_state"),
     list_checks: lasConsultas,
     find_own_lodging: encontrarElTuyo,
     add_own_lodging: anadirElTuyo,
@@ -2365,6 +2374,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     close_go_on: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "trip-explainer") } }),
     guide: (p) => (suViaje(p), { gasta: true, impacto: { seat: deUnAsiento(p, "guide-writer") } }),
     check_requirements: (p) => impactoDeUnaConsulta("check_requirements", p),
+    search_lodging: (p) => impactoDeUnaConsulta("search_lodging", p),
   };
 
   /**

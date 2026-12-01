@@ -222,7 +222,7 @@ test("una consulta suelta de principio a fin, sin viaje: su botón, su tabla, su
     assert.equal(lista.checks[0].state, "ready");
     assert.equal("papers" in lista.checks[0], false);
     assert.equal(lista.running, false);
-    assert.deepEqual(Object.keys(lista.each), ["requirements"]);
+    assert.deepEqual(Object.keys(lista.each), ["requirements", "lodging"]);
     assert.equal(lista.each.requirements[0].seat, "papers");
     // La web lo lee con su forma.
     const deLaWeb = consultaQueVale(c);
@@ -394,7 +394,7 @@ test("la web: la pantalla del motor dice su clave y su consulta, y su dirección
     ref: "4",
   });
   // Uno sin su pantalla no se inventa una.
-  assert.deepEqual(pantallaDelPlan({ ...plan, etapa: "motor", motor: { clave: "lodging", n: null } }), {
+  assert.deepEqual(pantallaDelPlan({ ...plan, etapa: "motor", motor: { clave: "activities", n: null } }), {
     at: "world",
     ref: null,
   });
