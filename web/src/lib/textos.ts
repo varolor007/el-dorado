@@ -2579,7 +2579,7 @@ const es: Textos = {
       tram: "Tranvía",
       bus: "Autobús",
       train: "Tren",
-      ferry: "Barco",
+      ferry: "Ferri",
       cable: "Teleférico",
       shuttle: "Lanzadera",
       taxi: "Taxi",

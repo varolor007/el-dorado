@@ -221,3 +221,13 @@ test("el día del traslado dice lo que se pierde: lo que tarda el traslado si se
     assert.match(b.diaDeTraslado(4, "1 h 15 min"), /1 h 15 min/);
   }
 });
+
+test("el ferri se llama igual en toda la web, en cada idioma", () => {
+  for (const idioma of IDIOMAS) {
+    const t = TEXTOS[idioma];
+    assert.ok(
+      t.bases.modo.ferry.toLowerCase().endsWith(t.alli.modo.ferry.toLowerCase()),
+      `${idioma}: ${t.alli.modo.ferry} y ${t.bases.modo.ferry}`,
+    );
+  }
+});
