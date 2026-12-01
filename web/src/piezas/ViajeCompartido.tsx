@@ -7,16 +7,18 @@
 
 import { useMemo, useState } from "react";
 import type { Compartido } from "../../../agent/output/compartido.ts";
-import type { Alojamiento, Manera, Parada, Punto, Viaje } from "../../../agent/output/viaje.ts";
+import type { Alojamiento, Manera, Parada, Punto, Transporte, Viaje } from "../../../agent/output/viaje.ts";
 import { caminosDe } from "../../../agent/tools/caminos.ts";
 import {
   alojamientosPorBase,
   baseDelDia,
   cuentasPorBase,
   esDeVariasBases,
+  maneraPorBasesDe,
   porBasesDe,
   repartirPorBases,
   trasladoDelDia,
+  trasladosDeLaManera,
 } from "../lib/bases.ts";
 import { andar, diaCorto, diaDeLaSemana, dinero, duracion, irEntre, noches, type Ir } from "../lib/formato.ts";
 import { vistaDelCompartido } from "../lib/lo_tuyo.ts";
@@ -24,8 +26,10 @@ import type { Textos } from "../lib/textos.ts";
 import { foto, useAlto, useMovil, useTema } from "../lib/usar.ts";
 import { Hoja } from "./Hoja.tsx";
 import { Mapa, type Camara, type Marca } from "./Mapa.tsx";
+import { ElTraslado, MirarElModo, modoDicho } from "./Traslado.tsx";
 
 type Listo = Extract<Compartido, { listo: true }>;
+const conMayuscula = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
 type Pestana = "days" | "stay" | "money";
 const PESTANAS: Pestana[] = ["days", "stay", "money"];
 
@@ -106,6 +110,8 @@ function UnAlojamiento({
 function PartesPorBase({ t, idioma, viaje, manera }: { t: Textos; idioma: string; viaje: Viaje; manera: Manera }) {
   const cuentas = cuentasPorBase(viaje, manera);
   const din = (n: number): string => dinero(n, manera.moneda, idioma);
+  const traslados = trasladosDeLaManera(viaje, manera);
+  const vuelta = maneraPorBasesDe(viaje, manera);
   return (
     <div className="partes">
       <h3 className="fechas__sub">{t.bases.titulo(t.viaje.manera[manera.id])}</h3>
@@ -117,8 +123,23 @@ function PartesPorBase({ t, idioma, viaje, manera }: { t: Textos; idioma: string
                 ? t.bases.dormirEn(p.base.nombre, t.bases.noches(p.base.noches))
                 : t.bases.parte[p.que]}
               {p.que === "dormir" && p.alojamiento !== null && <span className="dato">{p.alojamiento.nombre}</span>}
+              {/* De cada base a la siguiente: el modo, lo que tarda, lo que cuesta si se sabe y su enlace. */}
+              {p.que === "traslados" &&
+                traslados.map((x) => (
+                  <span key={x.traslado.id} className="dato">
+                    {t.bases.traslado(x.de.nombre, x.a.nombre)}:{" "}
+                    {x.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, x.modo)}{" "}
+                    <MirarElModo t={t} m={x.modo} />
+                  </span>
+                ))}
             </dt>
-            <dd data-sabido={p.total !== null}>{p.total === null ? t.bases.noSabido : din(p.total)}</dd>
+            <dd data-sabido={p.total !== null}>
+              {p.total === null
+                ? t.bases.noSabido
+                : p.que === "volver" && p.total === 0 && vuelta.vuelta === manera.transporte
+                  ? t.bases.enElBillete
+                  : din(p.total)}
+            </dd>
           </div>
         ))}
         <div className="partes__fila partes__fila--total">
@@ -126,9 +147,6 @@ function PartesPorBase({ t, idioma, viaje, manera }: { t: Textos; idioma: string
           <dd>{din(cuentas.total)}</dd>
         </div>
       </dl>
-      {cuentas.noSeSabe.length > 0 && (
-        <p className="aviso">{t.bases.noSeSabe(cuentas.noSeSabe.map((q) => t.bases.parte[q]))}</p>
-      )}
     </div>
   );
 }
@@ -377,10 +395,11 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                   {bases.map((b, k) => {
                     const suyosDias = reparto.dias.flatMap((d, i) => (b.dias.includes(d.fecha) ? [{ d, i }] : []));
                     const llegada = k === 0 ? null : trasladoDelDia(viaje, b.dias[0]);
+                    const enElViaje = reparto.dias.findIndex((d) => d.fecha === b.dias[0]);
                     return (
                       <section key={b.id} className="base-grupo" aria-label={b.nombre}>
                         {llegada !== null && (
-                          <p className="dato">{t.bases.traslado(llegada.de.nombre, llegada.a.nombre)}</p>
+                          <ElTraslado t={t} idioma={idioma} viaje={viaje} {...llegada} dia={enElViaje + 1} />
                         )}
                         <div className="base-grupo__cab">
                           <h3 className="base-grupo__nombre">{b.nombre}</h3>
@@ -402,7 +421,7 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                     {t.viaje.dia(dia + 1)}
                     {abierto.titulo ? `, ${abierto.titulo}` : ""}
                   </h2>
-                  {hoy !== null && <p className="dato">{t.bases.traslado(hoy.de.nombre, hoy.a.nombre)}</p>}
+                  {hoy !== null && <ElTraslado t={t} idioma={idioma} viaje={viaje} {...hoy} dia={dia + 1} />}
                   <span className="dato">
                     {varias && baseAbierta !== null
                       ? `${t.bases.enLaBase(bases.find((b) => b.id === baseAbierta)?.nombre ?? "")}, `
@@ -482,6 +501,11 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                     ),
                   ];
                   const laElegida = camas.find((k) => k.base.id === b.id)?.alojamiento?.id ?? null;
+                  // Cómo se va de esta base a la siguiente, con la manera elegida, y su enlace.
+                  const despues =
+                    elegida === undefined
+                      ? undefined
+                      : trasladosDeLaManera(viaje, elegida).find((k) => k.de.id === b.id);
                   return (
                     <section key={b.id} className="base-grupo" aria-label={b.nombre}>
                       <div className="base-grupo__cab">
@@ -500,6 +524,13 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                             elegido={a.id === laElegida}
                           />
                         ))}
+                      {despues !== undefined && (
+                        <p className="dato por-base__traslado">
+                          ↓ {t.bases.traslado(despues.de.nombre, despues.a.nombre)}:{" "}
+                          {despues.modo === null ? t.bases.vaEn(null) : modoDicho(t, idioma, despues.modo)}{" "}
+                          <MirarElModo t={t} m={despues.modo} />
+                        </p>
+                      )}
                     </section>
                   );
                 })}
@@ -514,7 +545,23 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                 {viaje.maneras.map((m) => {
                   const a = viaje.alojamientos.find((k) => k.id === m.alojamiento);
                   const tr = viaje.transportes.find((k) => k.id === m.transporte);
+                  // Con varias bases, el billete de volver se enseña igual que el de llegar.
+                  const idVuelta = varias ? maneraPorBasesDe(viaje, m).vuelta : null;
+                  const vuelta =
+                    idVuelta === null || idVuelta === m.transporte
+                      ? undefined
+                      : viaje.transportes.find((k) => k.id === idVuelta);
+                  const noSeSabe = varias ? cuentasPorBase(viaje, m).noSeSabe : [];
                   const esLa = m.id === elegida?.id;
+                  const billete = (k: Transporte, parte: "llegar" | "volver") => (
+                    <p className="dato">
+                      {varias ? `${t.bases.parte[parte]}: ` : ""}
+                      {x.llegar(k.clase, k.de, k.a)}
+                      {k.escalas !== null ? `, ${x.escalas(k.escalas)}` : ""}
+                      {varias ? `, ${dinero(k.precio.total, k.precio.moneda, idioma)}` : ""}
+                      {k.guardado ? `, ${x.guardado}` : ""}
+                    </p>
+                  );
                   return (
                     <div key={m.id} className="manera" data-elegida={esLa}>
                       <div className="manera__cab">
@@ -524,16 +571,16 @@ export function ViajeCompartido({ t, idioma, c }: { t: Textos; idioma: string; c
                         <span className="manera__precio">{dinero(m.total, m.moneda, idioma)}</span>
                         <span className="manera__donde">{varias ? t.bases.unoPorBase(bases.length) : a?.nombre}</span>
                       </div>
-                      {(tr !== undefined || (esLa && varias)) && (
+                      {(varias || tr !== undefined) && (
                         <div className="manera__cuerpo">
-                          {tr !== undefined && (
-                            <p className="dato">
-                              {x.llegar(tr.clase, tr.de, tr.a)}
-                              {tr.escalas !== null ? `, ${x.escalas(tr.escalas)}` : ""}
-                              {tr.guardado ? `, ${x.guardado}` : ""}
-                            </p>
+                          {/* Con varias bases, junto a cada total, lo que lleva y lo que no está sumado. */}
+                          {varias && <p className="dato">{conMayuscula(t.bases.total(n))}</p>}
+                          {noSeSabe.length > 0 && (
+                            <p className="aviso">{t.bases.noSeSabe(noSeSabe.map((q) => t.bases.parte[q]))}</p>
                           )}
-                          {esLa && varias && <PartesPorBase t={t} idioma={idioma} viaje={viaje} manera={m} />}
+                          {tr !== undefined && billete(tr, "llegar")}
+                          {vuelta !== undefined && billete(vuelta, "volver")}
+                          {varias && <PartesPorBase t={t} idioma={idioma} viaje={viaje} manera={m} />}
                         </div>
                       )}
                     </div>

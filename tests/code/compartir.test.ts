@@ -32,7 +32,7 @@ import {
 import { fotoCompartida, type Compartido } from "../../agent/output/compartido.ts";
 import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
 import type { Elecciones } from "../../agent/scripts/elecciones.ts";
-import { repartirPorBases } from "../../web/src/lib/bases.ts";
+import { cuentasPorBase, maneraPorBasesDe, repartirPorBases, trasladosDeLaManera } from "../../web/src/lib/bases.ts";
 import { repartirElViaje } from "../../agent/scripts/ritmo_por_base.ts";
 import { conLoTuyo, vistaDelCompartido } from "../../web/src/lib/lo_tuyo.ts";
 import { trasladoEnGoogleMaps } from "../../agent/tools/enlaces.ts";
@@ -896,7 +896,7 @@ test("con varias bases, el compartido enseña el alojamiento y el billete que el
   );
 });
 
-test("cada traslado sale con su enlace a Google Maps en coche y en transporte, armado con los puntos; ningún otro", () => {
+test("cada traslado sale con su enlace a Google Maps en coche y en transporte, armado con los puntos", () => {
   const v = viajeDeBasesInventado();
   const [t1, t2] = v.porBases!.traslados;
   // Un enlace de fuera donde iba el de Google Maps, y uno en el ferri y en el avión: ninguno sale tal cual.
@@ -928,4 +928,29 @@ test("cada traslado sale con su enlace a Google Maps en coche y en transporte, a
   const todo = JSON.stringify(c);
   for (const fuera of ["otra.example", "secreto", "vuelos.example", "ferri.example"])
     assert.ok(!todo.includes(fuera), fuera);
+});
+
+test("con varias bases, quien abre el enlace tiene las cuentas de cada manera, cómo se va y lo que no suma", () => {
+  const v = viajeDeBasesInventado();
+  const c = fotoCompartida(v, null, "2027-02-01T00:00:00.000Z");
+  assert.ok(c.listo);
+  for (const m of v.maneras) {
+    const suya = c.viaje.maneras.find((x) => x.id === m.id)!;
+    // El parte a parte y lo que no se sabe, igual que en el viaje del dueño.
+    assert.deepEqual(cuentasPorBase(c.viaje, suya).noSeSabe, cuentasPorBase(v, m).noSeSabe, m.id);
+    assert.equal(cuentasPorBase(c.viaje, suya).total, cuentasPorBase(v, m).total, m.id);
+    // Cómo va de cada base a la siguiente: el mismo modo, con lo que tarda y cuesta, y su enlace si es por carretera.
+    const delDueno = trasladosDeLaManera(v, m);
+    const compartidos = trasladosDeLaManera(c.viaje, suya);
+    assert.deepEqual(
+      compartidos.map((x) => [x.modo?.modo ?? null, x.modo?.minutos ?? null, x.modo?.coste ?? null]),
+      delDueno.map((x) => [x.modo?.modo ?? null, x.modo?.minutos ?? null, x.modo?.coste ?? null]),
+    );
+    for (const x of compartidos)
+      if (x.modo?.modo === "car" || x.modo?.modo === "transit")
+        assert.match(x.modo.origen!.enlace!, /google\.com\/maps/);
+    // El billete de volver va en la foto, como el de llegar.
+    const vuelta = maneraPorBasesDe(c.viaje, suya).vuelta;
+    assert.ok(vuelta !== null && c.viaje.transportes.some((x) => x.id === vuelta));
+  }
 });
