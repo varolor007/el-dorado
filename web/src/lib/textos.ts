@@ -764,6 +764,10 @@ const en = {
     } as Record<string, string>,
     queHacer: "What you can do",
     soloEstePaso: "Trying again repeats only this step. What is already done stays as it is, and is not paid again.",
+    yaIntentado: (n: number) =>
+      n === 1
+        ? "Before stopping, I already tried to fix it once."
+        : `Before stopping, I already tried to fix it ${EN.cifra(n)} times.`,
     variasBases: (n: number, sitios: string) =>
       `To see what you asked for, your trip needs ${n} places to sleep: ${sitios}. For now I can only plan a trip that sleeps in one place, with day trips from it if needed.`,
     unSitioTexto: "Choose to sleep in one place and I will plan the trip again from there, with day trips if needed.",
@@ -1582,6 +1586,7 @@ const en = {
     mandar: "Send",
     mandando: "Sending",
     gasta: "Each message spends a little of your AI.",
+    cadaMensaje: (dinero: string) => `A message usually costs about ${dinero}.`,
     llevas: (dinero: string, sabido: boolean) =>
       sabido ? `Spent in this chat: ${dinero}.` : `Spent in this chat: at least ${dinero}.`,
     nada: "Nothing spent in this chat yet.",
@@ -1596,6 +1601,7 @@ const en = {
     pulsado: "Under way",
     caduca: (hora: string) => `Valid until ${hora}.`,
     caducado: "This button has expired. Ask again if you still want it.",
+    usado: "This button was already used, or is no longer there.",
     cadaPregunta: (dinero: string) => `About ${dinero} of AI for each question.`,
     sigue: "It goes on with the research you already started, under the go-ahead you gave then.",
     acciones: {
@@ -1676,6 +1682,13 @@ const en = {
               source_failed: "A source did not answer. Try again in a moment.",
               expired: "The button expired before it was pressed.",
               step_order: "It has to wait for something that comes before.",
+              unknown_action: "El Dorado cannot do that.",
+              house: "Something went wrong on my side. Try again in a moment.",
+              too_large: "What was asked is too long.",
+              no_button: "That button was already used or is no longer there. Ask again if you still want it.",
+              stale_button: "Your trip has changed since. Ask again to see what it would do now.",
+              go_ahead_needed: "It needs your go-ahead first.",
+              key_rejected: "Your AI key was not accepted. Check it in your key.",
               several_sights: "There are several places with that name: say which one.",
               no_such_sight: "That place is not in the open data near your destination.",
               not_in_your_trip: "That place is not one of the stops of your trip.",
@@ -1685,7 +1698,11 @@ const en = {
               bad_day: "That day is not one of your trip.",
               bad_choice: "With that, your days would not fit.",
             } as Record<string, string>
-          )[clave ?? ""]) ?? "The house did not allow it right now.",
+          )[clave ?? ""]) ??
+      // Una clave de un campo que no vale, sin frase propia, como la de algo que no vale.
+      (clave !== null && clave.startsWith("bad_")
+        ? "Something in what was asked is not valid."
+        : "The house did not allow it right now."),
     claves: {
       // Las que manda la casa del chat (`CLAVES_DEL_CHAT`, en `agent/data/chat.ts`); una prueba mira que estén todas.
       words_not_shown: "What El Dorado wrote did not pass its check, so it is not shown. What it did is below.",
@@ -1709,10 +1726,15 @@ const en = {
     sinIa: "El Dorado thinks with your AI: put your key first.",
     ponerClave: "Put your key",
     noSeLee: "The conversation could not be read. Try again in a moment.",
+    // Lo que falla al mandar o al pulsar, por las claves de la casa (`POST /chat` y `POST /chat/botones/<id>`); una
+    // clave de una acción, con su porqué.
     fallo: (clave: string) =>
       ({
-        empty_message: "Write what you need.",
-        long_message: "That is a bit long: say it in fewer words.",
+        bad_said: "Write what you need, in words.",
+        too_long: "That is a bit long: say it in fewer words.",
+        bad_screen: "The chat could not tell which screen you are on. Reload the page and try again.",
+        bad_request: "The chat could not send that. Reload the page and try again.",
+        not_found: "That trip is not yours, or it is no longer there.",
         no_key: "Put your AI key first.",
         no_ai: "There is no AI to answer right now.",
         busy: "El Dorado is still on the last thing. Wait until it finishes.",
@@ -1721,9 +1743,8 @@ const en = {
         no_session: "Your session has ended. Sign in again.",
         house_down: "The house cannot be reached right now. Try again in a moment.",
         expired: "This button has expired. Ask again if you still want it.",
-        not_found: "That button is no longer there. Ask again if you still want it.",
         bad_ceiling: "The most you would spend is not a valid amount.",
-      })[clave] ?? "Something went wrong. Try again in a moment.",
+      })[clave] ?? null,
   },
 };
 
@@ -2379,6 +2400,10 @@ const es: Textos = {
     },
     queHacer: "Lo que puedes hacer",
     soloEstePaso: "Volver a intentarlo repite solo este paso. Lo ya hecho se queda como está, y no se paga otra vez.",
+    yaIntentado: (n) =>
+      n === 1
+        ? "Antes de pararme, ya intenté arreglarlo una vez."
+        : `Antes de pararme, ya intenté arreglarlo ${ES.cifra(n)} veces.`,
     variasBases: (n, sitios) =>
       `Para ver lo que pediste, tu viaje pide dormir en ${n} sitios: ${sitios}. De momento solo sé planear un viaje durmiendo en un mismo sitio, con excursiones de ida y vuelta si hacen falta.`,
     unSitioTexto:
@@ -3177,6 +3202,7 @@ const es: Textos = {
     mandar: "Mandar",
     mandando: "Mandando",
     gasta: "Cada mensaje gasta un poco de tu IA.",
+    cadaMensaje: (dinero) => `Un mensaje suele costar unos ${dinero}.`,
     llevas: (dinero, sabido) =>
       sabido ? `Gastado en lo hablado: ${dinero}.` : `Gastado en lo hablado: al menos ${dinero}.`,
     nada: "Aún no has gastado nada en lo hablado.",
@@ -3191,6 +3217,7 @@ const es: Textos = {
     pulsado: "En marcha",
     caduca: (hora) => `Vale hasta las ${hora}.`,
     caducado: "Este botón ha caducado. Vuelve a pedirlo si aún lo quieres.",
+    usado: "Este botón ya se usó, o ya no está.",
     cadaPregunta: (dinero) => `Unos ${dinero} de IA por cada pregunta.`,
     sigue: "Sigue la investigación que ya empezaste, con el adelante que diste entonces.",
     acciones: {
@@ -3271,6 +3298,13 @@ const es: Textos = {
               source_failed: "Una fuente no contestó. Prueba otra vez en un momento.",
               expired: "El botón caducó antes de pulsarlo.",
               step_order: "Tiene que esperar a algo que va antes.",
+              unknown_action: "El Dorado no sabe hacer eso.",
+              house: "Algo ha fallado por mi parte. Prueba otra vez en un momento.",
+              too_large: "Lo pedido es demasiado largo.",
+              no_button: "Ese botón ya se usó o ya no está. Vuelve a pedirlo si aún lo quieres.",
+              stale_button: "Tu viaje ha cambiado desde entonces. Vuelve a pedirlo para ver lo que haría ahora.",
+              go_ahead_needed: "Antes hace falta tu adelante.",
+              key_rejected: "Tu clave de IA no se aceptó. Mírala en tu clave.",
               several_sights: "Hay varios sitios con ese nombre: di cuál.",
               no_such_sight: "Ese sitio no está en los datos abiertos cerca de tu destino.",
               not_in_your_trip: "Ese sitio no es una de las paradas de tu viaje.",
@@ -3280,7 +3314,10 @@ const es: Textos = {
               bad_day: "Ese día no es de tu viaje.",
               bad_choice: "Con eso, tus días no cabrían.",
             } as Record<string, string>
-          )[clave ?? ""]) ?? "La casa no lo ha dejado hacer ahora.",
+          )[clave ?? ""]) ??
+      (clave !== null && clave.startsWith("bad_")
+        ? "Algo de lo pedido no vale."
+        : "La casa no lo ha dejado hacer ahora."),
     claves: {
       words_not_shown: "Lo que escribió El Dorado no pasó su comprobación, así que no se enseña. Lo que hizo, debajo.",
       language_not_shown: "El Dorado todavía no puede enseñar sus palabras en este idioma. Lo que hizo, debajo.",
@@ -3305,8 +3342,11 @@ const es: Textos = {
     noSeLee: "No se pudo leer lo hablado. Prueba otra vez en un momento.",
     fallo: (clave) =>
       ({
-        empty_message: "Escribe lo que necesitas.",
-        long_message: "Es un poco largo: dilo con menos palabras.",
+        bad_said: "Escribe lo que necesitas, con palabras.",
+        too_long: "Es un poco largo: dilo con menos palabras.",
+        bad_screen: "El chat no supo en qué pantalla estás. Recarga la página y prueba otra vez.",
+        bad_request: "El chat no pudo mandar eso. Recarga la página y prueba otra vez.",
+        not_found: "Ese viaje no es tuyo, o ya no está.",
         no_key: "Pon antes tu clave de IA.",
         no_ai: "Ahora no hay IA que conteste.",
         busy: "El Dorado sigue con lo de antes. Espera a que acabe.",
@@ -3315,9 +3355,8 @@ const es: Textos = {
         no_session: "Tu sesión ha acabado. Vuelve a entrar.",
         house_down: "Ahora no se llega a la casa. Prueba otra vez en un momento.",
         expired: "Este botón ha caducado. Vuelve a pedirlo si aún lo quieres.",
-        not_found: "Ese botón ya no está. Vuelve a pedirlo si aún lo quieres.",
         bad_ceiling: "Lo más que gastarías no es un importe que valga.",
-      })[clave] ?? "Algo ha fallado. Prueba otra vez en un momento.",
+      })[clave] ?? null,
   },
 };
 

@@ -145,9 +145,12 @@ export default function Planear() {
     setGustos(e.tastes);
   }, [tuyas.leidas]);
 
-  // Para abrir una pantalla suelta: ?at=look, ?at=live o ?at=trip, con &day=2, &tab=stay o &stay=3.
+  // Para abrir una pantalla suelta: ?at=look, ?at=live o ?at=trip, con &day=2, &tab=stay o &stay=3. Solo la primera
+  // vez que llega el viaje: cuando el chat lo pone al día, la pantalla se queda donde te habías movido.
+  const deLaDireccion = useRef(false);
   useEffect(() => {
-    if (!grabado) return;
+    if (!grabado || deLaDireccion.current) return;
+    deLaDireccion.current = true;
     const pedido = new URLSearchParams(window.location.search);
     const en = pedido.get("at");
     if (en !== null) setEtapa(en === "look" ? "vistazo" : en === "live" ? "vivo" : "viaje");

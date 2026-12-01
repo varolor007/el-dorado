@@ -10,55 +10,62 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
-import { caducado, conMapa, dondeSeVe, LETRAS_DE_UN_MENSAJE, type AccionDelChat, type Mensaje } from "../lib/chat.ts";
+import {
+  comoEstaElBoton,
+  conMapa,
+  costeDelBoton,
+  dondeSeVe,
+  LETRAS_DE_UN_MENSAJE,
+  type AccionDelChat,
+  type Mensaje,
+} from "../lib/chat.ts";
 import { useCuenta } from "../lib/cuenta.ts";
 import { gastoDeIA } from "../lib/formato.ts";
 import { TEXTOS, type Textos } from "../lib/textos.ts";
 import { tuIa } from "../lib/tuIa.ts";
 import { useIdioma } from "../lib/usar.ts";
-import { useAbierto, useDelante, useLoHablado } from "../lib/usarChat.ts";
+import { useAbierto, useDelante, useLoHablado, type FalloDelChat } from "../lib/usarChat.ts";
 import { SenalDeTrabajo } from "./Carrusel.tsx";
 import { ElImpacto } from "./Momentos.tsx";
 
 type Comun = { t: Textos; idioma: string };
 
-const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
-const esImpacto = (x: unknown): x is Impacto => objeto(x) && Array.isArray(x.redo) && typeof x.spends === "boolean";
-const usdDe = (x: unknown): number | null | undefined =>
-  objeto(x) && "usd" in x ? (typeof x.usd === "number" ? x.usd : null) : undefined;
-
 /**
- * Lo que costaría lo que espera tu botón, con la forma que deja cada acción: el impacto de un cambio (con la pieza de
- * siempre), lo que gasta de media un asiento o una investigación, cada pregunta, o que sigue bajo tu adelante.
+ * Lo que costaría lo que espera tu botón, con la forma que deja cada acción (`costeDelBoton`): el impacto de un cambio
+ * (con la pieza de siempre), lo que gasta de media un asiento o una investigación, cada pregunta, o que sigue bajo tu
+ * adelante.
  */
 function LoQueCostaria({ t, idioma, impacto }: Comun & { impacto: Record<string, unknown> }) {
   const m = t.momentos;
   const cuesta = (usd: number | null): string => (usd === null ? m.noSeSabe : m.cuesta(gastoDeIA(usd, idioma)));
-  const dentro = esImpacto(impacto.impact) ? impacto.impact : esImpacto(impacto) ? impacto : null;
-  if (dentro !== null) {
-    const buscara = Array.isArray(impacto.look_for) ? impacto.look_for.filter((c) => typeof c === "string") : [];
+  const c = costeDelBoton(impacto);
+  if (c.como === "cambio")
     return (
       <>
-        {buscara.length > 0 && (
-          <p className="suave">{t.diaADia.buscara(buscara.map((c) => t.diaADia.clases[c] ?? c).join(", "))}</p>
+        {c.buscara.length > 0 && (
+          <p className="suave">{t.diaADia.buscara(c.buscara.map((x) => t.diaADia.clases[x] ?? x).join(", "))}</p>
         )}
-        <ElImpacto t={t} idioma={idioma} impacto={dentro} breve />
+        <ElImpacto t={t} idioma={idioma} impacto={c.impacto as unknown as Impacto} breve />
       </>
     );
-  }
-  const delAsiento = usdDe(impacto.seat);
-  if (delAsiento !== undefined) return <p className="dato impacto__cuesta">{cuesta(delAsiento)}</p>;
-  if ("each_usd" in impacto) {
-    const cada = typeof impacto.each_usd === "number" ? impacto.each_usd : null;
+  if (c.como === "cada_pregunta")
     return (
       <p className="dato impacto__cuesta">
-        {cada === null ? m.noSeSabe : t.chat.cadaPregunta(gastoDeIA(cada, idioma))}
+        {c.usd === null ? m.noSeSabe : t.chat.cadaPregunta(gastoDeIA(c.usd, idioma))}
       </p>
     );
-  }
-  if ("spent" in impacto || "ceiling" in impacto) return <p className="dato impacto__cuesta">{t.chat.sigue}</p>;
-  const suelto = usdDe(impacto);
-  return <p className="dato impacto__cuesta">{cuesta(suelto ?? null)}</p>;
+  if (c.como === "sigue") return <p className="dato impacto__cuesta">{t.chat.sigue}</p>;
+  return <p className="dato impacto__cuesta">{cuesta(c.usd)}</p>;
+}
+
+/**
+ * Lo que falló, en palabras: al mandar, por las claves de la ruta del chat; al pulsar, por el porqué de la acción,
+ * salvo lo que es de la sesión o de la casa.
+ */
+function fraseDelFallo(c: Textos["chat"], f: FalloDelChat): string {
+  const deLaRuta = c.fallo(f.clave);
+  if (f.al === "pulsar" && !["no_session", "house_down", "expired"].includes(f.clave)) return c.porQue(f.clave);
+  return deLaRuta ?? c.porQue(f.clave);
 }
 
 /** La hora a la que caduca un botón, en tu idioma. */
@@ -74,9 +81,11 @@ function LaAccion({
   lang,
   ahora,
   pulsado,
+  vivos,
   alPulsar,
 }: Comun & {
   a: AccionDelChat;
+  vivos: ReadonlySet<string> | null;
   trip: string | null;
   lang: string | null;
   ahora: number;
@@ -118,7 +127,7 @@ function LaAccion({
       </div>
     );
   const b = a.button;
-  const viejo = b === null || caducado(b.expires, ahora);
+  const como = comoEstaElBoton(b, ahora, vivos, pulsado);
   return (
     <div className="chat__accion chat__accion--boton" data-estado="your_button">
       <span className="chat__que">
@@ -126,9 +135,11 @@ function LaAccion({
         <span>{nombre}</span>
       </span>
       {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
-      {pulsado ? (
+      {como === "pulsado" ? (
         <p className="dato chat__pulsado">{c.pulsado}</p>
-      ) : viejo ? (
+      ) : como === "usado" ? (
+        <p className="dato">{c.usado}</p>
+      ) : como === "caducado" || b === null ? (
         <p className="aviso">{c.caducado}</p>
       ) : (
         <div className="pie-columna">
@@ -152,9 +163,11 @@ function ElMensaje({
   lang,
   ahora,
   pulsados,
+  vivos,
   alPulsar,
 }: Comun & {
   m: Mensaje;
+  vivos: ReadonlySet<string> | null;
   trip: string | null;
   lang: string | null;
   ahora: number;
@@ -183,6 +196,7 @@ function ElMensaje({
           lang={lang}
           ahora={ahora}
           pulsado={a.button !== null && pulsados.has(a.button.id)}
+          vivos={vivos}
           alPulsar={alPulsar}
         />
       ))}
@@ -257,6 +271,8 @@ export function Chat() {
         ? c.elDia(Number(delante.ref))
         : (c.pantallas[delante.at] ?? null);
   const gastado = chat.hablado?.spent ?? null;
+  // Lo que costó de media un mensaje tuyo, si ya se sabe: se dice antes de mandar otro.
+  const cadaUno = chat.hablado?.each.usd ?? null;
 
   if (!abierto)
     return (
@@ -339,6 +355,7 @@ export function Chat() {
                   lang={lang}
                   ahora={ahora}
                   pulsados={pulsados}
+                  vivos={chat.hablado?.alive ?? null}
                   alPulsar={pulsa}
                 />
               ))}
@@ -351,7 +368,7 @@ export function Chat() {
             {chat.hablado === null && <p className="aviso chat__fallo">{c.noSeLee}</p>}
             {chat.fallo !== null && (
               <p className="aviso chat__fallo" role="alert">
-                {c.fallo(chat.fallo)}
+                {fraseDelFallo(c, chat.fallo)}
               </p>
             )}
             <form className="chat__caja" onSubmit={(e) => void manda(e)}>
@@ -378,7 +395,7 @@ export function Chat() {
               </div>
               {chat.trabajando && <p className="dato">{c.esperaTurno}</p>}
               <p className="dato chat__gasta">
-                {c.gasta}{" "}
+                {c.gasta} {cadaUno !== null && `${c.cadaMensaje(gastoDeIA(cadaUno, idioma))} `}
                 {gastado === null || gastado.usd === 0
                   ? c.nada
                   : c.llevas(gastoDeIA(gastado.usd, idioma), gastado.known)}

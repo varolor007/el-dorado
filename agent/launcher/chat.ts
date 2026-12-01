@@ -24,7 +24,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CHAT, type ClaveDelChat } from "../data/chat.ts";
+import { CHAT, PANTALLAS_DEL_CHAT, type ClaveDelChat } from "../data/chat.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import {
   ASIENTO_DEL_CHAT,
@@ -202,6 +202,12 @@ const pieza = (ruta: string, dato: unknown): Pieza => {
   };
 };
 
+/** Lo que quiere decir una clave de pantalla, o null si no es de las que conoce la web. */
+const queQuiereDecir = (at: string | undefined): string | null =>
+  at !== undefined && Object.hasOwn(PANTALLAS_DEL_CHAT, at)
+    ? PANTALLAS_DEL_CHAT[at as keyof typeof PANTALLAS_DEL_CHAT]
+    : null;
+
 /** Lo hablado antes de este turno, de los últimos mensajes: lo que dijo el viajero y lo que se enseñó. */
 function loHablado(chat: string, antesDe: number): unknown[] {
   const mensajes: unknown[] = [];
@@ -246,7 +252,8 @@ async function materialDelChat(
 ): Promise<{ piezas: Pieza[]; idiomaDelViaje: string | null }> {
   const piezas: Pieza[] = [
     pieza("said.json", { text: p.dicho }),
-    pieza("screen.json", p.pantalla ?? { at: null, ref: null }),
+    // La pantalla, con lo que quiere decir su clave si es de las que conoce la web; si no, sin decirlo.
+    pieza("screen.json", { ...(p.pantalla ?? { at: null, ref: null }), means: queQuiereDecir(p.pantalla?.at) }),
     pieza("talk.json", loHablado(chat, p.t)),
     pieza("actions.json", paraElConductor()),
     pieza("limits.json", {

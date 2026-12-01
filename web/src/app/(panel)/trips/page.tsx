@@ -15,7 +15,7 @@ import {
 import { diaCorto, dinero, gastoDeIA, noches } from "../../../lib/formato.ts";
 import { TEXTOS } from "../../../lib/textos.ts";
 import { useGrabado, useIdioma } from "../../../lib/usar.ts";
-import { usePantalla } from "../../../lib/usarChat.ts";
+import { useCambiosDelChat, usePantalla } from "../../../lib/usarChat.ts";
 
 /** El viaje, dibujado en pequeño: cada día, una línea, y cada parada, un punto. Sin mapa debajo: solo su forma. */
 function Dibujo({ viaje }: { viaje: Viaje }) {
@@ -96,7 +96,8 @@ export default function Viajes() {
   usePantalla(null, "trips");
   const t = TEXTOS[idioma];
   const grabado = useGrabado();
-  const mios = useMisViajes();
+  // Cuando el chat cambia un viaje (o abre uno), tus viajes se piden otra vez.
+  const mios = useMisViajes(useCambiosDelChat());
   const gastos = new Map((useGasto()?.trips ?? []).map((g) => [g.id, g]));
   const viaje = grabado?.viaje ?? null;
   const medio = viaje?.maneras.find((m) => m.id === "best_value") ?? viaje?.maneras[0] ?? null;

@@ -40,6 +40,9 @@ export function EnCasa({ t, idioma, estado, sucesos, deNoches }: Props) {
   const nombreDe = (paso: string | null): string => (paso === null ? "" : (t.casa.pasos[paso] ?? paso));
   // Las bases que pedía el viaje, si se paró por eso: con ellas se ofrece dormir en un solo sitio.
   const variasBases = parado?.bases != null && parado.bases.length > 1 ? parado.bases : null;
+  // Las veces que ya se intentó arreglar el paso antes de pararse (16.7), si la casa lo dice.
+  const tries = parado?.conductor_tries;
+  const intentado = typeof tries === "number" && Number.isInteger(tries) && tries > 0 ? tries : 0;
   // Los papeles, en cuanto están; si algo bloquea, o faltan, y no es lo que he entendido, es tu turno de decidir.
   const papeles = i?.papers ?? null;
   const turnoDePapeles =
@@ -131,6 +134,8 @@ export function EnCasa({ t, idioma, estado, sucesos, deNoches }: Props) {
                 parado.kind !== undefined &&
                 t.casa.queHaPasado[parado.kind] !== undefined && <p>{t.casa.queHaPasado[parado.kind]}</p>
               )}
+              {/* Si ya se intentó arreglar antes de pararse, cuántas veces: sin nombres de asientos ni de pasos. */}
+              {intentado > 0 && <p className="suave">{t.casa.yaIntentado(intentado)}</p>}
               {/* Su frase, solo si la casa la dejó pasar y está en el idioma de quien mira. */}
               {parado.said != null && parado.said.lang === idioma && <p className="suave">{parado.said.text}</p>}
               {i !== null && !i.running && (

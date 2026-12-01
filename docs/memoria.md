@@ -34,7 +34,9 @@ asiento que no entrega y para esas tres fuentes, que no está en la hoja; la mem
 `agent/launcher/ruta_y_sitios.ts` (con `agent/scripts/` y `agent/data/ruta_y_sitios.ts`), con las clases de cambio
 `route` y `sight` en `momentos.ts` y las rutas `/viajes/<id>/ruta`, `/sitios` y `/sitios/quitar`. El de la ruta recibe
 `in/request.json` (RU8); los sitios y las frases del viajero duran de una versión a la siguiente (`rehacer.ts`).
-Pruebas, en `tests/code/ruta_y_sitios.test.ts`. Siguen en obra el 16.5 y las costuras de la web.
+Pruebas, en `tests/code/ruta_y_sitios.test.ts`. Las costuras de la web del chat, juntas también (`tests/code/chat_costuras.test.ts`, contra la casa de verdad): las
+tres que se dicen más abajo están cerradas. Sigue en obra el 16.5. Sospecha para los adversarios: la puerta de
+palabras del chat no mira si lo que dice el conductor cuadra con lo que se hizo.
 
 **El conductor ya tiene su chat: la segunda ola, junta (1-dic).** Tres sesiones a la vez, juntas en este orden: 16.3,
 16.7 y 16.4; la batería, en 1.116. **El 16.3**: la casa del chat en `agent/launcher/chat.ts`, su puerta en

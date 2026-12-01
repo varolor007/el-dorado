@@ -65,3 +65,50 @@ export const PALABRAS_DE_CADA_IDIOMA: Record<string, readonly string[]> = {
   en: ["the", "and", "you", "your", "is", "are", "to", "of", "for", "with", "this", "that", "can", "it", "what"],
   es: ["el", "la", "los", "las", "de", "que", "y", "en", "tu", "tus", "es", "para", "con", "por", "puedes", "una"],
 };
+
+/**
+ * Las claves de las pantallas de la web, en un solo sitio: lo que la web dice de lo que tienes delante (`screen.at`),
+ * y lo que quiere decir cada una, que la casa le da al conductor con la pantalla (`screen.json`, en `means`). Con una
+ * pieza abierta, va también su `ref`: el día (desde 1), la parada o el alojamiento, por su id. La casa admite una
+ * clave por su forma, sin lista cerrada: una que no esté aquí le llega sin lo que quiere decir.
+ */
+export const PANTALLAS_DEL_CHAT = {
+  /** El mapa del mundo, con el buscador: aún no hay viaje. */
+  world: "the world map, with the search bar: no trip yet",
+  /** Empezar: las preguntas con toques y el primer vistazo de un viaje nuevo. */
+  start: "starting a trip: the questions and the first look",
+  /** El primer vistazo del viaje de ejemplo. */
+  first_look: "the first look of the destination",
+  /** La investigación, en vivo. */
+  research: "the research, live",
+  /** Tu viaje en el mapa, con la pestaña de los días y ningún día abierto. */
+  trip: "the trip on the map, all its days",
+  /** Un día de tu viaje: `ref` es el día, desde 1. */
+  day: "one day of the trip; ref is the day, from 1",
+  /** Una parada abierta: `ref` es su id. */
+  stop: "one stop of the trip; ref is its id",
+  /** La pestaña de dónde dormir. */
+  stay: "where to sleep, with the three ways",
+  /** La ficha de un alojamiento: `ref` es su id. */
+  lodging: "the card of one lodging; ref is its id",
+  /** La pestaña de tus cuentas, con las palancas. */
+  money: "the trip's money, with its levers",
+  /** La pestaña de allí: moverte y lo que conviene saber. */
+  there: "getting there and around, and what to know",
+  /** La pestaña de los avisos. */
+  notes: "the trip's notes",
+  /** Cerrar: la pestaña de reservar de un viaje cerrado. */
+  closing: "closing the trip: today's prices and where to book",
+  /** El transporte de tu viaje. */
+  transport: "the trip's transport and its options",
+  /** Cambiar lo que pediste. */
+  change: "changing what was asked for",
+  /** Tu guía. */
+  guide: "the traveller's guide",
+  /** Tu panel: tus viajes. */
+  trips: "the traveller's trips",
+  /** Tu clave de IA y lo gastado. */
+  key: "the AI key and what was spent",
+  /** Tu cuenta. */
+  account: "the account",
+} as const;

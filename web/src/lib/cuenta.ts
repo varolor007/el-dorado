@@ -100,13 +100,18 @@ export type ResumenDeViaje = {
   check_out: string | null;
 };
 
-/** Tus viajes, los de tu cuenta. `undefined` mientras llegan o si no has entrado. */
-export function useMisViajes(): ResumenDeViaje[] | undefined {
+/**
+ * Tus viajes, los de tu cuenta. `undefined` mientras llegan o si no has entrado. Con `otraVez` (el chat cambió un
+ * viaje), se piden otra vez sin quitar los que se enseñan.
+ */
+export function useMisViajes(otraVez = 0): ResumenDeViaje[] | undefined {
   const cuenta = useCuenta();
   const quien = typeof cuenta === "object" && cuenta !== null ? cuenta.id : null;
   const [viajes, setViajes] = useState<ResumenDeViaje[] | undefined>(undefined);
+  const de = useRef(quien);
   useEffect(() => {
-    setViajes(undefined);
+    if (de.current !== quien || otraVez === 0) setViajes(undefined);
+    de.current = quien;
     if (quien === null) return;
     let vivo = true;
     void pideALaCasa("GET", "viajes").then((r) => {
@@ -116,7 +121,7 @@ export function useMisViajes(): ResumenDeViaje[] | undefined {
     return () => {
       vivo = false;
     };
-  }, [quien]);
+  }, [quien, otraVez]);
   return viajes;
 }
 

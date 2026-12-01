@@ -2149,6 +2149,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
           spent: { usd: g.usd, known: g.sabido },
           // Lo que costó de media un mensaje tuyo: lo que la web dice antes de mandar otro.
           each: gastoDeUnMensaje(o.mesa, p.dueno),
+          // Tus botones que aún se pueden pulsar: uno ya pulsado o caducado no se ofrece otra vez.
+          alive: camino.botones({ cuenta: p.cuenta }).map((b) => b.button),
         },
       };
     }

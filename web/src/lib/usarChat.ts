@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { pideALaCasa } from "./cuenta.ts";
 import {
+  cambiaElViaje,
   hechasQueCambian,
   loHabladoQueVale,
   loQueMandas,
@@ -87,6 +88,8 @@ const CADA_MS = 2500;
 /** Tras mandar o pulsar, las veces que se pide aunque la casa aún no diga que trabaja. */
 const DE_GRACIA = 4;
 
+export type FalloDelChat = { clave: string; al: "mandar" | "pulsar" };
+
 export type ElChat = {
   /** `undefined` mientras llega; null si no se pudo leer. */
   hablado: LoHablado | null | undefined;
@@ -95,8 +98,8 @@ export type ElChat = {
   /** Desde cuándo, en milisegundos de la época, si se sabe. */
   desde: number | null;
   mandando: boolean;
-  /** Lo que falló al mandar o al pulsar, por su clave. */
-  fallo: string | null;
+  /** Lo que falló al mandar o al pulsar, por la clave de la casa, y en cuál de los dos. */
+  fallo: FalloDelChat | null;
   decir: (said: string, delante: LoQueTienesDelante | null) => Promise<boolean>;
   pulsar: (boton: string) => Promise<boolean>;
 };
@@ -108,7 +111,7 @@ export type ElChat = {
 export function useLoHablado(trip: string | null | undefined, abierto: boolean): ElChat {
   const [hablado, setHablado] = useState<LoHablado | null | undefined>(undefined);
   const [mandando, setMandando] = useState(false);
-  const [fallo, setFallo] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<FalloDelChat | null>(null);
   const [desde, setDesde] = useState<number | null>(null);
   const [despierta, setDespierta] = useState(0);
   const gracia = useRef(0);
@@ -176,7 +179,7 @@ export function useLoHablado(trip: string | null | undefined, abierto: boolean):
     const r = await pideALaCasa("POST", "chat", cuerpo);
     setMandando(false);
     if (r.estado !== 202) {
-      setFallo(typeof r.cuerpo.error === "string" ? r.cuerpo.error : "other");
+      setFallo({ clave: typeof r.cuerpo.error === "string" ? r.cuerpo.error : "other", al: "mandar" });
       return false;
     }
     empieza();
@@ -188,10 +191,13 @@ export function useLoHablado(trip: string | null | undefined, abierto: boolean):
     // La web no pone techo hoy: lo que se gasta lo limita cada uno en su cuenta (16.1).
     const r = await pideALaCasa("POST", `chat/botones/${encodeURIComponent(boton)}`, { ceiling: null });
     if (r.estado !== 202) {
-      setFallo(typeof r.cuerpo.error === "string" ? r.cuerpo.error : "other");
+      setFallo({ clave: typeof r.cuerpo.error === "string" ? r.cuerpo.error : "other", al: "pulsar" });
       setDespierta((n) => n + 1);
       return false;
     }
+    // Lo hecho con tu botón no vuelve a lo hablado: la casa contesta con su clave (`{ key, response }`), y si cambia
+    // tu viaje, la pantalla de detrás y tus viajes se ponen al día.
+    if (typeof r.cuerpo.key !== "string" || cambiaElViaje(r.cuerpo.key)) cambios.pon(cambios.lee() + 1);
     empieza();
     return true;
   };

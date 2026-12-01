@@ -933,6 +933,13 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   partida, del PM: 20 sitios suyos por viaje, 10 añadidos al día, 60 minutos de visita, 5 para elegir y 3 frases
   guardadas.
 
+- **Las costuras de la web del chat, juntas** (1-dic; una sesión de obra con ese encargo). Lo que decidió: la lista de
+  las pantallas pasa a los datos del chat (`PANTALLAS_DEL_CHAT`) y el conductor recibe lo que significa cada una; `GET
+  /chat` dice si un botón sigue vivo. A la vista del PM: que en una parada se diga cuántas veces se intentó arreglar, y
+  que debajo de la caja se diga lo que suele costar un mensaje. Una sospecha, para los adversarios: la puerta de
+  palabras del chat no mira si lo que dice el conductor cuadra con lo que de verdad se hizo (puede decir «te preparo»
+  algo que la casa rechazó).
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.
