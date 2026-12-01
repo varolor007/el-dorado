@@ -24,7 +24,9 @@ import type { DeLlegarYVolver } from "../../agent/launcher/llegar_y_volver.ts";
 import { conTuVuelo } from "../../agent/launcher/varias_bases.ts";
 import { basesDeLaRuta } from "../../agent/scripts/bases.ts";
 import { billetesDe, conLlegarYVolver, type LlegarYVolver } from "../../agent/scripts/llegar_y_volver.ts";
-import type { Vuelo } from "../../agent/tools/fuentes/tipos.ts";
+import type { Alojamiento, Vuelo } from "../../agent/tools/fuentes/tipos.ts";
+import { abrirConElTuyo, losTuyosPorBase, prepararElTuyo } from "../../agent/launcher/tuyo.ts";
+import type { Ficha } from "../../agent/scripts/busqueda_alojamiento.ts";
 import { comprobarViaje, maneraPorBasesDe, porBasesDe, type Viaje } from "../../agent/output/viaje.ts";
 import { UN_CAMBIO_DE_RUTA } from "../../agent/data/ruta_y_sitios.ts";
 import type { EntregaDeRuta } from "../../agent/scripts/formas.ts";
@@ -419,4 +421,116 @@ test("tu vuelo de llegar sobre una ida y vuelta, sin ninguna ida para volver: su
   } finally {
     rmSync(run, { recursive: true, force: true });
   }
+});
+
+// ---------- 2. uno tuyo, siempre en su base
+
+/** Un alojamiento que el viajero vio por su cuenta, junto al lago. */
+const TUYO_DEL_LAGO: Alojamiento = {
+  fuente: "inventada",
+  visto: VISTO_DE_BASES,
+  id: "tuyo-lago",
+  nombre: "Casa Tuya del Lago Inventada",
+  lat: 11.6,
+  lon: 22.006,
+  nota: 9.5,
+  opiniones: 320,
+  estrellas: 4,
+  tipo: "hotel",
+};
+
+/** Las fuentes de varias bases con el tuyo del lago, que se encuentra por su nombre y tiene precio. */
+function fuentesConElTuyo(): Fuentes {
+  const f = fuentesDeVariasBases();
+  const camas = f.alojamiento;
+  return {
+    ...f,
+    alojamiento: {
+      ...camas,
+      async precios(ids, e) {
+        const suyos = await camas.precios(
+          ids.filter((id) => id !== TUYO_DEL_LAGO.id),
+          e,
+        );
+        if (!ids.includes(TUYO_DEL_LAGO.id)) return suyos;
+        const [uno] = await camas.precios(["z4-h1"], e);
+        return [...suyos, { ...uno, id: TUYO_DEL_LAGO.id, total: 90 }];
+      },
+      async porNombre(nombre) {
+        return nombre.toLowerCase().includes("casa tuya") ? [{ ...TUYO_DEL_LAGO }] : [];
+      },
+    },
+  };
+}
+
+test("uno tuyo nunca entra en otra ciudad al cambiar la ruta: va a la base que le toca o se queda fuera, y se dice", async () => {
+  const { mesa, v } = await viajeDeTresBases();
+  try {
+    const f = fuentesConElTuyo();
+    const t = await prepararElTuyo(v, { lodging: "Casa Tuya del Lago", hoy: ahora() }, f.alojamiento);
+    assert.equal(t.ficha.tuyo?.base, "b3");
+    const hecho = abrirConElTuyo(v, t, ahora());
+    await llevarHastaElFinal(hecho.run, f, lanzadorDeBases());
+    const v2 = leerViaje(v.ficha.id, "ana", mesa);
+    // Otra ruta: la sierra pasa a ser la tercera base, con las mismas noches que tenía el lago; el lago, la segunda.
+    const otraRuta = (): EntregaDeRuta => {
+      const r = entregaDeRutaDeBases();
+      const [puerto, sierra, lago] = r.bases;
+      return {
+        ...r,
+        bases: [puerto, { ...lago, id: "b2" }, { ...sierra, id: "b3" }],
+        exit: { base: "b3", why: "the mountains last" },
+        musts: [{ what: "the lake", covered: true, where_or_why: "b2: the lake anchors zone z4" }],
+      };
+    };
+    const pedido = { kind: UN_CAMBIO_DE_RUTA, said: "el lago antes que la sierra", before: [] };
+    const tres = rehacer(v2, { clases: ["route"], pedido, cuando: ahora() });
+    await llevarHastaElFinal(tres.run, f, lanzadorDeBases(otraRuta));
+    const bases = leerJson(join(tres.run, "dormir_por_base.json")).bases as {
+      base: string;
+      nombre: string;
+      busqueda: { finalistas: { alojamiento: { id: string } }[] };
+    }[];
+    const conElTuyo = bases.filter((b) => b.busqueda.finalistas.some((x) => x.alojamiento.id === TUYO_DEL_LAGO.id));
+    // No entra en la sierra, que tiene ahora sus mismas fechas; y en el lago, de otras fechas, su precio no vale.
+    assert.deepEqual(
+      conElTuyo.map((b) => b.base),
+      [],
+    );
+    const avisos = leerJson(join(tres.run, "busqueda.json")).avisos as string[];
+    assert.ok(
+      avisos.some((a) => a.includes(TUYO_DEL_LAGO.nombre)),
+      avisos.join(" | "),
+    );
+    // Con la misma ruta, sí sigue en el lago.
+    const v3 = leerViaje(v.ficha.id, "ana", mesa);
+    const cuatro = rehacer(v3, { clases: ["route"], pedido, cuando: ahora() });
+    await llevarHastaElFinal(cuatro.run, f, lanzadorDeBases());
+    const otraVez = leerJson(join(cuatro.run, "dormir_por_base.json")).bases as typeof bases;
+    assert.ok(otraVez[2].busqueda.finalistas.some((x) => x.alojamiento.id === TUYO_DEL_LAGO.id));
+  } finally {
+    rmSync(mesa, { recursive: true, force: true });
+  }
+});
+
+test("los tuyos por base: el de su base si sigue cerca; si no, el de la base que le toca; y si ninguna, fuera", () => {
+  const pb = basesDeLaRuta(rutaDeBases(), ENTENDIDO_DE_BASES.dates.check_in);
+  const zonas = rutaDeBases().zonas;
+  const ficha = (base: string | undefined, lat: number, lon: number) =>
+    ({
+      alojamiento: { ...TUYO_DEL_LAGO, lat, lon },
+      tuyo: { pedido: "x", cuando: VISTO_DE_BASES, noCumple: [], ...(base === undefined ? {} : { base }) },
+    }) as unknown as Ficha;
+  // Junto al lago y puesto en el lago: en el lago.
+  assert.deepEqual(Object.keys(losTuyosPorBase([ficha("b3", 11.6, 22.006)], pb.bases, zonas).deLaBase), ["b3"]);
+  // Puesto en la segunda, que ya no queda cerca: va a la que le toca por dónde está, y se dice.
+  const movido = losTuyosPorBase([ficha("b2", 11.6, 22.006)], pb.bases, zonas);
+  assert.equal(movido.deLaBase.b3?.[0].tuyo?.base, "b3");
+  assert.equal(movido.avisos.length, 1);
+  // Lejos de todas: fuera, y se dice.
+  const lejos = losTuyosPorBase([ficha("b3", 14, 25)], pb.bases, zonas);
+  assert.deepEqual(lejos.deLaBase, {});
+  assert.equal(lejos.avisos.length, 1);
+  // Sin base (de un viaje de una base): la que le toca por dónde está.
+  assert.deepEqual(Object.keys(losTuyosPorBase([ficha(undefined, 11.6, 22.006)], pb.bases, zonas).deLaBase), ["b3"]);
 });

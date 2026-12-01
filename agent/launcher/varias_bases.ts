@@ -53,6 +53,7 @@ import {
 import { loPedidoDe, rehechoDe } from "./rehacer.ts";
 import { guardarJson } from "./mesa.ts";
 import { trasladosDeLaRuta } from "./traslados.ts";
+import { losTuyosPorBase, tuyosDe } from "./tuyo.ts";
 import { contar } from "./vivo.ts";
 
 /** Lo de varias bases del viaje que leen la tabla y el viaje montado, una vez decidido. */
@@ -112,6 +113,8 @@ export async function hastaLaBusqueda(run: string, viaje: Entendido, f: Fuentes)
     return { para: { en: "search", paso: "la búsqueda de alojamiento", rojos: dicho.sinCama }, avisos };
   const { busqueda, deLaBase } = busquedaDelViaje(run, viaje);
   const deLasBases = busquedasDelRun(run).flatMap((b) => b.avisos.map((a) => `${b.nombre}: ${a}`));
+  // Los tuyos que cambian de base o se quedan fuera con la ruta de ahora, dichos (15.7).
+  avisos.push(...losTuyosPorBase(tuyosDe(run), pb.bases, ruta.zonas).avisos);
   guardar(run, "busqueda.json", {
     busqueda,
     deLaBase,
