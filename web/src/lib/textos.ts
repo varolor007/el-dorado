@@ -1677,6 +1677,11 @@ const en = {
             } as Record<string, string>
           )[clave ?? ""]) ?? "The house did not allow it right now.",
     claves: {
+      // Las que manda la casa del chat (`CLAVES_DEL_CHAT`, en `agent/data/chat.ts`); una prueba mira que estén todas.
+      words_not_shown: "What El Dorado wrote did not pass its check, so it is not shown. What it did is below.",
+      language_not_shown: "El Dorado cannot show its words in this language yet. What it did is below.",
+      no_answer: "El Dorado could not answer this time, and nothing was done. Try again in a moment.",
+      too_many_actions: "That was too much for one message, and nothing was done. Ask for one thing at a time.",
       words_gate: "What El Dorado wrote did not pass its check, so it is not shown.",
       no_words: "El Dorado did not put this into words.",
       done: "Done: you can see it below.",
@@ -3257,6 +3262,10 @@ const es: Textos = {
             } as Record<string, string>
           )[clave ?? ""]) ?? "La casa no lo ha dejado hacer ahora.",
     claves: {
+      words_not_shown: "Lo que escribió El Dorado no pasó su comprobación, así que no se enseña. Lo que hizo, debajo.",
+      language_not_shown: "El Dorado todavía no puede enseñar sus palabras en este idioma. Lo que hizo, debajo.",
+      no_answer: "El Dorado no pudo contestar esta vez, y no se ha hecho nada. Prueba otra vez en un momento.",
+      too_many_actions: "Era demasiado para un solo mensaje, y no se ha hecho nada. Pide una cosa cada vez.",
       words_gate: "Lo que escribió El Dorado no pasó su comprobación, así que no se enseña.",
       no_words: "El Dorado no lo puso en palabras.",
       done: "Hecho: lo ves debajo.",

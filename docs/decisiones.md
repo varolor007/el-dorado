@@ -914,6 +914,18 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   su pantalla; y sus números de partida (diez consultas por cuenta al día, nueve viajeros, cinco países, veinte botones
   por cuenta). Cerrar un viaje queda como acción que gasta: pedido por el conductor, espera el botón.
 
+## 1-dic-2026
+
+- **La segunda ola, junta: el conductor en el chat (16.3), su web (16.4) y arreglar con su cuaderno (16.7).** Lo que
+  decidieron sus sesiones, a la vista del PM: el conductor del chat sigue los seis pasos del método, en corto; en un
+  idioma sin listas de palabras sus frases no se enseñan, y lo que hace sí; lo hablado se guarda en la mesa por dueño y
+  por viaje, fuera de la carpeta del viaje; el botón del chat va sin techo; el conductor entra en cada parada con dos
+  vueltas por paso y cuatro llamadas por run, y no entra en un paso que reintentó el viajero; al cuaderno solo van
+  paradas con rojos de una puerta, y una indicación entra entera o no entra. Números de partida, todos del PM: 50
+  mensajes por cuenta al día, 3 acciones por mensaje, 120 segundos por turno; 12 entradas por asiento, 90 días, 3 veces
+  para la lista. Al juntar: las claves de los mensajes sin texto eran distintas en la casa y en la web, y se unieron con
+  su prueba.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACCIONES } from "../../agent/data/acciones.ts";
+import { CLAVES_DEL_CHAT } from "../../agent/data/chat.ts";
 import {
   caducado,
   cambiaElViaje,
@@ -191,3 +192,10 @@ for (const idioma of IDIOMAS) {
     assert.match(c.llevas("$0.12", false), /0\.12/);
   });
 }
+
+// La costura entre la casa del chat (16.3) y su web (16.4): se hicieron a la vez y cada una puso sus claves.
+test("cada clave que manda la casa del chat tiene su frase en la web, en cada idioma", () => {
+  for (const idioma of IDIOMAS)
+    for (const clave of CLAVES_DEL_CHAT)
+      assert.ok((TEXTOS[idioma].chat.claves[clave] ?? "").length > 0, `falta la frase de «${clave}» en ${idioma}`);
+});

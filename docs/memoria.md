@@ -1,6 +1,6 @@
 # Memoria de El Dorado
 
-Al día el 30-nov-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
+Al día el 1-dic-2026. Lo que hace falta para seguir sin la conversación de antes. Cada decisión, con su fecha, en
 [decisiones.md](decisiones.md).
 
 **Estamos aquí (26-nov): las capas del destino (bloque 14) están construidas, revisadas y arregladas, en la tanda 6
@@ -29,6 +29,19 @@ reinició o se quedó sin memoria y otra que lista cada run con dónde paró y s
 dice cuál de las cinco le pasa. **Lo que es suyo decidir**, en «Pendientes»: una segunda oportunidad automática para el
 asiento que no entrega y para esas tres fuentes, que no está en la hoja; la memoria de la casa; y la firma del bloque
 15.
+
+**El conductor ya tiene su chat: la segunda ola, junta (1-dic).** Tres sesiones a la vez, juntas en este orden: 16.3,
+16.7 y 16.4; la batería, en 1.116. **El 16.3**: la casa del chat en `agent/launcher/chat.ts`, su puerta en
+`agent/gates/puerta_chat.ts`, sus datos en `agent/data/chat.ts` y su contrato en `agent/contracts/conductor-chat/`; lo
+hablado, en `chat/<dueño>/<viaje o _sin-viaje>/<turno>/` de la mesa; rutas `POST /chat`, `GET /chat` y `POST
+/chat/botones/<id>`. **El 16.4**: la pieza en `web/src/piezas/Chat.tsx`, las claves de pantalla en `web/src/lib/chat.ts`
+(`PANTALLAS`) y sus ganchos en `web/src/lib/usarChat.ts`. **El 16.7**: `conductor.json` es ahora una lista de llamadas;
+el cuaderno, en `<mesa>/cuadernos/` (`agent/launcher/cuaderno.ts`), su puerta en `agent/gates/puerta_cuaderno.ts`, y el
+asiento lo recibe como `house-fixes.json`. **Costuras que quedan para la web**: decir lo que cuesta de media un mensaje
+(`each`, que ya da `GET /chat`), enseñar en una parada las vueltas que dio el conductor
+(`paradaDeCara.conductor_tries`), y volver a pedir tus viajes cuando el chat cambia uno. **Tercera ola, lanzada ese
+día**: `claude/eldorado-16-5-lo-tuyo` y `claude/eldorado-16-6-ruta-y-sitios`, y `claude/eldorado-16-4-costuras`.
+Después, los tres adversarios del bloque 16. Nada de esto se ha visto con IA de verdad: eso gasta y pide el sí del PM.
 
 **Las acciones de la casa (16.2), construidas y juntas (30-nov).** La lista está en `agent/data/acciones.ts` y el camino
 en `agent/launcher/acciones.ts`, con su receta en la cabecera. Las rutas de un viaje pasan por él, y el conductor usa
