@@ -15,6 +15,7 @@ import {
   type ModoMedido,
   type Traslado,
 } from "../../../agent/output/viaje.ts";
+import { DIA_ENTERO } from "../../../agent/data/dias.ts";
 import { cierraEnElViaje } from "../../../agent/scripts/capa_entradas.ts";
 import { fechasDe, repartir, type Cambios, type Reparto } from "../../../agent/scripts/ritmo.ts";
 import { repartirElViaje } from "../../../agent/scripts/ritmo_por_base.ts";
@@ -162,4 +163,13 @@ export function trasladosDeLaManera(
     const modo = elegidos.find((e) => e.traslado === t.id)?.modo ?? null;
     return [{ traslado: t, de, a, modo: t.modos.find((x) => x.modo === modo) ?? null }];
   });
+}
+
+/**
+ * Lo que el traslado le quita a su día, en minutos, como lo reparte la casa (`topeDelDiaDeTraslado`): lo que tarda,
+ * si la casa lo midió (`deLaCasa`), con un día entero como mucho; null si no se sabe, y entonces se le quita medio día.
+ */
+export function loQueQuitaElTraslado(v: Viaje, t: Traslado): number | null {
+  const m = porBasesDe(v).deLaCasa?.minutos[t.id] ?? null;
+  return m !== null && Number.isFinite(m) && m >= 0 ? Math.min(m, DIA_ENTERO) : null;
 }

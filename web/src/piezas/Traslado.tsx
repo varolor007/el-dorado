@@ -3,10 +3,10 @@
 // El Dorado no reserva ningún traslado: lo enseña con su enlace (el de Google Maps del coche y del transporte público,
 // que arma la casa; el de la página del ferri; el de la búsqueda del vuelo). Lo que no se sabe se dice.
 
-import type { ModoMedido, Traslado } from "../../../agent/output/viaje.ts";
+import type { ModoMedido, Traslado, Viaje } from "../../../agent/output/viaje.ts";
 import { enlaceQueVale } from "../../../agent/tools/enlaces.ts";
 import type { BaseDelViaje } from "../lib/bases.ts";
-import { modoMasRapido } from "../lib/bases.ts";
+import { loQueQuitaElTraslado, modoMasRapido } from "../lib/bases.ts";
 import { dinero, duracion } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
 
@@ -39,21 +39,24 @@ export function MirarElModo({ t, m }: { t: Textos; m: ModoMedido | null }) {
 }
 
 /**
- * El traslado de un día: de qué base a cuál, lo más rápido que se sabe con lo que tarda (o que no se sabe) y cada modo
- * medido, con su enlace. Lo que no se sabe se dice; no se inventa.
+ * El traslado de un día: lo que le quita al día, de qué base a cuál, lo más rápido que se sabe con lo que tarda (o
+ * que no se sabe) y cada modo medido, con su enlace. Lo que no se sabe se dice; no se inventa.
  */
 export function ElTraslado({
   t,
   idioma,
+  viaje,
   traslado,
   de,
   a,
   dia,
-}: Comun & { traslado: Traslado; de: BaseDelViaje; a: BaseDelViaje; dia: number }) {
+}: Comun & { viaje: Viaje; traslado: Traslado; de: BaseDelViaje; a: BaseDelViaje; dia: number }) {
   const rapido = modoMasRapido(traslado);
+  // Lo que se le quita al día, el mismo número con que la casa reparte: lo que tarda, o medio día si no se sabe.
+  const quita = loQueQuitaElTraslado(viaje, traslado);
   return (
     <div className="traslado" role="note">
-      <span className="rotulo">{t.bases.diaDeTraslado(dia)}</span>
+      <span className="rotulo">{t.bases.diaDeTraslado(dia, quita === null ? null : duracion(quita))}</span>
       <b className="traslado__de">{t.bases.traslado(de.nombre, a.nombre)}</b>
       <span className="dato">
         {rapido === null || rapido.minutos === null

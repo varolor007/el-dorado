@@ -597,7 +597,9 @@ export function Dias(x: DeViaje) {
             const enElViaje = reparto.dias.findIndex((d) => d.fecha === b.dias[0]);
             return (
               <section key={b.id} className="base-grupo" aria-label={b.nombre}>
-                {llegada !== null && <ElTraslado t={t} idioma={idioma} {...llegada} dia={enElViaje + 1} />}
+                {llegada !== null && (
+                  <ElTraslado t={t} idioma={idioma} viaje={viaje} {...llegada} dia={enElViaje + 1} />
+                )}
                 <div className="base-grupo__cab">
                   <h3 className="base-grupo__nombre">{b.nombre}</h3>
                   <span className="dato">
@@ -617,7 +619,9 @@ export function Dias(x: DeViaje) {
             {t.viaje.dia(x.dia + 1)}
             {abierto.titulo ? `, ${abierto.titulo}` : ""}
           </h2>
-          {trasladoAbierto !== null && <ElTraslado t={t} idioma={idioma} {...trasladoAbierto} dia={x.dia + 1} />}
+          {trasladoAbierto !== null && (
+            <ElTraslado t={t} idioma={idioma} viaje={viaje} {...trasladoAbierto} dia={x.dia + 1} />
+          )}
           <span className="dato">
             {varias && baseAbierta !== undefined ? `${t.bases.enLaBase(baseAbierta.nombre)}, ` : ""}
             {diaCorto(abierto.fecha, idioma)}, {t.viaje.paradas(abierto.paradas.length)}

@@ -18,6 +18,7 @@ import {
   camaDelDia,
   cuentasPorBase,
   esDeVariasBases,
+  loQueQuitaElTraslado,
   modoMasRapido,
   porBasesDe,
   repartirPorBases,
@@ -43,11 +44,17 @@ test("un viaje de una base se reparte igual que antes: desde donde duermes, con 
       v.caminos,
       cierraEnElViaje(v),
     );
-    assert.deepEqual(repartirPorBases(v, ritmo, () => cama.punto, cambios), { ...antes, noSeMueven: {} });
+    assert.deepEqual(
+      repartirPorBases(v, ritmo, () => cama.punto, cambios),
+      { ...antes, noSeMueven: {} },
+    );
   }
   // Sin cama, desde el destino, como antes.
   const sinCama = repartir(v.paradas, fechasDe(v.entrada, v.salida), "normal", v.destino.punto, {}, v.caminos, {});
-  assert.deepEqual(repartirPorBases(v, "normal", () => null), { ...sinCama, noSeMueven: {} });
+  assert.deepEqual(
+    repartirPorBases(v, "normal", () => null),
+    { ...sinCama, noSeMueven: {} },
+  );
 });
 
 test("con varias bases, cada día va con su base, en el orden del viaje, y cada sitio con la base de su día", () => {
@@ -173,7 +180,8 @@ test("los textos de las bases, en los dos idiomas y sin rayas largas, puntos med
       b.deA("10 abr", "13 abr"),
       b.enElMapa("Sitio", b.noches(3)),
       b.traslado("A", "B"),
-      b.diaDeTraslado(4),
+      b.diaDeTraslado(4, null),
+      b.diaDeTraslado(4, "1 h 15 min"),
       b.masRapido(b.modo.car, "1 h"),
       b.sinSaber,
       b.unModo(b.modo.ferry, null, null),
@@ -191,5 +199,25 @@ test("los textos de las bases, en los dos idiomas y sin rayas largas, puntos med
     ];
     for (const f of frases) assert.doesNotMatch(f, new RegExp("[\\u2014\\u00b7\\u2026]"), f);
     for (const modo of ["car", "transit", "flight", "ferry"]) assert.ok(b.modo[modo], `${idioma}: ${modo}`);
+  }
+});
+
+test("el día del traslado dice lo que se pierde: lo que tarda el traslado si se sabe, y medio día si no", () => {
+  const v = viajeDeBasesInventado();
+  const { traslados } = porBasesDe(v);
+  // Lo que se le quita al día es lo que dice la casa (75 minutos), no medio día.
+  assert.equal(loQueQuitaElTraslado(v, traslados[0]), 75);
+  const sinLoDeLaCasa = { ...v, porBases: { ...v.porBases!, deLaCasa: undefined } };
+  assert.equal(loQueQuitaElTraslado(sinLoDeLaCasa, traslados[0]), null);
+  const conMedioDia = {
+    ...v,
+    porBases: { ...v.porBases!, deLaCasa: { ...v.porBases!.deLaCasa!, minutos: { "b1>b2": null } } },
+  };
+  assert.equal(loQueQuitaElTraslado(conMedioDia, traslados[0]), null);
+  for (const idioma of IDIOMAS) {
+    const b = TEXTOS[idioma].bases;
+    assert.match(b.diaDeTraslado(4, null), idioma === "en" ? /half a day/ : /medio día/);
+    assert.doesNotMatch(b.diaDeTraslado(4, "1 h 15 min"), idioma === "en" ? /half a day/ : /medio día/);
+    assert.match(b.diaDeTraslado(4, "1 h 15 min"), /1 h 15 min/);
   }
 });

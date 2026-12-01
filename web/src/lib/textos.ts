@@ -2170,7 +2170,11 @@ const en = {
     // El rótulo de una base en el mapa, para el lector de pantalla y al pasar por encima.
     enElMapa: (nombre: string, noches: string) => `${nombre}, ${noches}. See its days`,
     traslado: (de: string, a: string) => `From ${de} to ${a}`,
-    diaDeTraslado: (dia: number) => `Day ${dia}: you move on, so there is half a day less`,
+    // Lo que el traslado le quita al día: lo que tarda, si se sabe; si no, medio día.
+    diaDeTraslado: (dia: number, tiempo: string | null) =>
+      tiempo === null
+        ? `Day ${dia}: you move on, so there is half a day less`
+        : `Day ${dia}: you move on, and the move takes ${tiempo} of the day`,
     modo: { car: "by car", transit: "by public transport", flight: "by plane", ferry: "by ferry" } as Record<
       string,
       string
@@ -4285,7 +4289,10 @@ const es: Textos = {
     deA: (entrada, salida) => `del ${entrada} al ${salida}`,
     enElMapa: (nombre, noches) => `${nombre}, ${noches}. Ver sus días`,
     traslado: (de, a) => `De ${de} a ${a}`,
-    diaDeTraslado: (dia) => `Día ${dia}: cambias de sitio, así que hay medio día menos`,
+    diaDeTraslado: (dia, tiempo) =>
+      tiempo === null
+        ? `Día ${dia}: cambias de sitio, así que hay medio día menos`
+        : `Día ${dia}: cambias de sitio, y el traslado se lleva ${tiempo} del día`,
     modo: { car: "en coche", transit: "en transporte público", flight: "en avión", ferry: "en ferri" },
     masRapido: (modo, tiempo) => `Lo más rápido: ${modo}, ${tiempo}`,
     sinSaber: "Todavía no se sabe lo que se tarda.",
