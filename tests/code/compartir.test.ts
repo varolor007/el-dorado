@@ -1,0 +1,562 @@
+// Compartir un viaje (11.5), por el lado de la casa: el enlace es solo del dueño, su secreto no está en la mesa,
+// quitado y caducado dan lo mismo que inexistente, la foto no lleva nada de lo que no sale, el enlace no abre otra
+// cosa que esa foto, y quien prueba enlaces se frena. Con la casa escuchando en esta máquina y el viaje inventado
+// puesto en su mesa: sin gastar.
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { DIAS_DE_UN_ENLACE, LO_QUE_NO_SALE, LO_QUE_SALE } from "../../agent/data/compartir.ts";
+import { ACCIONES } from "../../agent/data/acciones.ts";
+import { AVISOS } from "../../agent/data/palabras.ts";
+import { sesionDe } from "../../agent/launcher/cuentas.ts";
+import {
+  abrirViaje,
+  guardarVersion,
+  leerViaje,
+  nuevoRun,
+  pasar,
+  type ViajeEnLaMesa,
+} from "../../agent/launcher/mesa.ts";
+import {
+  CABECERA_DE_LA_SESION,
+  CABECERA_DEL_CLIENTE,
+  puertaALaWeb,
+  type OpcionesDeLaPuerta,
+  type Puerta,
+} from "../../agent/launcher/puerta_a_la_web.ts";
+import { fotoCompartida, type Compartido } from "../../agent/output/compartido.ts";
+import { comprobarViaje, type Viaje } from "../../agent/output/viaje.ts";
+import { repartirPorBases } from "../../web/src/lib/bases.ts";
+import { fuentesInventadas, type Objeto } from "../cases/inventado/asientos.ts";
+import { viajeDeBasesInventado } from "../cases/inventado/bases.ts";
+import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
+import { viajeInventado } from "../cases/inventado/viaje.ts";
+
+const LLAVE = "una-llave-larga-e-inventada-para-la-web";
+const SECRETO = Buffer.alloc(32, 9);
+const CONTRASENA = "una contraseña larga";
+const AHORA = Date.parse("2027-01-01T00:00:00Z");
+const DIA = 86_400_000;
+
+// Lo que se mete a propósito en el viaje inventado, y no puede salir nunca.
+const CORREO_DEL_DUENO = "dueno.secreto@inventado.example";
+const PASAPORTE = "PASAPORTE-INVENTADO-ZQ";
+const CITA = "una cita secreta del dueno";
+const GASTO = 4.2424;
+const AVISO_INTERNO = "aviso interno de la casa";
+const EDAD = 11;
+
+type Respuesta = { estado: number; cuerpo: Objeto; texto: string; cabeceras: Headers };
+type Casa = {
+  puerta: Puerta;
+  mesa: string;
+  reloj: { ms: number };
+  pide: (
+    metodo: string,
+    ruta: string,
+    o?: { sesion?: string | null; cuerpo?: unknown; cliente?: string },
+  ) => Promise<Respuesta>;
+  cuenta: (correo: string) => Promise<{ sesion: string; id: string }>;
+};
+
+async function conCasa(prueba: (c: Casa) => Promise<void>, frenos?: OpcionesDeLaPuerta["frenos"]): Promise<void> {
+  const mesa = mkdtempSync(join(tmpdir(), "el-dorado-compartir-"));
+  const reloj = { ms: AHORA };
+  const puerta = puertaALaWeb({
+    mesa,
+    llave: LLAVE,
+    secreto: SECRETO,
+    fuentes: fuentesInventadas,
+    hoy: () => new Date(reloj.ms),
+    ...(frenos === undefined ? {} : { frenos }),
+  });
+  await new Promise<void>((r) => puerta.servidor.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(puerta.servidor.address() as AddressInfo).port}`;
+  const pide: Casa["pide"] = async (metodo, ruta, o = {}) => {
+    const cabeceras: Record<string, string> = { authorization: `Bearer ${LLAVE}` };
+    if (o.sesion != null) cabeceras[CABECERA_DE_LA_SESION] = o.sesion;
+    if (o.cliente !== undefined) cabeceras[CABECERA_DEL_CLIENTE] = o.cliente;
+    const r = await fetch(url + ruta, {
+      method: metodo,
+      headers: cabeceras,
+      body: o.cuerpo === undefined ? undefined : JSON.stringify(o.cuerpo),
+    });
+    const texto = await r.text();
+    let cuerpo: Objeto = {};
+    try {
+      cuerpo = JSON.parse(texto) as Objeto;
+    } catch {
+      // Lo que no es JSON se mira como texto.
+    }
+    return { estado: r.status, cuerpo, texto, cabeceras: r.headers };
+  };
+  const cuenta: Casa["cuenta"] = async (correo) => {
+    const r = await pide("POST", "/cuentas", { cuerpo: { email: correo, password: CONTRASENA } });
+    const sesion = r.cuerpo.session as string;
+    return { sesion, id: sesionDe(sesion, mesa, new Date(reloj.ms))!.id };
+  };
+  try {
+    await prueba({ puerta, mesa, reloj, pide, cuenta });
+  } finally {
+    await puerta.esperar();
+    await puerta.cerrar();
+    rmSync(mesa, { recursive: true, force: true });
+  }
+}
+
+/** El viaje inventado, con todo lo que no puede salir metido dentro a propósito. */
+function viajeConSecretos(base: Viaje = viajeInventado()): Viaje {
+  const v = structuredClone(base) as Viaje & Record<string, unknown>;
+  v.ninos = [EDAD];
+  v.paradas[0].porQue = `${CITA}, escribe a ${CORREO_DEL_DUENO}`;
+  v.maneras[0].gana = CITA;
+  v.maneras[0].pierde = CITA;
+  v.maneras[0].porQue = CITA;
+  v.palancas = [{ id: "l1", clase: "dates", ahorra: 10, moneda: "EUR", que: CITA, aCambio: CITA }];
+  v.avisos = [AVISO_INTERNO];
+  v.papeles = {
+    viajeros: [{ pasaporte: PASAPORTE, edad: EDAD, cuantos: 1 }],
+    casillas: [],
+    fuera: [],
+    bloquea: false,
+    falta: null,
+    sigue: true,
+  };
+  v.alojamientos[0].tuyo = { cuando: "2027-01-01T00:00:00Z", noCumple: [{ que: "score", detalle: CITA }] };
+  v.alojamientos[0].precio.enlace = `https://reservas.inventada.example/?mail=${CORREO_DEL_DUENO}`;
+  // Lo que no es de la forma del viaje tampoco pasa: la foto no copia nada que no esté en su lista.
+  v.gasto = { usd: GASTO };
+  v.correo = CORREO_DEL_DUENO;
+  return v;
+}
+
+/** Un viaje del dueño, en el mapa, con su versión hecha de ese viaje; y su chat, su captura y su gasto, al lado. */
+function enElMapa(mesa: string, dueno: string, viaje: Viaje = viajeConSecretos()): ViajeEnLaMesa {
+  const entendido = {
+    ...ENTENDIDO,
+    looking_for: { said: CITA },
+    dates: { ...ENTENDIDO.dates, check_in: viaje.entrada, check_out: viaje.salida },
+  };
+  const v = abrirViaje({ dueno, entendido, mesa, cuando: new Date(AHORA - 2 * DIA) });
+  pasar(v, "confirmed", new Date(AHORA - 2 * DIA));
+  const run = nuevoRun(v, new Date(AHORA - 2 * DIA));
+  writeFileSync(join(run, "viaje.json"), JSON.stringify(viaje));
+  writeFileSync(join(run, "sucesos.json"), JSON.stringify([]));
+  writeFileSync(join(run, "trabajos.json"), JSON.stringify([{ asiento: "x", gasto: { usd: GASTO } }]));
+  guardarVersion(v, 1, "first", new Date(AHORA - DIA));
+  mkdirSync(join(v.carpeta, "capturas", "1"), { recursive: true });
+  writeFileSync(join(v.carpeta, "capturas", "1", "leido.json"), JSON.stringify({ said: CITA, mail: CORREO_DEL_DUENO }));
+  const chat = join(mesa, "chat", dueno, v.ficha.id, "1");
+  mkdirSync(chat, { recursive: true });
+  writeFileSync(join(chat, "pedido.json"), JSON.stringify({ said: CITA }));
+  return leerViaje(v.ficha.id, dueno, mesa);
+}
+
+/**
+ * Lo que la puerta del viaje diría de la foto, menos que le faltan sus frases: es a propósito, porque no salen. Todo
+ * lo demás de la forma tiene que cuadrar, para que la web lo pinte.
+ */
+const sinFrases = (pegas: { donde: string; que: string }[]): { donde: string; que: string }[] =>
+  pegas.filter((p) => !["no dice por qué ir", "no dice qué gana o qué pierde"].includes(p.que));
+
+/** Todos los archivos de la mesa, con lo que llevan dentro. */
+function todaLaMesa(carpeta: string): { ruta: string; texto: string }[] {
+  return readdirSync(carpeta, { recursive: true, encoding: "utf8" }).flatMap((r) => {
+    const ruta = join(carpeta, r);
+    return statSync(ruta).isFile() ? [{ ruta, texto: readFileSync(ruta, "utf8") }] : [];
+  });
+}
+
+// ---------- 1. el enlace es del dueño
+
+test("solo el dueño crea, ve y quita el enlace de su viaje; otra cuenta no llega a él", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const eva = await cuenta("eva@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const ruta = `/viajes/${v.ficha.id}/compartir`;
+
+    assert.deepEqual((await pide("GET", ruta, { sesion: ana.sesion })).cuerpo, { link: null });
+    // Otra cuenta, ni lo ve, ni lo crea, ni lo quita: para ella no hay tal viaje.
+    for (const metodo of ["GET", "POST", "DELETE"]) {
+      const r = await pide(metodo, ruta, { sesion: eva.sesion });
+      assert.equal(r.estado, 404, metodo);
+      assert.deepEqual(r.cuerpo, { error: "not_found" });
+    }
+    // Y sin sesión, nada.
+    assert.equal((await pide("POST", ruta, { sesion: null })).estado, 401);
+
+    const creado = await pide("POST", ruta, { sesion: ana.sesion });
+    assert.equal(creado.estado, 201);
+    const link = creado.cuerpo.link as { secret: string; created: string; expires: string };
+    assert.match(link.secret, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(Date.parse(link.expires) - Date.parse(link.created), DIAS_DE_UN_ENLACE * DIA);
+    // Lo que se ve después, sin el secreto.
+    const visto = await pide("GET", ruta, { sesion: ana.sesion });
+    assert.deepEqual(visto.cuerpo, { link: { created: link.created, expires: link.expires } });
+
+    // Eva no puede quitarlo: sigue abriendo.
+    await pide("DELETE", ruta, { sesion: eva.sesion });
+    assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: link.secret } })).estado, 200);
+    // Ana sí: deja de abrir en el momento.
+    assert.deepEqual((await pide("DELETE", ruta, { sesion: ana.sesion })).cuerpo, { link: null });
+    assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: link.secret } })).estado, 404);
+    assert.deepEqual((await pide("GET", ruta, { sesion: ana.sesion })).cuerpo, { link: null });
+    // Un método que no es de la ruta.
+    assert.equal((await pide("PUT", ruta, { sesion: ana.sesion })).estado, 405);
+  });
+});
+
+test("un enlace por viaje: crear otro quita el de antes", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const ruta = `/viajes/${v.ficha.id}/compartir`;
+    const uno = ((await pide("POST", ruta, { sesion: ana.sesion })).cuerpo.link as { secret: string }).secret;
+    const dos = ((await pide("POST", ruta, { sesion: ana.sesion })).cuerpo.link as { secret: string }).secret;
+    assert.notEqual(uno, dos);
+    assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: uno } })).estado, 404);
+    assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: dos } })).estado, 200);
+    assert.equal(readdirSync(join(mesa, "compartidos")).length, 1);
+  });
+});
+
+// ---------- 2. el secreto no está en la mesa
+
+test("en la mesa solo está la huella del secreto, nunca el secreto", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const secreto = (
+      (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as { secret: string }
+    ).secret;
+    const archivos = todaLaMesa(mesa);
+    for (const a of archivos) {
+      assert.ok(!a.texto.includes(secreto), a.ruta);
+      assert.ok(!a.ruta.includes(secreto), a.ruta);
+    }
+    const huellas = readdirSync(join(mesa, "compartidos"));
+    assert.equal(huellas.length, 1);
+    assert.match(huellas[0], /^[0-9a-f]{64}\.json$/);
+    const delViaje = JSON.parse(readFileSync(join(v.carpeta, "compartido.json"), "utf8")) as { huella: string };
+    assert.equal(`${delViaje.huella}.json`, huellas[0]);
+  });
+});
+
+// ---------- 3. quitado, caducado e inexistente dan lo mismo
+
+test("un enlace que no existe, uno quitado y uno caducado contestan exactamente lo mismo", async () => {
+  await conCasa(async ({ mesa, pide, cuenta, reloj }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const w = enElMapa(mesa, ana.id, viajeInventado());
+    const crea = async (id: string): Promise<string> =>
+      ((await pide("POST", `/viajes/${id}/compartir`, { sesion: ana.sesion })).cuerpo.link as { secret: string })
+        .secret;
+    const quitado = await crea(v.ficha.id);
+    await pide("DELETE", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion });
+    const caducara = await crea(w.ficha.id);
+    reloj.ms += (DIAS_DE_UN_ENLACE + 1) * DIA;
+    const inexistente = "A".repeat(43);
+    const sinForma = "no-es-un-secreto";
+    const respuestas = [];
+    for (const secret of [inexistente, quitado, caducara, sinForma, undefined])
+      respuestas.push(await pide("POST", "/compartido", { cuerpo: secret === undefined ? {} : { secret } }));
+    for (const r of respuestas) {
+      assert.equal(r.estado, 404);
+      assert.equal(r.texto, respuestas[0].texto);
+      assert.deepEqual(
+        [...r.cabeceras.keys()].filter((k) => k !== "date"),
+        [...respuestas[0].cabeceras.keys()].filter((k) => k !== "date"),
+      );
+    }
+    assert.deepEqual(respuestas[0].cuerpo, { error: "not_found" });
+    // El caducado se limpia de la mesa, y el dueño ya no lo ve (con una sesión nueva: la suya también caducó).
+    const otra = await pide("POST", "/sesiones", { cuerpo: { email: "ana@inventado.example", password: CONTRASENA } });
+    assert.deepEqual(
+      (await pide("GET", `/viajes/${w.ficha.id}/compartir`, { sesion: otra.cuerpo.session as string })).cuerpo,
+      { link: null },
+    );
+    assert.deepEqual(readdirSync(join(mesa, "compartidos")), []);
+  });
+});
+
+// ---------- 4. la foto no lleva nada de lo que no sale
+
+test("la foto compartida no lleva correo, edades, pasaporte, citas, gasto, avisos ni nada de la casa", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta(CORREO_DEL_DUENO);
+    const v = enElMapa(mesa, ana.id);
+    const secreto = (
+      (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as { secret: string }
+    ).secret;
+    const r = await pide("POST", "/compartido", { cuerpo: { secret: secreto } });
+    assert.equal(r.estado, 200);
+    const c = r.cuerpo.shared as Extract<Compartido, { listo: true }>;
+    assert.equal(c.listo, true);
+
+    // Buscado como texto, en la respuesta entera.
+    for (const nunca of [
+      CORREO_DEL_DUENO,
+      "inventado.example",
+      PASAPORTE,
+      CITA,
+      String(GASTO),
+      AVISO_INTERNO,
+      v.ficha.id,
+      ana.id,
+      mesa,
+      secreto,
+      "reservas.inventada",
+    ])
+      assert.ok(!r.texto.includes(nunca), `sale «${nunca}»`);
+    for (const clave of ['"papeles"', '"edad"', '"pasaporte"', '"tuyo"', '"gasto"', '"correo"', '"cierre"', '"said"'])
+      assert.ok(!r.texto.includes(clave), `sale ${clave}`);
+    // Cuántos viajan sí; sus edades, no.
+    assert.deepEqual(c.viaje.ninos, []);
+    assert.equal(c.ninos, 1);
+    assert.equal(c.viaje.adultos, 2);
+    // Sin frases para el dueño, y sin el número del viaje ni el de su versión.
+    assert.ok(c.viaje.paradas.every((p) => p.porQue === ""));
+    assert.ok(c.viaje.maneras.every((m) => m.gana === "" && m.pierde === "" && m.porQue === undefined));
+    assert.deepEqual(c.viaje.palancas, []);
+    // De los avisos, solo los dos de siempre.
+    assert.deepEqual(c.viaje.avisos, [AVISOS.es.ia, AVISOS.es.precios]);
+    assert.equal(c.viaje.id, "shared");
+    assert.equal(c.viaje.version, 1);
+    // Lo que sí sale: el mapa, sus días y sus paradas, dónde se duerme, las maneras y sus totales.
+    const original = viajeConSecretos();
+    assert.equal(c.viaje.destino.nombre, original.destino.nombre);
+    assert.deepEqual(
+      c.viaje.dias.map((d) => d.paradas),
+      original.dias.map((d) => d.paradas),
+    );
+    assert.deepEqual(
+      c.viaje.maneras.map((m) => [m.id, m.total]),
+      original.maneras.map((m) => [m.id, m.total]),
+    );
+    assert.ok(c.viaje.alojamientos.every((a) => a.precio.enlace === null && a.otrasOfertas.length === 0));
+    assert.ok(c.viaje.paradas[0].foto?.autor, "la foto, con su autor");
+    // Y sigue siendo un viaje con la forma de siempre, que la web sabe pintar.
+    assert.deepEqual(sinFrases(comprobarViaje(c.viaje)), []);
+  });
+});
+
+test("la foto se arma campo a campo: un campo nuevo del viaje no sale aunque lo traiga", () => {
+  const v = viajeConSecretos() as Viaje & Record<string, unknown>;
+  v.algoNuevo = { correo: CORREO_DEL_DUENO };
+  (v.paradas[0] as unknown as Record<string, unknown>).nota = CITA;
+  (v.maneras[0] as unknown as Record<string, unknown>).extra = CITA;
+  const texto = JSON.stringify(fotoCompartida(v, null, "2027-02-01T00:00:00.000Z"));
+  assert.ok(!texto.includes(CORREO_DEL_DUENO));
+  assert.ok(!texto.includes(CITA));
+  assert.ok(!texto.includes("algoNuevo"));
+  // Las listas de lo que sale y lo que no, escritas para quien lo lea, no están vacías.
+  assert.ok(LO_QUE_SALE.length > 5 && LO_QUE_NO_SALE.length > 5);
+});
+
+test("lo que eligió el dueño va en la foto, solo con lo que es del viaje y sin sus gustos", () => {
+  const v = viajeInventado();
+  const c = fotoCompartida(
+    v,
+    {
+      way: "cheapest",
+      lodging: v.alojamientos[1].id,
+      transport: "no-existe",
+      pace: "calm",
+      removed: [v.paradas[0].id, "otra"],
+      added: [],
+      moved: { [v.paradas[1].id]: 1, otra: 0 },
+      tastes: [{ thing: "gym", weight: "must" }],
+    },
+    "2027-02-01T00:00:00.000Z",
+  );
+  assert.ok(c.listo);
+  assert.deepEqual(c.elegido, {
+    manera: "cheapest",
+    alojamiento: v.alojamientos[1].id,
+    transporte: null,
+    ritmo: "calm",
+    quitadas: [v.paradas[0].id],
+    anadidas: [],
+    fijadas: { [v.paradas[1].id]: 1 },
+  });
+  assert.ok(!JSON.stringify(c).includes("gym"));
+});
+
+// ---------- 5. el enlace no abre nada más
+
+test("con el enlace no se llama a ninguna otra ruta, ni se usa la sesión de quien lo abre", async () => {
+  await conCasa(async ({ mesa, pide, cuenta, puerta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const eva = await cuenta("eva@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const secreto = (
+      (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as { secret: string }
+    ).secret;
+    // El secreto no es una sesión: ninguna ruta lo admite como tal.
+    for (const [metodo, ruta] of [
+      ["GET", "/viajes"],
+      ["GET", `/viajes/${v.ficha.id}`],
+      ["GET", `/viajes/${v.ficha.id}/version`],
+      ["GET", `/viajes/${v.ficha.id}/compartir`],
+      ["DELETE", `/viajes/${v.ficha.id}/compartir`],
+      ["PUT", `/viajes/${v.ficha.id}/elecciones`],
+      ["POST", `/viajes/${v.ficha.id}/empezar`],
+      ["GET", "/cuenta"],
+      ["GET", "/chat"],
+    ]) {
+      const r = await pide(metodo, ruta, { sesion: secreto });
+      assert.equal(r.estado, 401, `${metodo} ${ruta}`);
+    }
+    // Ni en la dirección: solo en el cuerpo, y solo por POST.
+    assert.equal((await pide("GET", "/compartido")).estado, 405);
+    assert.equal((await pide("POST", `/compartido/${secreto}`)).estado, 401);
+    // Abrirlo con la sesión de otro no le da nada de lo suyo ni cambia lo que ve: la misma foto.
+    const sin = await pide("POST", "/compartido", { cuerpo: { secret: secreto } });
+    const conOtra = await pide("POST", "/compartido", { cuerpo: { secret: secreto }, sesion: eva.sesion });
+    assert.equal(sin.texto, conOtra.texto);
+    assert.ok(!sin.texto.includes("session"));
+    assert.equal(sin.cabeceras.get("set-cookie"), null);
+    // Sin la llave de la web, nada.
+    const puerto = (puerta.servidor.address() as AddressInfo).port;
+    const sinLlave = await fetch(`http://127.0.0.1:${puerto}/compartido`, {
+      method: "POST",
+      body: JSON.stringify({ secret: secreto }),
+    });
+    assert.equal(sinLlave.status, 401);
+    // No se guarda en cachés compartidas ni lo indexa un buscador.
+    assert.match(sin.cabeceras.get("cache-control") ?? "", /no-store/);
+    assert.match(sin.cabeceras.get("cache-control") ?? "", /private/);
+    assert.match(sin.cabeceras.get("x-robots-tag") ?? "", /noindex/);
+    assert.equal(sin.cabeceras.get("referrer-policy"), "no-referrer");
+    // Abrirlo no cambia nada del viaje.
+    const antes = todaLaMesa(v.carpeta)
+      .map((a) => a.ruta + a.texto)
+      .sort();
+    await pide("POST", "/compartido", { cuerpo: { secret: secreto } });
+    assert.deepEqual(
+      todaLaMesa(v.carpeta)
+        .map((a) => a.ruta + a.texto)
+        .sort(),
+      antes,
+    );
+  });
+});
+
+test("un viaje a medias, o sin mapa todavía, se dice y no se enseña nada más", async () => {
+  await conCasa(async ({ mesa, pide, cuenta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = abrirViaje({ dueno: ana.id, entendido: ENTENDIDO, mesa, cuando: new Date(AHORA) });
+    const r = await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion });
+    const secreto = (r.cuerpo.link as { secret: string }).secret;
+    const abierto = await pide("POST", "/compartido", { cuerpo: { secret: secreto } });
+    assert.equal(abierto.estado, 200);
+    assert.deepEqual(Object.keys(abierto.cuerpo.shared as object).sort(), ["caduca", "formato", "listo"]);
+    assert.equal((abierto.cuerpo.shared as { listo: boolean }).listo, false);
+    assert.ok(!abierto.texto.includes(ENTENDIDO.destination.name));
+  });
+});
+
+// ---------- 6. el freno
+
+test("quien prueba enlaces se frena, por cliente y en toda la casa, sin frenar a los demás", async () => {
+  await conCasa(
+    async ({ mesa, pide, cuenta }) => {
+      const ana = await cuenta("ana@inventado.example");
+      const v = enElMapa(mesa, ana.id);
+      const bueno = (
+        (await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link as {
+          secret: string;
+        }
+      ).secret;
+      const malo = "B".repeat(43);
+      const prueba = "cliente-que-prueba-1";
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: malo }, cliente: prueba })).estado, 404);
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: malo }, cliente: prueba })).estado, 404);
+      // Dos fallos: ya espera, también con un enlace bueno.
+      const frenado = await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: prueba });
+      assert.equal(frenado.estado, 429);
+      assert.equal(frenado.cuerpo.error, "too_many_attempts");
+      assert.ok((frenado.cuerpo.wait as number) > 0);
+      assert.ok(!frenado.texto.includes("shared"));
+      // Otro cliente abre el bueno.
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "otro-cliente-22" })).estado,
+        200,
+      );
+      // Y hasta quien acierta tiene su tope por cliente.
+      const muchos = "cliente-que-mira-3";
+      for (let i = 0; i < 3; i++)
+        assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: muchos })).estado, 200);
+      assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: muchos })).estado, 429);
+      // Toda la casa junta: con su tope lleno, ocupada para todos.
+      for (let i = 0; i < 5; i++) await pide("POST", "/compartido", { cuerpo: { secret: malo } });
+      const llena = await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "uno-nuevo-del-todo" });
+      assert.equal(llena.estado, 503);
+      assert.equal(llena.cuerpo.error, "busy");
+    },
+    { compartidos: { porCliente: 3, fallosPorCliente: 2, enLaCasa: 11 } },
+  );
+});
+
+// ---------- 7. el conductor
+
+test("el conductor no crea enlaces (solo la web, que lo enseña); quitarlo espera tu botón; verlo, no", async () => {
+  await conCasa(async ({ mesa, pide, cuenta, puerta }) => {
+    const ana = await cuenta("ana@inventado.example");
+    const v = enElMapa(mesa, ana.id);
+    const quien = { cuenta: sesionDe(ana.sesion, mesa, new Date(AHORA))! };
+    const crear = await puerta.acciones.hacer("share_trip", quien, { viaje: v.ficha.id });
+    assert.equal(crear.hecho, false);
+    assert.equal((crear as { por: string }).por, "web_only");
+    assert.deepEqual((await pide("GET", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo, {
+      link: null,
+    });
+    await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion });
+    const ver = await puerta.acciones.hacer("share_state", quien, { viaje: v.ficha.id });
+    assert.equal(ver.hecho, true);
+    assert.ok(!JSON.stringify(ver).includes("secret"));
+    const quitar = await puerta.acciones.hacer("unshare_trip", quien, { viaje: v.ficha.id });
+    assert.equal(quitar.hecho, false);
+    assert.equal((quitar as { por: string }).por, "your_button");
+    // Sigue ahí hasta que pulses.
+    assert.notEqual((await pide("GET", `/viajes/${v.ficha.id}/compartir`, { sesion: ana.sesion })).cuerpo.link, null);
+    // En la lista: cambiar algo hacia fuera es `cambia`, y ninguna de las tres gasta.
+    for (const clave of ["share_state", "share_trip", "unshare_trip"]) {
+      const a = ACCIONES.find((x) => x.clave === clave)!;
+      assert.equal(a.gasta, "never", clave);
+      assert.equal(a.cambia, clave !== "share_state", clave);
+    }
+  });
+});
+
+// ---------- 8. con varias bases
+
+test("un viaje de varias bases se comparte entero, y la web reparte sus días igual que con el viaje del dueño", () => {
+  for (const original of [viajeDeBasesInventado(), viajeInventado()]) {
+    const c = fotoCompartida(original, null, "2027-02-01T00:00:00.000Z");
+    assert.ok(c.listo);
+    assert.deepEqual(sinFrases(comprobarViaje(c.viaje)), [], original.destino.nombre);
+    assert.deepEqual(
+      c.viaje.porBases?.bases.map((b) => b.id),
+      original.porBases?.bases.map((b) => b.id),
+    );
+    assert.deepEqual(
+      c.viaje.maneras.map((m) => m.porBases?.partes),
+      original.maneras.map((m) => m.porBases?.partes),
+    );
+    for (const ritmo of ["calm", "normal", "full"] as const) {
+      const cama = () => null;
+      assert.deepEqual(
+        repartirPorBases(c.viaje, ritmo, cama),
+        repartirPorBases(original, ritmo, cama),
+        `${original.destino.nombre}, ${ritmo}`,
+      );
+    }
+  }
+});

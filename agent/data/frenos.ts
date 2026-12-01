@@ -42,6 +42,11 @@ export const FRENOS_DE_LA_PUERTA = {
   cierres: { horas: 24, deUnViaje: 6 },
   /** Comprobar una clave de IA contra la IA: por cuenta y por cliente. */
   claves: { minutos: 60, porCuenta: 10, porCliente: 20 },
+  /**
+   * Abrir un viaje compartido (11.5), lo único de un viaje que se pide sin sesión: cada cliente, en su ventana, abre
+   * unos pocos, y falla menos; y toda la casa junta, su tope. Contra quien pruebe enlaces, aunque no se adivinen.
+   */
+  compartidos: { minutos: 15, porCliente: 60, fallosPorCliente: 10, enLaCasa: 3000 },
   /** Cuántas cuentas distintas recuerda cada freno en la memoria, como mucho. */
   enMemoria: 10_000,
 };
