@@ -120,6 +120,7 @@ import {
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
 import { loPedidoDe, rehechoDe, tirarLoConservado } from "./rehacer.ts";
 import { pedidoALaRuta, tusSitiosDelRun } from "./ruta_y_sitios.ts";
+import { medirLosTrasladosDeLaRuta, trasladosParaLaRuta, trasladosQueVio } from "./traslados.ts";
 import { paradaTuya } from "../scripts/ruta_y_sitios.ts";
 import { entradasQueSeMiran } from "../scripts/impacto.ts";
 import { esUnPedidoDeEntradas } from "../scripts/dia_a_dia.ts";
@@ -377,7 +378,7 @@ function piezasDeLaRuta(run: string, viaje: Entendido): Pieza[] {
     { ruta: "days.json", contenido: json(diasDe(viaje.dates.check_in, viaje.dates.check_out)) },
     { ruta: "places.json", contenido: json(lugaresParaLaRuta(sitios)) },
     { ruta: "warnings.json", contenido: "[]" },
-    { ruta: "transfers.json", contenido: "[]" },
+    { ruta: "transfers.json", contenido: json(trasladosParaLaRuta(run)) },
     ...(pedido === null ? [] : [{ ruta: "request.json", contenido: json(pedido) }]),
   ];
 }
@@ -456,7 +457,7 @@ async function buscar(run: string, viaje: Entendido, f: Fuentes): Promise<Rojo[]
 }
 
 /** Por qué una búsqueda no deja a nadie: no hay nada, nada pasa los mínimos o nada tiene precio para ese grupo. */
-function sinAlojamiento(b: Busqueda): string {
+export function sinAlojamiento(b: Busqueda): string {
   if (b.devueltos === 0) return "la fuente no tiene ningún alojamiento en las zonas de la ruta";
   if (b.dentro.length === 0)
     return `de ${b.devueltos} alojamientos, ninguno llega a los mínimos, ni bajándolos hasta el último escalón`;
@@ -578,7 +579,7 @@ async function pedirLaTablaDeCaminos(
 }
 
 /** La tabla de caminos del run, si se pidió y trae algo; un run de antes no la tiene. */
-function caminosDelRun(run: string): TablaDeCaminos | null {
+export function caminosDelRun(run: string): TablaDeCaminos | null {
   if (!hay(run, "caminos.json")) return null;
   const { tabla } = leer<DeLosCaminos>(run, "caminos.json");
   return tabla.caminos.length > 0 ? tabla : null;
@@ -1236,12 +1237,16 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
         },
       ]);
     const noches = diasDe(viaje.dates.check_in, viaje.dates.check_out).nights;
+    // Con más de una base, sus traslados se miden antes de su puerta, que los mira con medio día (15.2).
+    const medida = await medirLosTrasladosDeLaRuta(run, viaje, lugares, { rutas: f.rutas, vuelos: f.transporte });
+    avisos.push(...(medida?.avisos ?? []));
+    const traslados = trasladosQueVio(run);
     const r = recoger<EntregaDeRuta>(
       run,
       "ruta",
       "route-planner",
       piezasDeLaRuta(run, viaje),
-      (e) => puertaRuta(e, { viaje, noches, lugares, traslados: [] }).rojos,
+      (e) => puertaRuta(e, { viaje, noches, lugares, traslados, ...(medida && { medidos: medida.medidos }) }).rojos,
     );
     if ("espera" in r) return espera(r.espera);
     if ("parado" in r) return para("route", "la ruta (puerta 3)", r.parado);

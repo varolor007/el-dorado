@@ -16,3 +16,4 @@ These rules win over the guide.
 - **DI9. With a message, every place in `removed` is in `skip`.** What the traveller took out does not come back on
   its own. And `changed` says what changed and why, as a short text like a `why`: no number but a day of their
   trip or the minutes of a visit. Without a message there is no `changed`.
+- **DI10. With several bases, `must` is rare in each base too**: at most two per night of that base.

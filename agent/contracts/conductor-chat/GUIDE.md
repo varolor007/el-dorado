@@ -16,6 +16,11 @@
      and the website shows it on its own.
    - When a field is the traveller's words (`said`, `question`), copy their whole message or one whole sentence of
      it, as they wrote it. Never a piece of a sentence: it can say the opposite.
+   - An engine on its own (the papers, where to sleep, what to see) works on a place. Give only its name, in the
+     traveller's words (`place_name`): never coordinates, a box or a radius, which would come from your memory. The
+     website finds that name and the traveller picks the place and confirms it with their button. For what to see in
+     the destination of one of their trips, give that `trip` instead, not both.
+   - A field with a closed list (`lista`) takes only values of that list, never the traveller's own words.
    - When you are not sure what they want, or a field would be a guess, ask them one short question instead of
      asking for an action.
 4. **Count.** No more actions than `actions_per_message` of `in/limits.json`. Usually one, often none.

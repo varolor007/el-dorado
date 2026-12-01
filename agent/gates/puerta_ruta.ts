@@ -3,7 +3,12 @@
 // su duración y su fuente, que cada base tiene sus noches, que lo imprescindible está dentro o dice por qué no, y que
 // cada zona tiene su centro (anclas que existen en los datos) y su radio. No mide si la ruta es buena: eso lo ve el
 // viajero, que la puede cambiar.
+//
+// Con los traslados de verdad (15.2): la casa mide cada traslado de la ruta entregada antes de mirarla, y si el más
+// rápido que se sabe no cabe en medio día, es un rojo, y la ruta vuelve a su asiento con los tiempos medidos en su
+// material. Un traslado del que no se sabe nada no es un rojo: la casa lo dice.
 
+import { MEDIO_DIA_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
 import { COSAS } from "../data/gustos.ts";
 import { ANCLAS_POR_ZONA, CERCA_POR_ZONA, MEDIOS, NOCHES_POR_BASE, RADIOS, ZONAS_POR_BASE } from "../data/ruta.ts";
 import { FORMAS_DE_VIAJE, SIN_SABER, type Entendido, type Lugar } from "../scripts/formas.ts";
@@ -14,12 +19,29 @@ import { esNombre } from "./textos.ts";
 // nombres de fuera. Sigue saliendo de aquí, que es donde estaba.
 export { esNombre };
 
-/** Lo que tuvo delante el asiento: el viaje, sus noches, los sitios de los datos y los traslados que se saben. */
+/**
+ * Un traslado de la ruta entregada, medido por la casa (15.2): de qué base a cuál, lo que tarda de puerta a puerta su
+ * modo más rápido (null si no se sabe de ninguno) y las referencias de `in/transfers.json` que son de esas dos bases.
+ */
+export type TrasladoMedido = {
+  de: string;
+  a: string;
+  minutos: number | null;
+  modo: ModoDeTraslado | null;
+  refs: string[];
+};
+
+/**
+ * Lo que tuvo delante el asiento: el viaje, sus noches, los sitios de los datos y los traslados que se saben (los de
+ * su `in/transfers.json`). Y, si la casa los midió, los traslados de lo que entregó, con el tope de medio día.
+ */
 export type MaterialDeRuta = {
   viaje: Entendido;
   noches: number;
   lugares: Lugar[];
-  traslados: { ref: string; minutes: number }[];
+  traslados: { ref: string; minutes: number; by?: string }[];
+  medidos?: TrasladoMedido[];
+  medioDia?: number;
 };
 
 const LO_QUE_LLEVA = ["seat", "shape", "bases", "transfers", "entry", "exit", "musts", "left_out", "unknowns"];
@@ -107,6 +129,9 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
   // 4. Los traslados: uno entre cada base y la siguiente, con su duración y su fuente.
   const traslados = lista(entrega.transfers);
   const sabidos = new Map(m.traslados.map((t) => [t.ref, t.minutes]));
+  const comoVa = new Map(m.traslados.map((t) => [t.ref, t.by]));
+  const medidoDe = (de: unknown, a: unknown): TrasladoMedido | undefined =>
+    m.medidos?.find((t) => t.de === de && t.a === a);
   for (let i = 0; i + 1 < idsDeBase.length; i++) {
     const hay = traslados.some((t) => esObjeto(t) && t.from === idsDeBase[i] && t.to === idsDeBase[i + 1]);
     if (!hay) rojo("transfers", `falta el traslado de ${idsDeBase[i]} a ${idsDeBase[i + 1]}`);
@@ -117,10 +142,13 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
     const de = idsDeBase.indexOf(String(cruda.from));
     if (de < 0 || idsDeBase[de + 1] !== cruda.to) rojo(donde, "no va de una base a la siguiente");
     if (!esTexto(cruda.by) || !MEDIOS.includes(cruda.by)) rojo(donde, "no dice en qué se va, de su lista");
+    const medido = medidoDe(cruda.from, cruda.to);
     if (cruda.minutes === SIN_SABER || cruda.source === SIN_SABER) {
       // Sin traslados en su material el asiento no puede saber lo que duran, y su contrato le dice que ponga
-      // «unknown» y lo cuente: no es un rojo suyo. Que un viaje así no se puede planear todavía lo dice la casa.
-      if (m.traslados.length > 0)
+      // «unknown» y lo cuente: no es un rojo suyo. Si la casa midió lo que entregó, solo es un rojo si su material
+      // ya traía este mismo traslado.
+      const loTenia = m.medidos === undefined ? m.traslados.length > 0 : medido?.refs.some((r) => sabidos.has(r));
+      if (loTenia)
         rojo(donde, "no tiene su duración o su fuente, y su material trae traslados: sin ellas no se sabe si caben");
       else if (lista(entrega.unknowns).length === 0)
         rojo(donde, "no se sabe lo que dura y no lo dice en lo que no se sabe");
@@ -128,8 +156,22 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
     }
     if (!esTexto(cruda.source) || !sabidos.has(cruda.source))
       return rojo(donde, `cita el traslado ${String(cruda.source)}, que no está en su material`);
+    if (m.medidos !== undefined && !(medido?.refs.includes(cruda.source) ?? false))
+      return rojo(donde, `cita el traslado ${cruda.source}, que es de otras bases`);
     if (cruda.minutes !== sabidos.get(cruda.source)) rojo(donde, "su duración no es la de su fuente");
+    const by = comoVa.get(cruda.source);
+    if (by !== undefined && cruda.by !== by) rojo(donde, "no va en lo que dice su fuente");
   });
+
+  // 4 bis. Medio día de traslado como mucho (15.2): lo mide la casa, por el modo más rápido que se sabe.
+  const medioDia = m.medioDia ?? MEDIO_DIA_DE_TRASLADO;
+  for (const t of m.medidos ?? [])
+    if (t.minutos !== null && t.minutos > medioDia)
+      rojo(
+        "transfers",
+        `el traslado de ${t.de} a ${t.a} tarda ${t.minutos} minutos de puerta a puerta por lo más rápido que se ` +
+          `sabe (${t.modo}), y medio día son ${medioDia}: no cabe. Rehaz la ruta con los tiempos de in/transfers.json`,
+      );
 
   // 5. Por dónde se entra y por dónde se sale: la primera base y la última.
   for (const [nombre, base] of [

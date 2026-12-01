@@ -63,7 +63,8 @@
 //                                       él, el de sin viaje; si está contestando, y lo que ha gastado ese chat
 //   POST   /chat                       un mensaje al conductor ({ "trip", "screen", "said" }): gasta de tu IA, y
 //                                       contesta de fondo; su número
-//   POST   /chat/botones/<id>          tu botón para lo que pidió el conductor ({ "ceiling", "price_for" })
+//   POST   /chat/botones/<id>          tu botón para lo que pidió el conductor ({ "ceiling", "price_for", "place":
+//                                       el sitio que elegiste con el nombre que dio, para un motor suelto })
 //
 // Cada ruta de un viaje y del motor es una acción de la casa (`agent/data/acciones.ts`), y pasa por su único camino
 // (`agent/launcher/acciones.ts`), el mismo que usa el conductor sin HTTP (`puerta.acciones`): la ruta es el botón
@@ -194,7 +195,7 @@ import { cartasDelViaje } from "./carrusel.ts";
 import { guardarJson } from "./mesa.ts";
 import { cerrarLoCortadoDeLaMesa, gastoDe, trabajosDe } from "./trabajos.ts";
 import { leerVivo } from "./vivo.ts";
-import { ACCIONES, MOTORES, type Accion } from "../data/acciones.ts";
+import { ACCIONES, LETRAS_DEL_NOMBRE_DEL_SITIO, MOTORES, type Accion } from "../data/acciones.ts";
 import { ALOJAMIENTOS_TUYOS, BUSQUEDAS_DE_LO_TUYO, CAPTURA, PESO_DE_LA_CAPTURA } from "../data/tuyo.ts";
 import { abrirConElTuyo, buscarElTuyo, FalloDeLoTuyo, impactoDeUnTuyo, prepararElTuyo } from "./tuyo.ts";
 import {
@@ -2126,8 +2127,56 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const suyo = { language: e.language, currency: e.currency, ...cuerpo, place };
     return { ...p, cuerpo: suyo };
   };
+  /** Lo que no puede llevar el nombre de un sitio: los caracteres de control y los que cambian cómo se ve. */
+  const CONTROL_EN_UN_NOMBRE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u;
+
+  /**
+   * El nombre del sitio de un motor suelto, como lo pide el conductor (arreglo del bloque 17): solo un nombre, que la
+   * web busca y el viajero confirma; null si no lo da. Si no es un nombre que se pueda buscar, no vale.
+   */
+  const nombreDelSitio = (x: unknown): string | null => {
+    if (x === undefined || x === null) return null;
+    const t = typeof x === "string" ? x.trim() : "";
+    if (t.length < 2 || t.length > LETRAS_DEL_NOMBRE_DEL_SITIO || CONTROL_EN_UN_NOMBRE.test(t))
+      throw new Fallo(400, "bad_request", { field: "place_name" });
+    return t;
+  };
+
+  /**
+   * Con el sitio que eligió el viajero (arreglo del bloque 17). Una consulta que el conductor pidió con el nombre de un
+   * sitio se hace con el que el viajero eligió en la web con ese nombre (`place`, que pone su botón), y nunca sin él;
+   * el nombre no llega al motor. El alojamiento busca alrededor de ese sitio (`where`), hecho aquí con él. Sin nombre,
+   * como siempre.
+   */
+  const conElSitioElegido = (clave: string, p: Peticion): Peticion => {
+    const cuerpo = objeto(p.cuerpo) ? p.cuerpo : {};
+    if (!Object.hasOwn(cuerpo, "place_name")) return p;
+    const { place_name, ...resto } = cuerpo;
+    if (nombreDelSitio(place_name) === null) return { ...p, cuerpo: resto };
+    let lugar: ReturnType<typeof lugarQueVale>;
+    try {
+      lugar = lugarQueVale(resto.place);
+    } catch (error) {
+      if (error instanceof FalloDelMotor) throw new Fallo(400, error.message);
+      throw error;
+    }
+    if (lugar === null) throw new Fallo(400, "no_place");
+    if (clave !== "search_lodging") return { ...p, cuerpo: resto };
+    // Donde dormir se busca en un sitio con su país, alrededor de su punto o en su caja: lo mismo que pide la web.
+    if (lugar.country === null) throw new Fallo(400, "no_place");
+    const where = { name: lugar.name, country: lugar.country, centre: lugar.centre, radius_m: null, box: lugar.box };
+    return { ...p, cuerpo: { ...resto, where } };
+  };
+
+  /** Pedir una consulta a un motor suelto, con el sitio que eligió el viajero si el conductor dio su nombre. */
+  const pedirConSuSitio =
+    (clave: string) =>
+    (p: Peticion): Respuesta =>
+      pedirUnaConsulta(clave)(conElSitioElegido(clave, p));
+
   /** Pedir una consulta al motor de las actividades: lo común, con el sitio de tu viaje si lo pide el conductor. */
-  const pedirLasActividades = (p: Peticion): Respuesta => pedirUnaConsulta("find_activities")(conElSitioDelViaje(p));
+  const pedirLasActividades = (p: Peticion): Respuesta =>
+    pedirUnaConsulta("find_activities")(conElSitioDelViaje(conElSitioElegido("find_activities", p)));
 
   /**
    * Tus consultas sueltas, de todos los motores, de la más nueva a la más vieja (17.1), sin su resultado; y, de cada
@@ -2136,14 +2185,23 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
    */
   function lasConsultas(p: Peticion): Respuesta {
     const motores = construidos();
+    // Lo que costó cada llamada se mira una vez por petición: recorre todos tus viajes y tus consultas.
+    const porLlamada = gastoPorLlamada(p.dueno, o.mesa);
     const checks = consultasDeLaCuenta(o.mesa, p.dueno, motores, (m, n) => enMarchaLaConsulta(p.dueno, m, n));
     const each = Object.fromEntries(
       motores.map((m) => {
-        // Cada asiento, con lo que costó una llamada suya y cuántas le hace el motor como mucho: la web las suma.
+        // Cada asiento, con lo que costó una llamada suya y cuántas le hace el motor normalmente: la web las suma.
         const llamadas = m.llamadas(null);
+        // Y cuántas como mucho de verdad, con su otra llamada y sus vueltas: para lo más que puede costar.
+        const comoMucho = m.llamadasComoMucho(null);
         return [
           m.datos.clave,
-          m.datos.asientos.map((a) => ({ seat: a, ...deUnaLlamada(p, a), calls: llamadas[a] ?? 0 })),
+          m.datos.asientos.map((a) => ({
+            seat: a,
+            ...deUnaLlamada(porLlamada, a),
+            calls: llamadas[a] ?? 0,
+            calls_at_most: comoMucho[a] ?? 0,
+          })),
         ];
       }),
     );
@@ -2156,16 +2214,31 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     return { usd: g?.usd ?? null, from: g?.de ?? 0 };
   };
 
-  /** Lo que costó de media una llamada de ese asiento en tu cuenta, en tus viajes y en tus consultas sueltas. */
-  const deUnaLlamada = (p: Peticion, asiento: string): DeUnaLlamada => {
-    const g = gastoPorLlamada(p.dueno, o.mesa)[asiento];
+  /**
+   * Lo que costó de media una llamada de ese asiento en tu cuenta, en tus viajes y en tus consultas sueltas, de lo
+   * mirado una vez por petición (`gastoPorLlamada`).
+   */
+  const deUnaLlamada = (porLlamada: ReturnType<typeof gastoPorLlamada>, asiento: string): DeUnaLlamada => {
+    const g = porLlamada[asiento];
     return { usd: g?.usd ?? null, from: g?.de ?? 0 };
   };
 
   /** Lo que costaría una consulta de un motor suelto (17.1), sin gastar: lo dice su motor con lo pedido. */
   const impactoDeUnaConsulta = (clave: string, p: Peticion): Impacto => {
     const motor = motorDeLaAccion(clave);
-    const { ceiling: _techo, place, ...suyo } = objeto(p.cuerpo) ? p.cuerpo : {};
+    const { ceiling: _techo, place, place_name, ...suyo } = objeto(p.cuerpo) ? p.cuerpo : {};
+    const nombre = nombreDelSitio(place_name);
+    // El sitio: de un viaje tuyo o, por su nombre, el que elijas en la web; nunca los dos, y donde dormir, con uno.
+    if (clave === "find_activities") {
+      const conViaje = typeof suyo.trip === "string";
+      if (conViaje && nombre !== null) throw new Fallo(400, "bad_request", { field: "place_name" });
+      if (!conViaje && nombre === null && (place === undefined || place === null)) throw new Fallo(400, "no_place");
+    }
+    if (clave === "search_lodging" && suyo.where === undefined) {
+      if (nombre === null) throw new Fallo(400, "no_place");
+      // Lo demás se mira con un sitio de muestra, que no se guarda ni se busca: el de verdad lo elige el viajero.
+      suyo.where = { name: nombre, country: "ZZ", centre: { lat: 0, lon: 0 } };
+    }
     let pedido: never;
     try {
       lugarQueVale(place);
@@ -2174,7 +2247,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       if (error instanceof FalloDelMotor) throw new Fallo(400, error.message);
       throw error;
     }
-    return { gasta: true, impacto: motor.impacto(pedido, (a) => deUnaLlamada(p, a)) };
+    const porLlamada = gastoPorLlamada(p.dueno, o.mesa);
+    return { gasta: true, impacto: motor.impacto(pedido, (a) => deUnaLlamada(porLlamada, a)) };
   };
 
   /** Sigue la investigación en marcha: lo gastado y el techo que se dio al empezar. */
@@ -2301,9 +2375,9 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     },
     carousel: (p) => ({ estado: 200, cuerpo: { cards: cartasDelViaje(suViaje(p)) } }),
     // Los motores sueltos (17.1): lo común, con la clave de su acción.
-    check_requirements: pedirUnaConsulta("check_requirements"),
+    check_requirements: pedirConSuSitio("check_requirements"),
     requirements_state: unaConsulta("requirements_state"),
-    search_lodging: pedirUnaConsulta("search_lodging"),
+    search_lodging: pedirConSuSitio("search_lodging"),
     lodging_search_state: unaConsulta("lodging_search_state"),
     find_activities: pedirLasActividades,
     activities_state: unaConsulta("activities_state"),
@@ -2486,6 +2560,21 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     };
   }
 
+  /**
+   * El viaje del que sale una acción: el de su ruta, o el que lleva lo pedido de un motor suelto (`trip`, de donde
+   * sale su sitio). Así su botón deja de valer si ese viaje cambia. Null sin viaje; si no es tuyo, no hay tal.
+   */
+  const elViajeDeLaAccion = (p: Peticion): ViajeEnLaMesa | null => {
+    if (p.partes[0] === "viajes") return suViaje(p);
+    const trip = objeto(p.cuerpo) ? p.cuerpo.trip : undefined;
+    if (typeof trip !== "string") return null;
+    try {
+      return alDia(leerViaje(trip, p.dueno, o.mesa));
+    } catch {
+      throw NO_HAY();
+    }
+  };
+
   const camino = caminoDeLasAcciones<Peticion>({
     mesa: o.mesa,
     hoy,
@@ -2493,8 +2582,23 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     hacer,
     impacto,
     comprobar: comprobarAccion,
-    huellaDe: (p) => (p.partes[0] === "viajes" ? huellaDelViaje(suViaje(p)) : null),
-    nombres: (p) => (p.partes[0] === "viajes" ? nombresDelViaje(suViaje(p)) : {}),
+    huellaDe: (p) => {
+      const v = elViajeDeLaAccion(p);
+      return v === null ? null : huellaDelViaje(v);
+    },
+    nombres: (p) => {
+      const v = elViajeDeLaAccion(p);
+      if (v === null) return {};
+      if (p.partes[0] === "viajes") return nombresDelViaje(v);
+      // Un motor suelto con un viaje tuyo detrás: el viaje, por su destino.
+      let destino: unknown = null;
+      try {
+        destino = (leerJson(join(v.carpeta, "entendido.json")) as unknown as Entendido).destination.name;
+      } catch {
+        destino = null;
+      }
+      return typeof destino === "string" ? { [v.ficha.id]: destino } : {};
+    },
   });
 
   // ---------- el conductor en el chat (16.3)
@@ -2542,9 +2646,13 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
       const para = dado.price_for ?? null;
       if (para !== null && (typeof para !== "number" || !Number.isInteger(para) || para <= 0))
         throw new Fallo(400, "bad_price_for");
+      // El sitio que elegiste en la web con el nombre que dio el conductor, para un motor suelto: solo con tu botón.
+      const lugar = dado.place ?? null;
+      if (lugar !== null && !objeto(lugar)) throw new Fallo(400, "bad_place");
       const h = await camino.pulsar({ cuenta: p.cuenta, cliente: p.cliente }, id, {
         techo: techo as number | null,
         ...(para === null ? {} : { paraCuantos: para as number }),
+        ...(lugar === null ? {} : { lugar }),
       });
       if (!h.hecho) throw new Fallo(h.estado, h.por, "mas" in h ? h.mas : {});
       return { estado: 202, cuerpo: { key: h.clave, response: h.respuesta.cuerpo } };

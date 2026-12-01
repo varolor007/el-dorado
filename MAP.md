@@ -175,6 +175,34 @@ Solo una parte de El Dorado, sin un viaje entero, en la misma página: el mapa c
   web, `web/src/lib/bases.ts`. De mentira, el caso inventado de varias bases, `tests/cases/inventado/bases.ts`, que
   con `node tests/cases/inventado/bases.ts` se graba en la mesa como viaje grabado de la web. Sus pruebas, en
   `tests/code/bases.test.ts`.
+- **Llegar y volver (15.3)**: en `agent/scripts/llegar_y_volver.ts`, la búsqueda de las dos puntas con dos vuelos de
+  ida (`buscarLlegarYVolver`, sobre lo de `transporte.ts`, con su media de alrededor y su enlace para verificar), la
+  ida y vuelta si la primera y la última base comparten aeropuerto, los billetes que entran en el viaje
+  (`billetesDe`, `conLlegarYVolver`) y las dos palancas, entrar por un sitio y salir por otro y cambiar el orden de la
+  ruta (`palancasDeLlegarYVolver`, y como fila de la tabla, `filaDePalanca`). En el run,
+  `agent/launcher/llegar_y_volver.ts` (`llegarYVolverDelRun`, que guarda `llegar_y_volver.json`, y
+  `llegarYVolverDe`). Sus números, en `agent/data/bases.ts`. Sus pruebas, en `tests/code/llegar_y_volver.test.ts`.
+- **Dónde dormir, por base (15.4)**: la búsqueda de cada base, con sus fechas, sus zonas y su puerta 4, lo que deja en
+  el run (`dormir_por_base.json` y `mirados_por_base.json`) y preparar al que mira solo a los que caben en los topes,
+  en `agent/launcher/dormir_por_base.ts` (con su receta en la cabecera); las cuentas (quién se mira, la nota de la zona
+  con las paradas de cada base y juntar las búsquedas en una), en `agent/scripts/dormir_por_base.ts`. Todavía fuera
+  del recorrido de la investigación: lo engancha el 15.6. Sus pruebas, en `tests/code/dormir_por_base.test.ts`.
+- **Qué ver y tus días, por base (15.5)**: los sitios alrededor de cada base, sin repetir y con la base de la que
+  queda más cerca cada uno, y cuántos se dan a elegir de cada una, en `agent/scripts/sitios_por_base.ts`
+  (`cajaAlrededor`, con su tope, `juntarPorBase`, `cuantosPorBase` y `sitiosParaElegirPorBase`); el reparto de los
+  días por base, con el día del traslado a medias, en `agent/scripts/ritmo_por_base.ts` (`repartirPorBases` y
+  `topeDelDiaDeTraslado`, sobre `repartir` de `ritmo.ts`, que acepta un tope por día); su radio de partida y su tope,
+  en `agent/data/dias.ts`; la puerta 9 con las bases, en `agent/gates/puerta_dias.ts`; y los pasos en el run (traer
+  los sitios por base, lo que se le da al del día a día y los días con su puerta), en `agent/launcher/dias_por_base.ts`,
+  todavía sin enganchar en la investigación. Sus pruebas, en `tests/code/dias_por_base.test.ts`.
+- **Los traslados (15.2)**: el paso de código que mide cada traslado entre dos bases seguidas, en coche, en
+  transporte, en avión y en ferri (`agent/scripts/traslados.ts`: `medirTraslados`, `elMasRapido`, `cabeEnMedioDia` y
+  `conLosFerris`, que pone el ferri de la página del de moverse); su sitio en la investigación, que mide la ruta
+  entregada antes de su puerta, lo guarda en el run (`traslados.json`) y se lo da al de la ruta en
+  `in/transfers.json` (`agent/launcher/traslados.ts`, con `trasladosDeLaRuta` para el 15.6); el tope de medio día y
+  lo del avión, en `agent/data/bases.ts`; y la puerta 3, con los traslados medidos (`agent/gates/puerta_ruta.ts`). El
+  transporte público suelto de la fuente de rutas, `camino` de `FuenteDeRutas` (`agent/scripts/caminos.ts`). Sus
+  fuentes de mentira, en `tests/cases/inventado/traslados.ts`; sus pruebas, en `tests/code/traslados.test.ts`.
 
 ## Lo que aún no existe
 

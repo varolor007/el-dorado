@@ -6,7 +6,8 @@ These rules win over the guide.
   never write that something was done: the house does it after you answer, and checks it first. A text written
   with actions is shown only if all of them end done.
 - **CC2. Only the actions of the list.** Never an action, a field or a value that is not in `in/actions.json`. You do
-  not set a ceiling, a go-ahead or a button: those belong to the traveller, and the house removes them.
+  not set a ceiling, a go-ahead, a button or a place on the map: those belong to the traveller, and the house removes
+  them. A place you name by its name only (`place_name`), never by coordinates.
 - **CC3. Nothing that spends is done without the traveller.** You never press their button, never say it is pressed
   and never tell them it is free when the list says it spends.
 - **CC4. No numbers of your own.** You do not calculate, convert, round or estimate. A number in your text is one that

@@ -19,10 +19,15 @@ import {
   dondeSeVe,
   esperaTuBoton,
   LETRAS_DE_UN_MENSAJE,
+  nombreDelSitio,
+  sitioParaLaCasa,
+  sitiosQueValen,
   type AccionDelChat,
   type LineaPedida,
+  type LoTuyoAlPulsar,
   type Mensaje,
 } from "../lib/chat.ts";
+import type { Lugar } from "../lib/lugares.ts";
 import { useCuenta } from "../lib/cuenta.ts";
 import { gastoDeIA } from "../lib/formato.ts";
 import { TEXTOS, type Textos } from "../lib/textos.ts";
@@ -80,6 +85,70 @@ const valorDe = (l: LineaPedida, c: Textos["chat"]): string =>
  * Lo que va a hacer tu botón, campo a campo, como lo resume la casa con lo pedido (no lo que diga el conductor): cada
  * campo con su nombre en la web, y tus palabras, como tu cita.
  */
+/**
+ * El sitio de un motor suelto que el conductor pidió por su nombre (arreglo del bloque 17): el buscador de lugares lo
+ * busca con ese nombre, y eliges uno de los que salen; el primero, de partida. Si no sale ninguno, se dice, y no hay
+ * botón: nada se lanza sin un sitio. Va con tu botón como lo que eliges en la pantalla del motor.
+ */
+function ElSitio({
+  t,
+  idioma,
+  clave,
+  nombre,
+  elegido,
+  alElegir,
+}: Comun & { clave: string; nombre: string; elegido: Lugar | null; alElegir: (l: Lugar | null) => void }) {
+  const c = t.chat;
+  // null mientras busca; «sin buscador» si no contesta.
+  const [sitios, setSitios] = useState<Lugar[] | "sin_buscador" | null>(null);
+  useEffect(() => {
+    const corta = new AbortController();
+    setSitios(null);
+    alElegir(null);
+    const lang = idioma.startsWith("es") ? "es" : "en";
+    fetch(`/api/places?q=${encodeURIComponent(nombre)}&lang=${lang}`, { signal: corta.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        const salen = sitiosQueValen(clave, ((await r.json()) as { lugares?: unknown }).lugares);
+        setSitios(salen);
+        alElegir(salen[0] ?? null);
+      })
+      .catch(() => {
+        if (!corta.signal.aborted) setSitios("sin_buscador");
+      });
+    return () => corta.abort();
+  }, [clave, nombre, idioma, alElegir]);
+  return (
+    <div className="chat__sitio">
+      {(sitios === null || (Array.isArray(sitios) && sitios.length > 0)) && (
+        <span className="dato">{c.elSitio(nombre)}</span>
+      )}
+      {sitios === null ? (
+        <span className="suave">{c.buscandoSitio}</span>
+      ) : sitios === "sin_buscador" ? (
+        <p className="aviso">{c.sinBuscador}</p>
+      ) : sitios.length === 0 ? (
+        <p className="aviso">{c.sinSitio(nombre)}</p>
+      ) : (
+        <div className="chat__sitios" role="group" aria-label={c.eligeSitio}>
+          {sitios.map((l, i) => (
+            <button
+              key={`${l.nombre}-${l.lat}-${l.lon}-${i}`}
+              type="button"
+              className="toque chat__sitioDe"
+              aria-pressed={elegido === l}
+              onClick={() => alElegir(l)}
+            >
+              <span>{l.nombre}</span>
+              {l.donde !== "" && <span className="suave">{l.donde}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LoPedido({ c, asked }: { c: Textos["chat"]; asked: LineaPedida[] }) {
   if (asked.length === 0) return null;
   return (
@@ -145,12 +214,14 @@ function LaAccion({
   lang: string | null;
   ahora: number;
   pulsado: boolean;
-  alPulsar: (boton: string, mas?: { price_for: number | null }) => void;
+  alPulsar: (boton: string, mas?: LoTuyoAlPulsar) => void;
 }) {
   const c = t.chat;
   const nombre = c.acciones[a.key] ?? c.otraAccion;
   // Para cuántos es el precio de tu vuelo: lo dices tú, con tu botón, y nada va marcado de partida.
   const [paraCuantos, setParaCuantos] = useState<number | null>(null);
+  // El sitio de un motor suelto que el conductor pidió por su nombre: lo eliges tú entre los que salen con él.
+  const [sitio, setSitio] = useState<Lugar | null>(null);
   if (a.state === "done") {
     const donde = dondeSeVe(a.key, trip, lang, a.ref ?? null);
     return (
@@ -185,6 +256,13 @@ function LaAccion({
     );
   const b = a.button;
   const como = comoEstaElBoton(b, ahora, vivos, pulsado);
+  const porSuNombre = nombreDelSitio(b);
+  const mas: LoTuyoAlPulsar | undefined =
+    a.key === "add_own_flight"
+      ? { price_for: paraCuantos }
+      : porSuNombre !== null && sitio !== null
+        ? { place: sitioParaLaCasa(sitio) }
+        : undefined;
   return (
     <div className="chat__accion chat__accion--boton" data-estado="your_button">
       <span className="chat__que">
@@ -195,6 +273,10 @@ function LaAccion({
       {/* Para cuántos es el precio va con lo que va a hacer, antes de lo que cuesta. */}
       {b !== null && como === "vale" && a.key === "add_own_flight" && trip !== null && (
         <ParaCuantos t={t} idioma={idioma} id={trip} valor={paraCuantos} alCambiar={setParaCuantos} />
+      )}
+      {/* El sitio, por el nombre que dio el conductor: lo encuentra el buscador, y lo eliges tú. */}
+      {b !== null && como === "vale" && porSuNombre !== null && (
+        <ElSitio t={t} idioma={idioma} clave={a.key} nombre={porSuNombre} elegido={sitio} alElegir={setSitio} />
       )}
       {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
       {como === "pulsado" ? (
@@ -213,13 +295,9 @@ function LaAccion({
         <p className="dato">{c.usado}</p>
       ) : como === "caducado" || b === null ? (
         <p className="aviso">{c.caducado}</p>
-      ) : (
+      ) : porSuNombre !== null && sitio === null ? null : (
         <div className="pie-columna">
-          <button
-            type="button"
-            className="boton boton--ancho"
-            onClick={() => alPulsar(b.id, a.key === "add_own_flight" ? { price_for: paraCuantos } : undefined)}
-          >
+          <button type="button" className="boton boton--ancho" onClick={() => alPulsar(b.id, mas)}>
             {c.pulsar}
           </button>
           <span className="dato">
@@ -250,7 +328,7 @@ function ElMensaje({
   lang: string | null;
   ahora: number;
   pulsados: Set<string>;
-  alPulsar: (boton: string, mas?: { price_for: number | null }) => void;
+  alPulsar: (boton: string, mas?: LoTuyoAlPulsar) => void;
 }) {
   const c = t.chat;
   // Si el texto no llega, la web lo dice con sus palabras, por sus claves: si alguna acción espera tu botón, que lo
@@ -339,7 +417,7 @@ export function Chat() {
   const alTeclear = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void manda(e);
   };
-  const pulsa = (boton: string, mas?: { price_for: number | null }): void => {
+  const pulsa = (boton: string, mas?: LoTuyoAlPulsar): void => {
     setPulsados((ya) => new Set(ya).add(boton));
     void chat.pulsar(boton, mas).then((ok) => {
       if (ok !== false && ok.ref !== null) setHechos((ya) => new Map(ya).set(boton, ok.ref as string));

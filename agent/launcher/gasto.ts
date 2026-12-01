@@ -210,7 +210,7 @@ export function gastoPorAsiento(
 }
 
 /**
- * Lo que costó de media una llamada de cada asiento en esa cuenta (17.1): cada trabajo del que se sabe lo que gastó,
+ * Lo que costó de media una llamada de cada asiento en esa cuenta (17.1): cada trabajo que entregó, con lo que gastó,
  * en sus viajes y en sus consultas sueltas. Es con lo que un motor suelto dice lo que costaría una consulta, por las
  * llamadas que hace a cada asiento (`loQueCostaria`, en `motor.ts`): el que mira hasta cinco alojamientos, el de las
  * entradas por tandas. Un asiento que no ha trabajado nunca en esa cuenta no sale: de él no se sabe. Uno de las capas
@@ -224,8 +224,9 @@ export function gastoPorLlamada(
   const llamadas = new Map<string, number[]>();
   const contar = (carpeta: string): void => {
     for (const t of trabajosDe(carpeta)) {
-      // Lo de uno cortado es lo contado hasta el corte, no una llamada entera.
-      if (t.estado === "queued" || t.estado === "working" || t.gasto === null || t.gasto.cortado === true) continue;
+      // Solo las llamadas enteras, las que entregaron: lo de una cortada es lo contado hasta el corte; lo de una que
+      // falló, lo gastado hasta fallar; y la que la casa paró sin arrancar no costó nada. Ninguna es una llamada.
+      if (t.estado !== "done" || t.gasto === null || t.gasto.cortado === true) continue;
       llamadas.set(t.asiento, [...(llamadas.get(t.asiento) ?? []), t.gasto.usd]);
     }
   };

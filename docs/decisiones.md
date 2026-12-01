@@ -1004,6 +1004,36 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   espera de los papeles y de dónde dormir lleva carrusel, que pide traer sitios solo para eso; que de las actividades
   solo pasen las entradas; que el nombre del sitio no cuente; y los números de partida de los motores.
 
+- **Llegar y volver (15.3), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión, a la vista del
+  PM: como mucho tres pares de aeropuertos por punta, con su día y los de alrededor, uno por punta para la ruta al
+  revés y uno para la ida y vuelta (hasta quince peticiones a lo guardado, frente a doce de un viaje de una base); el
+  billete de cada punta es el más barato por viajero de su día; si dijiste a qué aeropuerto llegas, se llega por ese;
+  una ida y vuelta al aeropuerto compartido vale si cuesta lo mismo o menos que las dos idas; las palancas solo cuentan
+  billetes, y lo que no cuentan (las noches con otras fechas, los traslados en el otro sentido, ir de otro aeropuerto a
+  la base) se dice aparte. Del PM: esos números, y si la ida y vuelta gana solo por precio.
+
+- **Dónde dormir, por base (15.4), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión, a la
+  vista del PM: cuando no caben dos mirados por base, primero uno por base, el mejor por lo que cuesta, y los que
+  queden van a las bases con más noches; con más de diez bases, las de menos noches se quedan sin mirar, y se dice; si
+  el más barato es también el mejor, el segundo es el siguiente mejor; un viaje de una base se sigue mirando como hoy,
+  con cinco; un alojamiento no sale en dos bases; y una base sin cama, o con su puerta 4 en rojo, para el viaje. Del
+  PM: ese reparto, y si un viaje de una base pasa también a dos mirados.
+
+- **Qué ver y tus días, por base (15.5), su pieza, junta** (1-dic); se engancha en el 15.6. Lo que decidió su sesión,
+  a la vista del PM: una sola llamada al del día a día, con las bases, y no una por base, que gastaría su contrato
+  cada vez; los sitios de cada base se piden con la fuente de siempre, de una base en una, alrededor de 30 km y 60 como
+  mucho; lo que queda lejos de todas las bases no se da a elegir; el día del traslado pierde medio día, la mitad de lo
+  que cabe en un día de ese ritmo, o lo que ocupe el traslado cuando esté medido; y lo imprescindible, dos por noche de
+  cada base. Del PM: el radio, y qué es medio día.
+
+- **Los traslados (15.2), juntos** (1-dic). Lo que decidió su sesión, a la vista del PM: medio día son 240 minutos de
+  puerta a puerta por el modo más rápido que se sepa; el ferri se rellena después de la ruta, cuando entrega el de
+  moverse, y no cuenta para el medio día; el coche y el transporte van sin precio, porque la fuente de rutas no lo da y
+  no se inventa; el transporte público solo cuenta con horarios de verdad, como dijo el PM el 24-nov; el avión se mide
+  de puerta a puerta, con hora y media en los aeropuertos y dos aeropuertos por base; si todo cabe, la ruta pasa a la
+  primera, sin un asiento de más; y el de la ruta recibe minutos y fuente, sin precios, como dice su contrato. Del PM:
+  esos números, y si el coche y el transporte llevan precio.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

@@ -21,15 +21,19 @@
 //   porqué por clave: `no_button`, `ceiling`, `house` o `cut` (la casa se cortó mientras trabajaba).
 // - **Lo que gasta y su tope.** Lo que gastó cada trabajo, como en un run, cuenta en el gasto de la cuenta
 //   (`gastoDeLasConsultas`, que usa `gasto.ts`); cuántas consultas de cada motor por cuenta en unas horas, en su fila
-//   (`tope`). Lo que costaría, antes de pulsar: cada asiento, por las llamadas que le hace el motor como mucho
-//   (`llamadas`), con lo que costó de media una llamada suya en esa cuenta, en sus viajes y en sus consultas sueltas
-//   (`gastoPorLlamada`, en `gasto.ts`); lo suma `loQueCostaria`, y la web igual (`loQueCostariaUnaConsulta`).
+//   (`tope`). Lo que costaría, antes de pulsar, en dos números: lo que suele costar, cada asiento por las llamadas
+//   normales que le hace el motor (`llamadas`), y lo más que puede costar, con la otra llamada y las vueltas de su
+//   puerta (`llamadasComoMucho`); las dos, con lo que costó de media una llamada suya en esa cuenta, en sus viajes y en
+//   sus consultas sueltas (`gastoPorLlamada`, en `gasto.ts`). Lo suma `loQueCostaria`, y la web igual
+//   (`loQueCostariaUnaConsulta`).
 // - **Las fuentes.** Lo que un motor hace con ellas (buscar, traer sitios, datos abiertos, fotos), que no gasta IA pero
 //   espera a fuera, lo declara él (`conLasFuentes`): su paso desde el disco se queda trabajando sin puesto cuando le
 //   falta algo de fuera, y lo común lo trae y sigue, antes de lanzar a nadie y entre un paso y otro. Si no contesta, se
 //   para sin guardar lo que dijo. Es la única manera: ni la puerta ni nadie lleva una consulta de otro modo.
 // - **Lo que va a la vez.** Un paso puede dar varios puestos que van a la vez (`aLaVez`), como las tandas de las
-//   entradas en un viaje; lo común los lanza juntos, y el tope de asientos de la casa lo guarda cada lanzamiento.
+//   entradas en un viaje; lo común los lanza juntos, y el tope de asientos de la casa lo guarda cada lanzamiento. Con
+//   techo, como en un run: lo que dicen que llevan los que trabajan cuenta, al llegar a él se les corta, y la consulta
+//   se para por el techo; lo que no llegó a arrancar no cuenta como lanzado.
 // - **Su botón.** Pedir una consulta gasta, así que es una acción de la casa con `cambia` y `gasta: "always"`: por la
 //   web, su ruta es el botón; pedida por el conductor, espera el botón del viajero, con lo pedido campo a campo
 //   (`agent/launcher/acciones.ts`). Nada se lanza sin `adelante.json`, ni por encima de su techo (`llevarConsulta`).
@@ -70,21 +74,27 @@ import { join, resolve } from "node:path";
 import { CLASES_DE_DESTINO } from "../scripts/formas.ts";
 import type { Entendido } from "../scripts/formas.ts";
 import { motorDe, type ClaveDeMotor, type Motor } from "../data/acciones.ts";
-import { TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
+import { LLAMADAS_DE_MAS, TOPE_DE_UN_ASIENTO, topeDe } from "../data/pasos.ts";
+import { TROZOS_DE_UNA_CAJA } from "../data/sitios.ts";
+import { esNombre } from "../gates/puerta_entendido.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
-import type { Lanzador, Tope } from "./asiento.ts";
+import { SIN_EMPEZAR, type Lanzador, type Tope } from "./asiento.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
+import { trozosDeUnaCaja } from "../tools/sitios.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
 import type { Fuentes } from "./investigar.ts";
 import { lanzarConOtraLlamada } from "./llamadas.ts";
 import { guardarJson } from "./mesa.ts";
 import { puestosDe } from "./puesto.ts";
-import { gastoDe, trabajosDe } from "./trabajos.ts";
+import { gastoDe, gastoParaElTecho, quitarTrabajo, trabajosDe, type EnMarcha } from "./trabajos.ts";
 
 /** Por qué no vale lo pedido, o por qué no se puede ahora, por su clave. */
 export class FalloDelMotor extends Error {}
 
-/** El sitio que el viajero eligió en el mapa: para enseñarlo y para hacer con él el viaje entero. No lo lee la IA. */
+/**
+ * El sitio que el viajero eligió en el mapa: para enseñarlo, para hacer con él el viaje entero y, en las actividades,
+ * para lo que leen sus asientos (su nombre va en lo entendido y en la zona). Su nombre se mira como el de un viaje.
+ */
 export type Lugar = {
   name: string;
   country: string | null;
@@ -104,6 +114,28 @@ export type ConsultaPedida<P = unknown> = {
 
 /** Por qué se paró una consulta sin su resultado. */
 export type PorQueSeParo = "no_button" | "ceiling" | "house" | "cut";
+
+/**
+ * Por qué la paró la casa (`house`), por una clave de esta lista cerrada: la frase la pone la web. Nunca el texto de un
+ * rojo ni de una fuente, que se quedan en la carpeta. La fuente no da precios en la moneda pedida
+ * (`currency_not_offered`); la búsqueda de alojamiento no pasó su puerta 4 por otra cosa (`lodging_search_rejected`);
+ * una fuente no contesta o falta algo de fuera que no se puede traer (`source_down`); falta lo pedido
+ * (`asked_missing`); una consulta de actividades sin sitio (`no_place`); un asiento no entregó (`seat_failed`); lo que
+ * eligió no pasó su puerta tras sus vueltas (`pick_rejected`); los días repartidos no pasaron la suya
+ * (`days_rejected`); y no salió en las vueltas de la casa (`too_many_steps`).
+ */
+export const CLAVES_DE_PARADA = [
+  "currency_not_offered",
+  "lodging_search_rejected",
+  "source_down",
+  "asked_missing",
+  "no_place",
+  "seat_failed",
+  "pick_rejected",
+  "days_rejected",
+  "too_many_steps",
+] as const;
+export type ClaveDeParada = (typeof CLAVES_DE_PARADA)[number];
 
 /**
  * Un paso de una consulta: trabajando (el puesto que espera, y los que pueden ir a la vez con él), con su resultado, o
@@ -133,8 +165,15 @@ export type MotorSuelto<P = unknown> = {
    */
   llamadas: (pedido: P | null) => Record<string, number>;
   /**
+   * Cuántas llamadas puede hacer a cada asiento suyo, como mucho de verdad: las de `llamadas`, cada una con su otra
+   * llamada si no entrega por algo que se pasa solo (`LLAMADAS_DE_MAS`) y, al que su puerta devuelve, con sus vueltas.
+   * Con esto sale lo más que puede costar (`comoMuchoDe` las arma igual en los tres).
+   */
+  llamadasComoMucho: (pedido: P | null) => Record<string, number>;
+  /**
    * Lo que costaría, sin gastar: lo que dice su motor de lo pedido, con lo que costó de media una llamada de cada
-   * asiento en esa cuenta. Su `seat` es lo que costaría entero (`loQueCostaria`).
+   * asiento en esa cuenta. Su `seat` es lo que suele costar (las llamadas de `llamadas`, `loQueCostaria`), y su
+   * `seat_at_most`, lo más que puede costar (las de `llamadasComoMucho`).
    */
   impacto: (pedido: P, deUnaLlamada: (asiento: string) => DeUnaLlamada) => Record<string, unknown>;
   /** Cuántos pasos como mucho, para que una consulta nunca dé vueltas sin fin. */
@@ -194,7 +233,8 @@ export function numerosDe(mesa: string, dueno: string, motor: Motor): number[] {
 
 /**
  * El sitio que eligió en el mapa, mirado: un nombre corto, su país en dos letras (o ninguno), su clase, su centro y,
- * si la da, su caja. Si no lo da, null; si lo da mal, `bad_place`.
+ * si la da, su caja. Si no lo da, null; si lo da mal, `bad_place`; con una caja más grande que lo que se deja pedir,
+ * `too_wide`.
  */
 export function lugarQueVale(crudo: unknown): Lugar | null {
   if (crudo === undefined || crudo === null) return null;
@@ -203,7 +243,7 @@ export function lugarQueVale(crudo: unknown): Lugar | null {
   const conocidos = new Set(["name", "country", "kind", "centre", "box"]);
   if (Object.keys(crudo).some((k) => !conocidos.has(k))) throw new FalloDelMotor("bad_place");
   const nombre = typeof name === "string" ? name.trim() : "";
-  if (nombre === "" || nombre.length > 120 || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e]/u.test(nombre))
+  if (!esNombre(nombre) || /[\u007f-\u009f\u200b-\u200f\u202a-\u202e]/u.test(nombre))
     throw new FalloDelMotor("bad_place");
   if (country !== null && !(typeof country === "string" && /^[A-Za-z]{2}$/.test(country)))
     throw new FalloDelMotor("bad_place");
@@ -218,10 +258,14 @@ export function lugarQueVale(crudo: unknown): Lugar | null {
       !numero(box.east, -180, 180) ||
       !numero(box.south, -90, 90) ||
       !numero(box.north, -90, 90) ||
-      !(box.south < box.north)
+      !(box.south < box.north) ||
+      box.west === box.east
     )
       throw new FalloDelMotor("bad_place");
+    // Puede cruzar el meridiano 180 (su oeste mayor que su este). Un país es una caja grande, y vale; el mundo entero
+    // no: se mide por los trozos que pediría a los datos abiertos, como en la puerta de lo entendido de un viaje.
     caja = { west: box.west, south: box.south, east: box.east, north: box.north };
+    if (trozosDeUnaCaja(caja) > TROZOS_DE_UNA_CAJA) throw new FalloDelMotor("too_wide");
   }
   return {
     name: nombre,
@@ -265,9 +309,9 @@ export function pedirConsulta<P>(o: {
   return pedida;
 }
 
-/** Para una consulta sin resultado, con su porqué. */
-export function pararConsulta(carpeta: string, rojos: Rojo[], por: PorQueSeParo): Paso {
-  guardarJson(join(carpeta, "parada.json"), { rojos, por });
+/** Para una consulta sin resultado, con su porqué; si la paró la casa, con su clave (`CLAVES_DE_PARADA`). */
+export function pararConsulta(carpeta: string, rojos: Rojo[], por: PorQueSeParo, clave?: ClaveDeParada): Paso {
+  guardarJson(join(carpeta, "parada.json"), { rojos, por, ...(clave === undefined ? {} : { clave }) });
   return { estado: "stopped", rojos, por };
 }
 
@@ -276,7 +320,8 @@ export function sigueConsulta<P>(motor: MotorSuelto<P>, carpeta: string, hoy: Da
   const parada = leer<{ rojos: Rojo[]; por?: PorQueSeParo }>(carpeta, "parada.json");
   if (parada !== null) return { estado: "stopped", rojos: parada.rojos, por: parada.por ?? "house" };
   const pedida = leer<ConsultaPedida<P>>(carpeta, "pedida.json");
-  if (pedida === null) return pararConsulta(carpeta, [{ donde: "house", que: "falta lo pedido" }], "house");
+  if (pedida === null)
+    return pararConsulta(carpeta, [{ donde: "house", que: "falta lo pedido" }], "house", "asked_missing");
   return motor.sigue(carpeta, pedida, hoy);
 }
 
@@ -310,13 +355,14 @@ export async function llevarConsulta<P>(
           carpeta,
           [{ donde: "source", que: "le falta algo de fuera y no se puede traer" }],
           "house",
+          "source_down",
         );
       traidas++;
       try {
         await motor.conLasFuentes.traer(carpeta, o.fuentes);
       } catch {
         // El mensaje de un fallo puede traer un trozo de lo que contestó la fuente: no se guarda.
-        return pararConsulta(carpeta, [{ donde: "source", que: "una fuente no contesta" }], "house");
+        return pararConsulta(carpeta, [{ donde: "source", que: "una fuente no contesta" }], "house", "source_down");
       }
       e = sigueConsulta(motor, carpeta, ahora());
     }
@@ -339,24 +385,59 @@ export async function llevarConsulta<P>(
       if (puesto === undefined) throw new Error(`falta el puesto ${id}`);
       return puesto;
     });
-    // Si no entrega por algo que se pasa solo, se le llama otra vez, con lo mismo y bajo el mismo techo (16.1).
+    // Como en un run (`casa.ts`): lo que dicen que llevan los que trabajan cuenta para el techo, y al llegar a él se
+    // les corta a todos; el que esperaba su hueco ya no arranca. Si no entrega por algo que se pasa solo, se le llama
+    // otra vez, con lo mismo y bajo el mismo techo (16.1).
+    const techo = adelante.techo;
+    const enMarcha = new Map<string, EnMarcha>();
+    const corte = new AbortController();
+    const contado = (): number | null => gastoParaElTecho(carpeta, enMarcha);
     const puedeGastar = (): boolean => {
-      const g = gastoDe(carpeta);
-      return adelante.techo === null || (g.sabido && g.usd < adelante.techo);
+      if (techo === null) return true;
+      const c = contado();
+      return c !== null && c < techo;
     };
-    await Promise.all(
+    const lanzamientos = await Promise.allSettled(
       puestos.map((puesto) =>
         lanzarConOtraLlamada(carpeta, puesto, lanzador, {
           ahora,
           tope: o.tope ?? topeDe(puesto.asiento, TOPE_DE_UN_ASIENTO),
           puedeGastar,
+          corte: corte.signal,
+          alContar: (g, cota) => {
+            enMarcha.set(puesto.id, { usd: g.usd, cota });
+            if (techo !== null && !puedeGastar()) corte.abort();
+          },
+          alAcabarUna: () => enMarcha.delete(puesto.id),
         }),
       ),
     );
+    // Lo que no arrancó porque se llegó al techo mientras esperaba su hueco queda como si no se hubiera lanzado: ni es
+    // una llamada ni gastó.
+    let sinEmpezar = false;
+    lanzamientos.forEach((l, i) => {
+      if (l.status === "fulfilled" && l.value.r.error === SIN_EMPEZAR) {
+        quitarTrabajo(carpeta, l.value.puesto.id);
+        sinEmpezar = true;
+      }
+      // Lo que se rompió antes de arrancar (esperaba su turno) tampoco se lanzó.
+      const suyo = trabajosDe(carpeta).find((t) => t.puesto === puestos[i].id);
+      if (l.status === "rejected" && suyo?.estado === "queued") quitarTrabajo(carpeta, puestos[i].id);
+    });
+    // Se espera a todos antes de soltar: lo que va a la vez no sigue gastando por detrás con la cuenta ya suelta.
+    const roto = lanzamientos.find((l) => l.status === "rejected");
+    if (roto !== undefined) throw (roto as PromiseRejectedResult).reason;
+    // Cortado o sin arrancar por el techo, lo que sale estaría a medias: se para y se dice, como en un run.
+    if (corte.signal.aborted || sinEmpezar)
+      return pararConsulta(
+        carpeta,
+        [{ donde: "spend", que: "lo gastado llegó al techo que aceptó el viajero mientras trabajaban a la vez" }],
+        "ceiling",
+      );
   }
   const e = sigueConsulta(motor, carpeta, ahora());
   return e.estado === "working"
-    ? pararConsulta(carpeta, [{ donde: "house", que: "no salió en sus vueltas" }], "house")
+    ? pararConsulta(carpeta, [{ donde: "house", que: "no salió en sus vueltas" }], "house", "too_many_steps")
     : e;
 }
 
@@ -380,6 +461,22 @@ export function loQueCostaria(
     from = Math.min(from, una.from);
   }
   return { usd, from: from === Infinity ? 0 : from };
+}
+
+/**
+ * Las llamadas como mucho de verdad, de las normales: cada una con su otra llamada (`LLAMADAS_DE_MAS`, 16.1) y, al
+ * asiento que su puerta devuelve, por sus vueltas (la primera y las de vuelta, `vueltas` por asiento).
+ */
+export function comoMuchoDe(
+  normales: Record<string, number>,
+  vueltas: Record<string, number> = {},
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(normales).map(([asiento, veces]) => [
+      asiento,
+      veces * (1 + LLAMADAS_DE_MAS) * (1 + (vueltas[asiento] ?? 0)),
+    ]),
+  );
 }
 
 // ---------- pedir lo mismo: lo que comparan igual los tres motores para pasar a un viaje
@@ -419,6 +516,8 @@ export type ConsultaEnLaLista = {
   state: "working" | "ready" | "stopped";
   /** Por qué se paró, por su clave; null si no se paró. */
   why: PorQueSeParo | null;
+  /** Si la paró la casa, por qué, con una clave de su lista cerrada (`CLAVES_DE_PARADA`); null si no, o no se sabe. */
+  stop_reason: ClaveDeParada | null;
   spent: { usd: number; known: boolean };
   /** Los viajes a los que pasó lo que hizo. */
   trips: string[];
@@ -446,7 +545,7 @@ export function consultaDeCara<P>(
   const carpeta = carpetaDeUnaConsulta(mesa, dueno, m, n);
   const pedida = leer<ConsultaPedida<P>>(carpeta, "pedida.json") as ConsultaPedida<P>;
   const resultado = motor.resultado(carpeta);
-  const parada = leer<{ por?: PorQueSeParo }>(carpeta, "parada.json");
+  const parada = leer<{ por?: PorQueSeParo; clave?: unknown }>(carpeta, "parada.json");
   const state = resultado !== null ? "ready" : parada !== null || !enMarcha ? "stopped" : "working";
   const gasto = gastoDe(carpeta);
   const viajes = leer<{ viaje: string }[]>(carpeta, "viajes.json");
@@ -458,6 +557,11 @@ export function consultaDeCara<P>(
     when: pedida.cuando,
     state,
     why: state !== "stopped" ? null : parada === null ? "cut" : (parada.por ?? "house"),
+    // Solo una clave de la lista: lo que haya en el disco que no lo sea no se enseña.
+    stop_reason:
+      state === "stopped" && (parada?.por ?? "house") === "house" && CLAVES_DE_PARADA.includes(parada?.clave as never)
+        ? (parada?.clave as ClaveDeParada)
+        : null,
     spent: { usd: gasto.usd, known: gasto.sabido },
     trips: Array.isArray(viajes) ? [...new Set(viajes.map((v) => v.viaje))] : [],
     [m.deja]: resultado,

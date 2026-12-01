@@ -2,7 +2,9 @@
 // que cada uno existe en los datos, que ninguno sale dos veces ni se queda sin veredicto, y que lo que escribe para
 // el viajero no promete. La segunda mira los días que reparte el código: que cada parada está en los datos, que lo
 // imprescindible está dentro o dice por qué no, que las horas de cada día caben, que ningún salto pasa del tope y que
-// lo que se sabe que cierra un día no está en ese día.
+// lo que se sabe que cierra un día no está en ese día. En un viaje de varias bases (15.5), las dos mitades miran
+// además las bases: lo imprescindible de cada base cabe en sus noches, cada parada cae en un día de su base y el día
+// del traslado no lleva más de lo que cabe en él.
 // No mide si la elección es buena: eso lo ve el viajero, que quita, añade y mueve.
 
 import { DIA_ENTERO, IMPRESCINDIBLES_POR_NOCHE, MINUTOS_DE_VISITA, RESERVAR } from "../data/dias.ts";
@@ -25,6 +27,8 @@ export type MaterialDeSitios = {
   noches: number;
   dicho?: Record<string, string>;
   mensaje?: { quitadas: string[]; numeros: number[] };
+  /** En un viaje de varias bases (15.5): de qué base es cada sitio, por su id, y las noches de cada base. */
+  bases?: { deQueBase: Record<string, string>; noches: Record<string, number> };
 };
 
 const LO_QUE_LLEVA = ["seat", "go", "skip", "missing", "unknowns"];
@@ -88,6 +92,19 @@ export function puertaSitios(entrega: unknown, m: MaterialDeSitios): Veredicto {
   if (lista(entrega.go).length === 0) rojo("go", "no elige ningún sitio: no hay viaje que repartir");
   const tope = IMPRESCINDIBLES_POR_NOCHE * m.noches;
   if (imprescindibles > tope) rojo("go", `marca ${imprescindibles} imprescindibles y el tope es ${tope}`);
+  // Con varias bases, lo imprescindible de cada una cabe en sus noches, con el mismo tope por noche.
+  if (m.bases !== undefined) {
+    const porBase = new Map<string, number>();
+    for (const g of lista(entrega.go))
+      if (esObjeto(g) && g.must === true && typeof g.id === "string") {
+        const base = m.bases.deQueBase[g.id];
+        if (base !== undefined) porBase.set(base, (porBase.get(base) ?? 0) + 1);
+      }
+    for (const [base, n] of porBase) {
+      const suyo = IMPRESCINDIBLES_POR_NOCHE * (m.bases.noches[base] ?? 0);
+      if (n > suyo) rojo("go", `marca ${n} imprescindibles en la base ${base} y su tope es ${suyo}`);
+    }
+  }
 
   lista(entrega.missing).forEach((cruda, i) => {
     if (!esObjeto(cruda) || !esTexto(cruda.what) || !esTexto(cruda.why))
@@ -127,6 +144,15 @@ export type Repartido = {
   caminos?: TablaDeCaminos | null;
   /** Los días que se sabe que cierra cada parada, por su id, de sus entradas (14.4). Lo que no se sabe no está. */
   cierra?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * En un viaje de varias bases (15.5): de qué base es cada día, por su fecha; de qué base es cada parada, por su id;
+   * y lo que cabe en todo el día del traslado, en minutos con lo que se anda, por su fecha.
+   */
+  bases?: {
+    delDia: Record<string, string>;
+    deQueBase: Record<string, string>;
+    enteroDelTraslado: Record<string, number>;
+  };
 };
 
 /** Por qué un día no cabe, por su clave: sus horas no caben en un día entero, o un salto no cabe en un día. */
@@ -199,6 +225,22 @@ export function puertaDias(r: Repartido): Veredicto {
       rojo(donde, "no dice lo que se anda entre sus paradas");
     if (minutos > DIA_ENTERO)
       rojo(donde, `sus visitas y sus trayectos suman ${minutos} minutos, y caben ${DIA_ENTERO}`);
+    // Con varias bases: cada parada, de la base de su día; y el día del traslado, con lo que cabe en él.
+    const b = r.bases;
+    if (b !== undefined) {
+      const suya = b.delDia[dia.fecha];
+      if (suya === undefined) rojo(donde, "el día no es de ninguna base");
+      else
+        for (const id of dia.paradas) {
+          const deLaParada = b.deQueBase[id];
+          if (deLaParada !== undefined && deLaParada !== suya)
+            rojo(donde, `lleva la parada ${id}, que es de la base ${deLaParada}, y el día es de la ${suya}`);
+          if (deLaParada === undefined && porId.has(id)) rojo(donde, `la parada ${id} no dice de qué base es`);
+        }
+      const entero = b.enteroDelTraslado[dia.fecha];
+      if (entero !== undefined && minutos > Math.min(entero, DIA_ENTERO))
+        rojo(donde, `es el día del traslado: sus visitas y sus trayectos suman ${minutos} minutos, y caben ${entero}`);
+    }
   });
 
   for (const p of r.paradas) {
