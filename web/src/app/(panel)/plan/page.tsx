@@ -13,6 +13,10 @@ import type { Entendido } from "../../../../../agent/scripts/formas.ts";
 import { cierraEnElViaje } from "../../../../../agent/scripts/capa_entradas.ts";
 import { fechasDe, repartir } from "../../../../../agent/scripts/ritmo.ts";
 import { Buscador, type Busqueda } from "../../../piezas/Buscador.tsx";
+import type { ClaveDeMotor } from "../../../../../agent/data/acciones.ts";
+import { LosRequisitos } from "../../../piezas/LosRequisitos.tsx";
+import { motorDeLaWeb } from "../../../lib/motores.ts";
+import { respuestasDeLaConsulta, SIN_SITIO } from "../../../lib/requisitos.ts";
 import { Cargando } from "../../../piezas/Cargando.tsx";
 import { Empezar, TODOS_LOS_TOQUES_DE_BUSCAR } from "../../../piezas/Empezar.tsx";
 import { EnCasa } from "../../../piezas/EnCasa.tsx";
@@ -39,7 +43,11 @@ import { useCambiosDelChat, usePantalla } from "../../../lib/usarChat.ts";
 
 // Las cuatro primeras son las de un viaje que ya está hecho, el grabado o uno tuyo. Las dos últimas, las de un viaje
 // tuyo que aún no está en el mapa: las preguntas de empezar y su investigación, contada por la casa.
-type Etapa = "mundo" | "vistazo" | "vivo" | "viaje" | "preguntas" | "casa";
+// Y la de un motor suelto (17.1): solo una parte, sin un viaje entero, sobre el mismo mapa.
+type Etapa = "mundo" | "vistazo" | "vivo" | "viaje" | "preguntas" | "casa" | "motor";
+
+/** Un motor suelto abierto: cuál, su consulta si ya la pediste, y lo que vas diciendo. */
+type ElMotor = { clave: ClaveDeMotor; n: number | null; r: Respuestas };
 
 const encuadreDe = (puntos: Punto[], margen = 0.12) => {
   const lats = puntos.map((p) => p.lat);
@@ -99,6 +107,10 @@ export default function Planear() {
   const [vistazoNuevo, setVistazoNuevo] = useState<ElVistazo | null>(null);
   const [pintado, setPintado] = useState(false);
   const [etapa, setEtapa] = useState<Etapa>("mundo");
+  // Un motor suelto (17.1): ?engine=requirements abre su pantalla, y &check=<n>, una consulta tuya.
+  const [motor, setMotor] = useState<ElMotor | null>(null);
+  // Lo que se pone en la barra al volver al mundo desde una consulta sin sitio del mapa: para buscarlo.
+  const [enLaBarra, setEnLaBarra] = useState<{ texto: string; entrada: string; salida: string } | null>(null);
   const [lejos, setLejos] = useState<Camara | null>(null);
   const [pestana, setPestana] = useState<Pestana>("days");
   const [dia, setDia] = useState<number | null>(null);
@@ -125,6 +137,20 @@ export default function Planear() {
   const cambioParado = enElMapa && parado && cambio != null && cambio.from === version ? cambio : null;
   const para = useParaCambiar(pedido != null && (enElMapa || parado) ? pedido : null, `${comoEsta}|${version}`);
   const [cambiando, setCambiando] = useState(false);
+  useEffect(() => {
+    const pedido = new URLSearchParams(window.location.search);
+    const m = motorDeLaWeb(pedido.get("engine"));
+    if (m === null || !m.hecho || pedido.get("trip") !== null) return;
+    const n = Number(pedido.get("check"));
+    const moneda = monedaDelNavegador(navigator.language);
+    setMotor({
+      clave: m.clave,
+      n: Number.isInteger(n) && n > 0 ? n : null,
+      r: respuestasDe(SIN_SITIO, { entrada: "", salida: "" }, { idioma, moneda }),
+    });
+    setEtapa("motor");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => setCambiando(new URLSearchParams(window.location.search).get("at") === "change"), []);
   const conCambios = cambiando && para !== null && typeof pedido === "string";
   const tocado = useRef(false);
@@ -230,7 +256,47 @@ export default function Planear() {
     setImpactoSuelto(clases.length > 0 ? clases : ["dates"]);
   }, []);
 
+  /** Lleva la dirección a lo que se ve: un motor suelto con su consulta, o nada de motor. */
+  const aLaDireccion = (m: { clave: ClaveDeMotor; n: number | null } | null): void => {
+    const direccion = new URL(window.location.href);
+    for (const k of ["engine", "check", "trip", "at"]) direccion.searchParams.delete(k);
+    if (m !== null) direccion.searchParams.set("engine", m.clave);
+    if (m !== null && m.n !== null) direccion.searchParams.set("check", String(m.n));
+    window.history.replaceState(null, "", direccion);
+  };
+  const abrirMotor = (m: ElMotor): void => {
+    setMotor(m);
+    setEtapa("motor");
+    setLejos(null);
+    aLaDireccion(m);
+  };
+  const cerrarMotor = (): void => {
+    setMotor(null);
+    setEtapa("mundo");
+    aLaDireccion(null);
+  };
+  // «Hacer el viaje entero con esto»: con el sitio del mapa, a las preguntas de un viaje nuevo, con lo que pediste;
+  // sin él, al mundo, con su país y sus fechas en la barra para buscarlo.
+  const aViajeEntero = (r: Respuestas | null, pais: string | null): void => {
+    setMotor(null);
+    aLaDireccion(null);
+    if (r !== null && r.destino.nombre.trim() !== "") {
+      setNuevo(r);
+      setEtapa("preguntas");
+      return;
+    }
+    const nombre = pais === null ? "" : (new Intl.DisplayNames(idioma, { type: "region" }).of(pais) ?? pais);
+    setEnLaBarra({ texto: nombre, entrada: r?.entrada ?? "", salida: r?.salida ?? "" });
+    setEtapa("mundo");
+  };
+
   const alBuscar = (b: Busqueda): void => {
+    // Con un motor suelto abierto y aún sin pedir, buscar otro sitio lo cambia ahí: sigue siendo solo esa parte.
+    if (etapa === "motor" && motor !== null && motor.n === null) {
+      const sitio = respuestasDe(sitioDe(b.lugar), { entrada: b.entrada, salida: b.salida }, { idioma, moneda: null });
+      abrirMotor({ ...motor, r: { ...motor.r, destino: sitio.destino, entrada: b.entrada, salida: b.salida } });
+      return;
+    }
     // Con la casa conectada, buscar un sitio es empezar un viaje de verdad. Sin ella, la web enseña el grabado.
     if (cuenta !== undefined && cuenta !== "no_house") {
       const moneda = monedaDelNavegador(navigator.language);
@@ -350,6 +416,13 @@ export default function Planear() {
       c !== null && c.west < c.east
         ? { encuadre: { oeste: c.west, sur: c.south, este: c.east, norte: c.north }, cerca: 12 }
         : { centro: sitio.centro, cerca: 9 };
+  }
+  if (etapa === "motor" && motor !== null && motor.r.destino.nombre !== "") {
+    const c = motor.r.destino.caja;
+    camara =
+      c !== null && c.west < c.east
+        ? { encuadre: { oeste: c.west, sur: c.south, este: c.east, norte: c.north }, cerca: 12 }
+        : { centro: motor.r.destino.centro, cerca: 9 };
   }
   if (etapa === "preguntas" && vistazoNuevo !== null) {
     vivos = vistazoNuevo.puntos.map((p) => p.punto);
@@ -478,6 +551,7 @@ export default function Planear() {
     ficha: abierta?.id ?? null,
     transporte: enElTransporte,
     cambios: conCambios,
+    motor: etapa === "motor" && motor !== null ? { clave: motor.clave, n: motor.n } : null,
   });
   usePantalla(typeof pedido === "string" ? pedido : null, delante.at, delante.ref);
 
@@ -498,23 +572,28 @@ export default function Planear() {
       <Buscador
         t={t}
         idioma={idioma}
-        recogido={movil && etapa !== "mundo"}
+        // Sin sitio todavía (un motor suelto abierto por su dirección), la barra no se recoge en una línea vacía.
+        recogido={movil && etapa !== "mundo" && !(etapa === "motor" && motor?.r.destino.nombre === "")}
         inicial={
           etapa === "preguntas" && nuevo !== null
             ? { texto: nuevo.destino.nombre, entrada: nuevo.entrada, salida: nuevo.salida }
-            : etapa === "casa" && entendido !== null
-              ? {
-                  texto: entendido.destination.name,
-                  entrada: entendido.dates.check_in,
-                  salida: entendido.dates.check_out,
-                }
-              : {
-                  texto: etapa === "mundo" ? "" : (viaje?.destino.nombre ?? ""),
-                  // En el mundo, las fechas del ejemplo solo se proponen si la web va en seco: con la casa, las
-                  // de un viaje nuevo las dice quien lo empieza.
-                  entrada: etapa === "mundo" && cuenta !== "no_house" ? "" : (viaje?.entrada ?? ""),
-                  salida: etapa === "mundo" && cuenta !== "no_house" ? "" : (viaje?.salida ?? ""),
-                }
+            : etapa === "motor" && motor !== null
+              ? { texto: motor.r.destino.nombre, entrada: motor.r.entrada, salida: motor.r.salida }
+              : etapa === "mundo" && enLaBarra !== null
+                ? enLaBarra
+                : etapa === "casa" && entendido !== null
+                  ? {
+                      texto: entendido.destination.name,
+                      entrada: entendido.dates.check_in,
+                      salida: entendido.dates.check_out,
+                    }
+                  : {
+                      texto: etapa === "mundo" ? "" : (viaje?.destino.nombre ?? ""),
+                      // En el mundo, las fechas del ejemplo solo se proponen si la web va en seco: con la casa, las
+                      // de un viaje nuevo las dice quien lo empieza.
+                      entrada: etapa === "mundo" && cuenta !== "no_house" ? "" : (viaje?.entrada ?? ""),
+                      salida: etapa === "mundo" && cuenta !== "no_house" ? "" : (viaje?.salida ?? ""),
+                    }
         }
         alBuscar={alBuscar}
       />
@@ -538,6 +617,7 @@ export default function Planear() {
           viaje={comoEsta === "started" ? (pedido ?? null) : null}
           cuenta={cuenta}
           alVistazo={setVistazoNuevo}
+          alMotor={comoEsta === "started" ? undefined : (clave, r) => abrirMotor({ clave, n: null, r })}
           alEmpezar={(id) => {
             // La investigación ya corre en la casa: se va a la dirección del viaje, que la escucha en vivo.
             const direccion = new URL(window.location.href);
@@ -546,6 +626,35 @@ export default function Planear() {
             window.location.assign(direccion);
           }}
         />
+      )}
+      {etapa === "motor" && motor !== null && motor.clave === "requirements" && (
+        <Hoja etiqueta={t.motores.partes[motor.clave] ?? motor.clave}>
+          <LosRequisitos
+            // Una consulta pedida es la misma pantalla aunque llegue su sitio; sin pedir, otro sitio empieza de nuevo.
+            key={
+              motor.n !== null
+                ? `consulta-${motor.n}`
+                : `${motor.r.destino.nombre}|${motor.r.entrada}|${motor.r.salida}`
+            }
+            {...comun}
+            inicial={motor.r}
+            n={motor.n}
+            alCambiar={(r) => setMotor((m) => (m === null || m.n !== null ? m : { ...m, r }))}
+            alConsulta={(c) => {
+              const deLaConsulta = respuestasDeLaConsulta(c, { idioma, moneda: null });
+              if (deLaConsulta !== null) setMotor((m) => (m === null || m.n !== c.n ? m : { ...m, r: deLaConsulta }));
+            }}
+            alPedida={(n, r) => abrirMotor({ clave: motor.clave, n, r })}
+            alOtraVez={(r) => abrirMotor({ clave: motor.clave, n: null, r })}
+            alEntero={(c, r) => {
+              const moneda = monedaDelNavegador(navigator.language);
+              const deLaConsulta = c === null ? null : respuestasDeLaConsulta(c, { idioma, moneda });
+              const pais = c === null ? r.destino.pais : ((c.asked.countries as string[] | undefined)?.[0] ?? null);
+              aViajeEntero(deLaConsulta ?? (r.destino.nombre !== "" && motor.n === null ? r : null), pais);
+            }}
+            alVolver={cerrarMotor}
+          />
+        </Hoja>
       )}
       {conCambios && (
         <Cambios

@@ -89,8 +89,10 @@ const ADMITIDO: [RegExp, string[]][] = [
   // El chat con el conductor (16.4): lo hablado (con tu viaje en `?trip=`, o sin él), tu mensaje y tu botón.
   [/^chat$/, ["GET", "POST"]],
   [new RegExp(`^chat/botones/${ID}$`), ["POST"]],
-  // Los motores sueltos (17.1): tus consultas.
+  // Los motores sueltos (17.1): tus consultas, y el de los requisitos (17.2), pedirla con tu botón y ver cómo va.
   [/^consultas$/, ["GET"]],
+  [/^requisitos$/, ["POST"]],
+  [/^requisitos\/[1-9][0-9]{0,5}$/, ["GET"]],
 ];
 
 /** Si la web le pasa esa petición a la casa: "ok", o por qué no. */

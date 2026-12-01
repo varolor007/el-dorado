@@ -221,12 +221,12 @@ test("la puerta: solo las rutas y los métodos de la casa, con el tope de tamañ
     "/viajes",
     "/viajes/un-viaje/transporte/captura",
     "/chat",
+    "/requisitos",
+    "/requisitos/1",
     "/consultas",
   ])
     assert.ok(abre.test(r), r);
   for (const r of [
-    "/requisitos",
-    "/requisitos/1",
     "/requisitos/0",
     "/requisitos/1/otra",
     "/consultas/1",

@@ -366,10 +366,8 @@ test("el Caddy abre solo lo que la web le pide a la casa, y /salud", () => {
     assert.equal(abre.test(r.ruta), web || r.ruta === "/salud", r.ruta);
   }
   // Los requisitos sueltos y tus consultas, abiertos con su pantalla (17.2); la ruta y los sitios, no.
-  assert.equal(abre.test("/consultas"), true);
+  for (const r of ["/requisitos", "/requisitos/3", "/consultas"]) assert.equal(abre.test(r), true, r);
   for (const r of [
-    "/requisitos",
-    "/requisitos/3",
     "/requisitos/x",
     "/viajes/un-viaje/ruta",
     "/viajes/un-viaje/sitios",

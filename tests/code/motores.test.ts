@@ -29,11 +29,13 @@ import {
   pedirRequisitos,
 } from "../../agent/launcher/requisitos.ts";
 import { cerrarLoCortadoDeLaMesa } from "../../agent/launcher/trabajos.ts";
+import { respuestasDe } from "../../agent/scripts/empezar.ts";
 import { fuentesInventadas, lanzadorDeMentira, leerJson } from "../cases/inventado/asientos.ts";
 import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
 import { ESTANCIA } from "../cases/inventado/inventado.ts";
 import { dondeSeVe, loHabladoQueVale, pantallaDelPlan } from "../../web/src/lib/chat.ts";
 import { consultaQueVale, dondeSeVeLaConsulta, MOTORES_DE_LA_WEB } from "../../web/src/lib/motores.ts";
+import { pedidoDeLosRequisitos, respuestasDeLaConsulta, SIN_SITIO } from "../../web/src/lib/requisitos.ts";
 import { IDIOMAS, TEXTOS } from "../../web/src/lib/textos.ts";
 
 const LLAVE = "una-llave-larga-e-inventada-para-la-web";
@@ -435,4 +437,42 @@ test("la web: la pantalla del motor dice su clave y su consulta, y su dirección
     const todo = JSON.stringify(x);
     assert.doesNotMatch(todo, /\bthe house\b|\bla casa\b|seat|asiento/i);
   }
+});
+
+test("la web: lo que pide la pantalla de los papeles, lo que falta, y el viaje entero con lo pedido", () => {
+  const hoy = "2027-01-01";
+  const sitio = {
+    nombre: "Villa Inventada",
+    pais: "ZZ",
+    clase: "city" as const,
+    centro: { lat: 10, lon: 20 },
+    caja: null,
+  };
+  const r = respuestasDe(sitio, { entrada: "2027-03-05", salida: "2027-03-08" }, { idioma: "es", moneda: "EUR" });
+  assert.deepEqual(pedidoDeLosRequisitos(r, "ZZ", [], hoy), { falta: "sinPasaporte" });
+  const conPasaportes = { ...r, adultos: 1, ninos: [null], pasaportes: ["YY", "YY"] };
+  assert.deepEqual(pedidoDeLosRequisitos(conPasaportes, "ZZ", [], hoy), { falta: "sinEdad" });
+  const listo = { ...conPasaportes, ninos: [7] };
+  assert.deepEqual(pedidoDeLosRequisitos(listo, "", [], hoy), { falta: "sinPais" });
+  assert.deepEqual(pedidoDeLosRequisitos({ ...listo, entrada: "2026-12-01" }, "ZZ", [], hoy), { falta: "sinFechas" });
+  assert.deepEqual(pedidoDeLosRequisitos({ ...listo, adultos: 9 }, "ZZ", [], hoy), { falta: "demasiados" });
+  const bien = pedidoDeLosRequisitos(listo, "ZZ", ["XX", "ZZ", "XX", ""], hoy);
+  assert.ok("pedido" in bien);
+  assert.deepEqual(bien.pedido.countries, ["ZZ", "XX"]);
+  assert.deepEqual(bien.pedido.children, [7]);
+  assert.equal(bien.pedido.place?.name, "Villa Inventada");
+  // El sitio del mapa va solo si es del país al que vas.
+  const otroPais = pedidoDeLosRequisitos(listo, "XX", [], hoy);
+  assert.ok("pedido" in otroPais && otroPais.pedido.place === null);
+  assert.ok("pedido" in pedidoDeLosRequisitos({ ...listo, destino: SIN_SITIO }, "ZZ", [], hoy));
+  // El viaje entero con lo pedido: el sitio, las fechas, quién viaja y sus pasaportes; sin sitio, no se puede aquí.
+  const viaje = respuestasDeLaConsulta(
+    { asked: bien.pedido as unknown as Record<string, unknown>, place: bien.pedido.place },
+    { idioma: "es", moneda: "EUR" },
+  );
+  assert.deepEqual(
+    [viaje?.destino.nombre, viaje?.entrada, viaje?.adultos, viaje?.ninos, viaje?.pasaportes],
+    ["Villa Inventada", "2027-03-05", 1, [7], ["YY", "YY"]],
+  );
+  assert.equal(respuestasDeLaConsulta({ asked: {}, place: null }, { idioma: "es", moneda: null }), null);
 });
