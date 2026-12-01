@@ -13,7 +13,7 @@ import {
   CABECERA_DEL_CLIENTE,
   type DeLaWeb,
 } from "../../web/src/lib/casa.ts";
-import { alAbrirDe, enlaceDe, PAGINA_DEL_COMPARTIDO, secretoDe } from "../../web/src/lib/compartir.ts";
+import { alAbrirDe, alLlegar, enlaceDe, PAGINA_DEL_COMPARTIDO, secretoDe } from "../../web/src/lib/compartir.ts";
 import { TEXTOS } from "../../web/src/lib/textos.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
@@ -127,6 +127,24 @@ test("el enlace lleva el secreto detrás de «#», y la página solo lee uno con
   assert.equal(secretoDe(u.hash), SECRETO);
   for (const malo of ["", "#", "#corto", `#${SECRETO}x`, `#${SECRETO.slice(0, 42)}!`])
     assert.equal(secretoDe(malo), null);
+});
+
+test("la página quita el secreto de la dirección y lo guarda en la pestaña, para que recargar siga abriendo", () => {
+  // Llega con el enlace: se lee, se guarda en la pestaña y se quita de la dirección.
+  assert.deepEqual(alLlegar(`#${SECRETO}`, null), { secreto: SECRETO, guardar: SECRETO, quitar: true });
+  // Otro enlace en la misma pestaña manda sobre el guardado.
+  assert.deepEqual(alLlegar(`#${SECRETO}`, "Z".repeat(43)), { secreto: SECRETO, guardar: SECRETO, quitar: true });
+  // Al recargar, sin nada detrás de «#»: el de la pestaña.
+  assert.deepEqual(alLlegar("", SECRETO), { secreto: SECRETO, guardar: null, quitar: false });
+  // Sin nada, o con algo que no tiene la forma de un secreto: no vale, y no se guarda ni se toca.
+  assert.deepEqual(alLlegar("", null), { secreto: null, guardar: null, quitar: false });
+  assert.deepEqual(alLlegar("#corto", SECRETO), { secreto: null, guardar: null, quitar: false });
+  assert.deepEqual(alLlegar("", "no es un secreto"), { secreto: null, guardar: null, quitar: false });
+  // La memoria de la pestaña, no la del disco.
+  const usa = readFileSync(join(RAIZ, "web", "src", "lib", "usarCompartir.ts"), "utf8");
+  assert.match(usa, /sessionStorage/);
+  assert.ok(!usa.includes("localStorage"));
+  assert.match(usa, /history\.replaceState/);
 });
 
 test("lo que dice la página: el viaje, que no vale (sin decir por qué), que espere o que no hay casa", () => {

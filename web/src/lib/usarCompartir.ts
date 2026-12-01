@@ -1,10 +1,11 @@
 "use client";
 
 // Compartir un viaje (11.5), lo que usa el navegador: tu enlace, leído de la casa, crearlo y quitarlo; y abrir el de
-// otro con el secreto que va detrás de «#». Lo que no usa el navegador, en `compartir.ts`.
+// otro con el secreto que va detrás de «#», que se quita de la dirección y se guarda en la memoria de la pestaña. Lo
+// que no usa el navegador, en `compartir.ts`.
 
 import { useCallback, useEffect, useState } from "react";
-import { alAbrirDe, secretoDe, type AlAbrir, type TuEnlace } from "./compartir.ts";
+import { alAbrirDe, alLlegar, type AlAbrir, type TuEnlace } from "./compartir.ts";
 import { pideALaCasa } from "./cuenta.ts";
 
 /** Cómo está tu enlace: mientras se pide, el que hay (o ninguno), y si falló lo último que hiciste. */
@@ -50,20 +51,48 @@ export function useTuEnlace(viaje: string | null): EstadoDeTuEnlace {
   return { enlace, haciendo, fallo, crear: () => hacer("POST"), quitar: () => hacer("DELETE") };
 }
 
-/** Abre el viaje compartido del enlace con el que se llegó: lo que va detrás de «#». */
+/** Dónde guarda la pestaña el secreto del enlace con el que llegó: en su memoria, no en el disco. */
+const EN_LA_PESTANA = "eldorado.shared";
+
+function deLaPestana(): string | null {
+  try {
+    return window.sessionStorage.getItem(EN_LA_PESTANA);
+  } catch {
+    return null;
+  }
+}
+
+function guardarEnLaPestana(secreto: string): void {
+  try {
+    window.sessionStorage.setItem(EN_LA_PESTANA, secreto);
+  } catch {
+    // Sin la memoria de la pestaña, recargar ya no abre; el enlace, sí.
+  }
+}
+
+/**
+ * Abre el viaje compartido del enlace con el que se llegó: lo que va detrás de «#». Lo lee una vez, lo guarda en la
+ * memoria de esta pestaña y lo quita de la dirección, para que no se quede en el historial del navegador; al recargar
+ * la página, lo abre con el de la pestaña.
+ */
 export function useViajeCompartido(): AlAbrir {
   const [visto, setVisto] = useState<AlAbrir>({ como: "llegando" });
   // Otro enlace abierto en la misma pestaña solo cambia lo de detrás de «#»: se vuelve a abrir con el suyo.
-  const [fragmento, setFragmento] = useState<string | null>(null);
+  const [secreto, setSecreto] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    const mira = (): void => setFragmento(window.location.hash);
+    const mira = (): void => {
+      const llega = alLlegar(window.location.hash, deLaPestana());
+      if (llega.guardar !== null) guardarEnLaPestana(llega.guardar);
+      if (llega.quitar)
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setSecreto(llega.secreto);
+    };
     mira();
     window.addEventListener("hashchange", mira);
     return () => window.removeEventListener("hashchange", mira);
   }, []);
   useEffect(() => {
-    if (fragmento === null) return;
-    const secreto = secretoDe(fragmento);
+    if (secreto === undefined) return;
     if (secreto === null) return setVisto({ como: "no_vale" });
     setVisto({ como: "llegando" });
     let vivo = true;
@@ -73,6 +102,6 @@ export function useViajeCompartido(): AlAbrir {
     return () => {
       vivo = false;
     };
-  }, [fragmento]);
+  }, [secreto]);
   return visto;
 }
