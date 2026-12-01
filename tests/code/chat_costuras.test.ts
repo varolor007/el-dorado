@@ -27,6 +27,7 @@ import { ENTENDIDO } from "../cases/inventado/investigacion.ts";
 import {
   cambiaElViaje,
   CLAVES_DE_PANTALLA,
+  comoEstaElBoton,
   costeDelBoton,
   hechasQueCambian,
   LETRAS_DE_UN_MENSAJE,
@@ -227,12 +228,20 @@ test("cada acción que gasta deja un impacto que la web lee, y pulsar su botón 
     conductor.responde = () => entregaDelChat({ actions: [{ key: "day_message", fields: { said: "more markets" } }] });
     const conBoton = await habla(ana, loQueMandas("Más mercados", { trip: id, at: "day", ref: "2" }));
     const boton = ultimo(conBoton).actions[0].button!.id;
+    // Mientras no se pulsa, la casa lo da por vivo; la web lo ofrece.
+    assert.ok(conBoton.alive?.has(boton));
+    assert.equal(comoEstaElBoton(ultimo(conBoton).actions[0].button, DESDE, conBoton.alive, false), "vale");
     const pulsado = await pide("POST", `/chat/botones/${boton}`, ana, { ceiling: null });
     assert.equal(pulsado.estado, 202, JSON.stringify(pulsado.cuerpo));
     assert.equal(pulsado.cuerpo.key, "day_message");
     assert.ok("response" in pulsado.cuerpo);
     assert.equal(cambiaElViaje(pulsado.cuerpo.key), true);
     await puerta.esperar();
+    // Pulsado, ya no está vivo: al volver a la página, la web no lo ofrece otra vez.
+    const despues = loHabladoQueVale((await pide("GET", `/chat?trip=${id}`, ana)).cuerpo);
+    assert.ok(despues !== null && despues.alive !== null && !despues.alive.has(boton));
+    const elDeAntes = despues.messages.find((m) => m.actions[0]?.button?.id === boton)!.actions[0].button;
+    assert.equal(comoEstaElBoton(elDeAntes, DESDE, despues.alive, false), "usado");
     // Pulsado otra vez: ya no está, y la web lo dice con su frase.
     const otraVez = await pide("POST", `/chat/botones/${boton}`, ana, { ceiling: null });
     assert.equal(otraVez.cuerpo.error, "no_button");
@@ -393,4 +402,18 @@ test("una parada dice cuántas veces se intentó arreglar, sin nombres de asient
     assert.match(c.yaIntentado(3), /3/);
     for (const n of [1, 2, 4]) assert.doesNotMatch(c.yaIntentado(n), /conductor|seat|asiento|step|paso/i);
   }
+});
+
+test("un botón se ofrece solo si vale: pulsado, caducado o ya usado lo dice; sin la lista de la casa, por su hora", () => {
+  const b = { id: "abc123", impact: {}, expires: "2031-01-02T10:30:00Z" };
+  const ahora = Date.parse("2031-01-02T10:10:00Z");
+  assert.equal(comoEstaElBoton(b, ahora, new Set(["abc123"]), false), "vale");
+  assert.equal(comoEstaElBoton(b, ahora, new Set(["abc123"]), true), "pulsado");
+  assert.equal(comoEstaElBoton(b, ahora, new Set(), false), "usado");
+  assert.equal(comoEstaElBoton(b, ahora, null, false), "vale");
+  assert.equal(comoEstaElBoton(b, Date.parse("2031-01-02T11:00:00Z"), new Set(["abc123"]), false), "caducado");
+  assert.equal(comoEstaElBoton(null, ahora, null, false), "caducado");
+  assert.deepEqual(loHabladoQueVale({ messages: [], alive: ["a1", 3] })?.alive, new Set(["a1"]));
+  assert.equal(loHabladoQueVale({ messages: [] })?.alive, null);
+  for (const idioma of IDIOMAS) assert.ok(TEXTOS[idioma].chat.usado.length > 0);
 });

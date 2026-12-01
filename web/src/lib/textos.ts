@@ -1599,6 +1599,7 @@ const en = {
     pulsado: "Under way",
     caduca: (hora: string) => `Valid until ${hora}.`,
     caducado: "This button has expired. Ask again if you still want it.",
+    usado: "This button was already used, or is no longer there.",
     cadaPregunta: (dinero: string) => `About ${dinero} of AI for each question.`,
     sigue: "It goes on with the research you already started, under the go-ahead you gave then.",
     acciones: {
@@ -3204,6 +3205,7 @@ const es: Textos = {
     pulsado: "En marcha",
     caduca: (hora) => `Vale hasta las ${hora}.`,
     caducado: "Este botón ha caducado. Vuelve a pedirlo si aún lo quieres.",
+    usado: "Este botón ya se usó, o ya no está.",
     cadaPregunta: (dinero) => `Unos ${dinero} de IA por cada pregunta.`,
     sigue: "Sigue la investigación que ya empezaste, con el adelante que diste entonces.",
     acciones: {

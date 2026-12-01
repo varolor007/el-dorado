@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
 import {
-  caducado,
+  comoEstaElBoton,
   conMapa,
   costeDelBoton,
   dondeSeVe,
@@ -81,9 +81,11 @@ function LaAccion({
   lang,
   ahora,
   pulsado,
+  vivos,
   alPulsar,
 }: Comun & {
   a: AccionDelChat;
+  vivos: ReadonlySet<string> | null;
   trip: string | null;
   lang: string | null;
   ahora: number;
@@ -121,7 +123,7 @@ function LaAccion({
       </div>
     );
   const b = a.button;
-  const viejo = b === null || caducado(b.expires, ahora);
+  const como = comoEstaElBoton(b, ahora, vivos, pulsado);
   return (
     <div className="chat__accion chat__accion--boton" data-estado="your_button">
       <span className="chat__que">
@@ -129,9 +131,11 @@ function LaAccion({
         <span>{nombre}</span>
       </span>
       {b !== null && <LoQueCostaria t={t} idioma={idioma} impacto={b.impact} />}
-      {pulsado ? (
+      {como === "pulsado" ? (
         <p className="dato chat__pulsado">{c.pulsado}</p>
-      ) : viejo ? (
+      ) : como === "usado" ? (
+        <p className="dato">{c.usado}</p>
+      ) : como === "caducado" || b === null ? (
         <p className="aviso">{c.caducado}</p>
       ) : (
         <div className="pie-columna">
@@ -155,9 +159,11 @@ function ElMensaje({
   lang,
   ahora,
   pulsados,
+  vivos,
   alPulsar,
 }: Comun & {
   m: Mensaje;
+  vivos: ReadonlySet<string> | null;
   trip: string | null;
   lang: string | null;
   ahora: number;
@@ -186,6 +192,7 @@ function ElMensaje({
           lang={lang}
           ahora={ahora}
           pulsado={a.button !== null && pulsados.has(a.button.id)}
+          vivos={vivos}
           alPulsar={alPulsar}
         />
       ))}
@@ -344,6 +351,7 @@ export function Chat() {
                   lang={lang}
                   ahora={ahora}
                   pulsados={pulsados}
+                  vivos={chat.hablado?.alive ?? null}
                   alPulsar={pulsa}
                 />
               ))}

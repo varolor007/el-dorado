@@ -4,8 +4,9 @@
 //
 // La casa del chat (16.3) contesta con esta forma:
 // - `POST /chat` con `{ trip, screen: { at, ref }, said }`: 202 con `{ n }`, o un error con su clave.
-// - `GET /chat?trip=<id>` (sin `trip`, lo hablado sin viaje): `{ messages, working, spent, each }`, con `each` lo que
-//   costó de media un mensaje tuyo (`{ usd, from }`, `usd` null si aún no se sabe).
+// - `GET /chat?trip=<id>` (sin `trip`, lo hablado sin viaje): `{ messages, working, spent, each, alive }`, con `each`
+//   lo que costó de media un mensaje tuyo (`{ usd, from }`, `usd` null si aún no se sabe) y `alive` los botones tuyos
+//   que aún se pueden pulsar.
 // - `POST /chat/botones/<id>` con `{ ceiling }`: pulsa tu botón. 202 con `{ key, response }`, o un error con su clave.
 
 import { ACCIONES } from "../../../agent/data/acciones.ts";
@@ -83,6 +84,8 @@ export type LoHablado = {
   working: boolean;
   spent: { usd: number; known: boolean };
   each: CadaMensaje;
+  /** Tus botones que aún se pueden pulsar; null si la casa no lo dice (una de antes). */
+  alive: ReadonlySet<string> | null;
 };
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -133,6 +136,7 @@ export function loHabladoQueVale(cuerpo: unknown): LoHablado | null {
     working: cuerpo.working === true,
     spent: { usd, known: s.known !== false },
     each: { usd: de > 0 ? cada : null, from: de > 0 && cada !== null ? de : 0 },
+    alive: Array.isArray(cuerpo.alive) ? new Set(cuerpo.alive.filter(texto)) : null,
   };
 }
 
@@ -147,6 +151,22 @@ export function hechasQueCambian(h: LoHablado): string[] {
   return h.messages.flatMap((m) =>
     m.actions.flatMap((a, i) => (a.state === "done" && cambiaElViaje(a.key) ? [`${m.n}:${i}`] : [])),
   );
+}
+
+/**
+ * Cómo está tu botón: pulsado ahora, caducado, ya usado (o no está en la casa) o que aún vale. Sin la lista de la casa,
+ * solo se sabe por su hora.
+ */
+export function comoEstaElBoton(
+  b: BotonDelChat | null,
+  ahora: number,
+  vivos: ReadonlySet<string> | null,
+  pulsado: boolean,
+): "pulsado" | "caducado" | "usado" | "vale" {
+  if (pulsado) return "pulsado";
+  if (b === null || caducado(b.expires, ahora)) return "caducado";
+  if (vivos !== null && !vivos.has(b.id)) return "usado";
+  return "vale";
 }
 
 /** Si tu botón ya no vale. */
