@@ -50,10 +50,16 @@
 //                                       unos países y unas fechas, sin un viaje ({ "passports", "children",
 //                                       "countries", "dates", "ceiling" }); es tu botón
 //   GET    /requisitos/<n>             cómo está esa consulta, y su tabla
+//   GET    /chat                       lo hablado con el conductor (16.3): el de un viaje tuyo (`?trip=<id>`) o, sin
+//                                       él, el de sin viaje; si está contestando, y lo que ha gastado ese chat
+//   POST   /chat                       un mensaje al conductor ({ "trip", "screen", "said" }): gasta de tu IA, y
+//                                       contesta de fondo; su número
+//   POST   /chat/botones/<id>          tu botón para lo que pidió el conductor y gasta ({ "ceiling" })
 //
 // Cada ruta de un viaje y del motor es una acción de la casa (`agent/data/acciones.ts`), y pasa por su único camino
 // (`agent/launcher/acciones.ts`), el mismo que usa el conductor sin HTTP (`puerta.acciones`): la ruta es el botón
-// del viajero. Las cuentas, las sesiones, la clave, el primer vistazo y lo que se cuenta en vivo no son acciones.
+// del viajero. Las cuentas, las sesiones, la clave, el primer vistazo, lo que se cuenta en vivo y el chat no son
+// acciones: el chat es el conductor, que las pide por ese mismo camino (`agent/launcher/chat.ts`).
 
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -173,6 +179,16 @@ import { leerVivo } from "./vivo.ts";
 import type { Accion } from "../data/acciones.ts";
 import { caminoDeLasAcciones, FalloDeAccion, type Camino, type Impacto, type Quien } from "./acciones.ts";
 import {
+  carpetaDelChat,
+  comprobarLoDicho,
+  gastoDeUnChat,
+  gastoDeUnMensaje,
+  llevarMensaje,
+  loHabladoDeCara,
+  pedirMensaje,
+  type AlLlevarElChat,
+} from "./chat.ts";
+import {
   carpetaDeLaConsulta,
   comprobarPedidoDeRequisitos,
   consultaDeCara,
@@ -226,6 +242,8 @@ export type OpcionesDeLaPuerta = {
   alLlevarLaPregunta?: AlLlevarLaPregunta;
   /** Cómo se lleva una consulta de los requisitos, suelta (16.2): su tope de tiempo, para las pruebas. */
   alLlevarLosRequisitos?: AlLlevarLosRequisitos;
+  /** Cómo se lleva un mensaje al conductor en el chat (16.3): su tope de tiempo, para las pruebas. */
+  alLlevarElChat?: AlLlevarElChat;
   /** Cada cuánto mira la casa si hay algo nuevo que contar a quien escucha, y cada cuánto le da señal de vida. */
   cadaMs?: number;
   latidoMs?: number;
@@ -364,6 +382,8 @@ function gastoDeCara(g: ReturnType<typeof gastoDeLaCuenta>): Record<string, unkn
       researches: v.investigaciones,
     })),
     total: { usd: g.total.usd, calls: g.total.llamadas, known: g.total.sabido, cut_usd: g.total.deCortados },
+    // Lo que gastaron tus mensajes al conductor (16.3): ya va dentro del total.
+    chat: { usd: g.chat.usd, calls: g.chat.llamadas, known: g.chat.sabido },
     next: g.siguiente === null ? null : { usd: g.siguiente.usd, from: g.siguiente.de },
   };
 }
@@ -388,6 +408,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   const buscandoTransporte = new Set<string>();
   /** Las consultas sueltas de los requisitos que se están llevando ahora, por su dueño: una a la vez por cuenta. */
   const consultas = new Map<string, Promise<void>>();
+  /** Los mensajes al conductor que se están contestando ahora, por su dueño: uno a la vez por cuenta (16.3). */
+  const chats = new Map<string, { viaje: string | null; marcha: Promise<void> }>();
   const oyentes = new Map<string, number>();
   const oyentesDeCuenta = new Map<string, number>();
   const abiertos = new Set<ServerResponse>();
@@ -1928,6 +1950,90 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     versionDe: (p) => (p.partes[0] === "viajes" ? suViaje(p).ficha.version : null),
   });
 
+  // ---------- el conductor en el chat (16.3)
+
+  /** El viaje de un chat, si es tuyo; si no lo es, o no existe, no hay tal viaje. Sin viaje, null. */
+  const elViajeDelChat = (p: Peticion, id: unknown): string | null => {
+    if (id === null || id === undefined) return null;
+    if (typeof id !== "string") throw NO_HAY();
+    try {
+      leerViaje(id, p.dueno, o.mesa);
+    } catch {
+      throw NO_HAY();
+    }
+    return id;
+  };
+
+  /**
+   * El chat: lo hablado, un mensaje nuevo y tu botón para lo que pidió el conductor. Un mensaje gasta de tu IA: sin
+   * ella, no se apunta. Uno a la vez por cuenta, y con su tope al día. El conductor pide las acciones por el mismo
+   * camino que la web, como quien tiene tu sesión, pero sin tu botón: lo que gasta te espera.
+   */
+  async function delChat(p: Peticion): Promise<Respuesta | null> {
+    if (p.partes[0] !== "chat") return null;
+    try {
+      return await enElChat(p);
+    } catch (error) {
+      // Lo que no vale en el chat se dice con su clave, como cualquier otra cosa de la puerta.
+      if (error instanceof FalloDeAccion && !(error instanceof Fallo))
+        throw new Fallo(error.estado, error.message, error.mas);
+      throw error;
+    }
+  }
+
+  async function enElChat(p: Peticion): Promise<Respuesta> {
+    const [, que, id, mas] = p.partes;
+    if (que === "botones") {
+      if (id === undefined || mas !== undefined) throw NO_HAY();
+      if (p.metodo !== "POST") throw new Fallo(405, "method");
+      const dado = objeto(p.cuerpo) ? p.cuerpo : {};
+      const techo = dado.ceiling ?? null;
+      // Un techo que no vale se dice antes de pulsar: así el botón sigue ahí.
+      if (techo !== null && (typeof techo !== "number" || !Number.isFinite(techo) || techo <= 0))
+        throw new Fallo(400, "bad_ceiling");
+      const h = await camino.pulsar({ cuenta: p.cuenta, cliente: p.cliente }, id, { techo: techo as number | null });
+      if (!h.hecho) throw new Fallo(h.estado, h.por, "mas" in h ? h.mas : {});
+      return { estado: 202, cuerpo: { key: h.clave, response: h.respuesta.cuerpo } };
+    }
+    if (que !== undefined) throw NO_HAY();
+    if (p.metodo === "GET") {
+      const viaje = elViajeDelChat(p, p.consulta.get("trip"));
+      const chat = carpetaDelChat(o.mesa, p.dueno, viaje);
+      const enMarcha = chats.has(p.dueno) && chats.get(p.dueno)?.viaje === viaje;
+      const g = gastoDeUnChat(chat);
+      return {
+        estado: 200,
+        cuerpo: {
+          messages: loHabladoDeCara(chat, enMarcha),
+          working: enMarcha,
+          spent: { usd: g.usd, known: g.sabido },
+          // Lo que costó de media un mensaje tuyo: lo que la web dice antes de mandar otro.
+          each: gastoDeUnMensaje(o.mesa, p.dueno),
+        },
+      };
+    }
+    if (p.metodo !== "POST") throw new Fallo(405, "method");
+    const dicho = comprobarLoDicho(p.cuerpo);
+    const viaje = elViajeDelChat(p, dicho.viaje);
+    if (chats.has(p.dueno)) throw new Fallo(409, "already_running");
+    const conQue = conQuePiensa(p.cuenta);
+    if (conQue !== "house" && o.lanzador === undefined) throw new Fallo(503, "no_ai");
+    const clave = conQue === "house" ? null : claveDe(p.dueno, o.secreto, o.mesa);
+    if (conQue !== "house" && clave === null) throw new Fallo(409, "no_key");
+    const { pedido, carpeta } = pedirMensaje({ mesa: o.mesa, dueno: p.dueno, ...dicho, viaje, hoy: hoy() });
+    const lanzador =
+      conQue === "house"
+        ? (o.lanzadorDeLaCasa as Lanzador)
+        : (o.lanzador as (clave: string) => Lanzador)(clave as string);
+    const quien: Quien = { cuenta: p.cuenta, cliente: p.cliente };
+    const marcha = llevarMensaje(carpeta, quien, camino, lanzador, { hoy, ...o.alLlevarElChat })
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => chats.delete(p.dueno));
+    chats.set(p.dueno, { viaje, marcha });
+    return { estado: 202, cuerpo: { n: 2 * pedido.t - 1 } };
+  }
+
   function listar(dueno: string): unknown[] {
     return viajesDe(dueno, o.mesa).flatMap((ficha) => {
       try {
@@ -2053,7 +2159,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
           return escuchar(p, req, res);
         }
         p.cuerpo = await cuerpoDe(req);
-        const r = (await miCuenta(p, cuenta)) ?? (await atender(p));
+        const r = (await miCuenta(p, cuenta)) ?? (await delChat(p)) ?? (await atender(p));
         responder(res, r.estado, r.cuerpo);
       } catch (e) {
         // Lo que falla por dentro no se cuenta fuera: a la web le llega una clave, y nada más.
@@ -2067,8 +2173,14 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     servidor,
     enMarcha: () => [...marchas.keys()],
     esperar: async () => {
-      while (marchas.size > 0 || guias.size > 0 || preguntas.size > 0 || consultas.size > 0)
-        await Promise.all([...marchas.values(), ...guias.values(), ...preguntas.values(), ...consultas.values()]);
+      while (marchas.size > 0 || guias.size > 0 || preguntas.size > 0 || consultas.size > 0 || chats.size > 0)
+        await Promise.all([
+          ...marchas.values(),
+          ...guias.values(),
+          ...preguntas.values(),
+          ...consultas.values(),
+          ...[...chats.values()].map((c) => c.marcha),
+        ]);
     },
     cerrar: async () => {
       for (const res of abiertos) res.end();

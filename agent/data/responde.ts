@@ -20,6 +20,8 @@ export type QuienResponde = {
 export const EL_DUENO_DE_CADA_PIEZA = "piece_owner";
 
 export const QUIEN_RESPONDE: QuienResponde[] = [
+  // En cualquier pantalla, el chat (16.3): el conductor entiende y pide las acciones de la casa.
+  { sitio: "chat", responde: "conductor-chat", mensaje: "conductor-chat" },
   { sitio: "home", responde: LA_CASA, mensaje: null },
   { sitio: "questions", responde: LA_CASA, mensaje: null },
   { sitio: "free_box", responde: "listener", mensaje: "listener" },

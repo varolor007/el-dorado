@@ -23,7 +23,7 @@
 {$ELDORADO_DOMINIO} {
 	@casa {
 		method GET POST PUT DELETE
-		path /salud /vistazo /cuentas /sesiones /cuenta /cuenta/clave /cuenta/gasto /viajes /viajes/* /requisitos /requisitos/*
+		path /salud /vistazo /cuentas /sesiones /cuenta /cuenta/clave /cuenta/gasto /viajes /viajes/* /requisitos /requisitos/* /chat /chat/*
 	}
 
 	handle @casa {
