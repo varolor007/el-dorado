@@ -44,6 +44,9 @@ like`.
 
 If the table marks no `cheapest` or no `best_value`, that way is the string `"none"`.
 
+In a trip of several bases (the table has `by_bases`), `different` is the row marked `one_base_changed`, with its
+`total` copied, or the string `"none"` if no row has that mark; and `requests` is always an empty list.
+
 ## An entry of `tell`
 
 `{ "lever_row": "l3", "saves": 64, "why": "the same room for less by leaving a day earlier" }`

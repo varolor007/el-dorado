@@ -4,6 +4,7 @@
 // aquí ya decidido, por un asiento o, en el viaje grabado, a mano.
 
 import type {
+  ManeraPorBases,
   Alojamiento,
   AvisoDeFicha,
   Dicho,
@@ -31,7 +32,11 @@ import type { DeLosPapeles, DelCalendario, MediaDelTransporte, ZonaDeLaRuta } fr
 import type { MediaDeAlrededor } from "./transporte.ts";
 import { cribar, type Descarte } from "./cribas.ts";
 import type { Entendido, EntregaDeCruce, EntregaDeExplicar, EntregaDeMirar, Tabla, ZonaResuelta } from "./formas.ts";
-import { fechasDe, repartir } from "./ritmo.ts";
+import type { PorBases } from "../output/viaje.ts";
+import { cribarPorBase } from "./dormir_por_base.ts";
+import { fechasDe, repartir, type Reparto } from "./ritmo.ts";
+import { zonaDe } from "./tabla.ts";
+import { billetesDeLasPuntas, modosDeLosTraslados, partesDeUnaFila } from "./tabla_por_bases.ts";
 
 /** Lo que entregó el que mira un alojamiento, tal como sale de su puesto. */
 export type Mirado = Record<string, unknown> | null;
@@ -218,6 +223,9 @@ export type Decidido = {
   calendario?: DelCalendario | null;
   /** La tabla de los papeles, con lo que decidió el viajero: viaja tal cual. */
   papeles?: DeLosPapeles | null;
+  /** Solo en un viaje de varias bases (15.6): sus bases, y los días ya repartidos por la casa, base a base. */
+  porBases?: PorBases;
+  reparto?: Pick<Reparto, "dias" | "fuera" | "porQue">;
 };
 
 export function montarViaje(b: Busqueda, d: Decidido): Viaje {
@@ -235,7 +243,8 @@ export function montarViaje(b: Busqueda, d: Decidido): Viaje {
     ({ lat: b.estancia.lat, lon: b.estancia.lon } satisfies Punto);
   const caminos = d.caminos != null && d.caminos.caminos.length > 0 ? d.caminos : null;
   const fechas = fechasDe(b.estancia.entrada, b.estancia.salida);
-  const reparto = repartir(d.paradas, fechas, d.ritmo, base, {}, caminos, d.cierra ?? {});
+  // En un viaje de varias bases, los días son los que repartió la casa base a base (15.5), con el día del traslado.
+  const reparto = d.reparto ?? repartir(d.paradas, fechas, d.ritmo, base, {}, caminos, d.cierra ?? {});
   const centro = { lat: b.estancia.lat, lon: b.estancia.lon };
   return {
     id: d.id,
@@ -271,6 +280,7 @@ export function montarViaje(b: Busqueda, d: Decidido): Viaje {
     ...(d.zonasDeLaRuta === undefined || d.zonasDeLaRuta.length === 0 ? {} : { zonasDeLaRuta: d.zonasDeLaRuta }),
     ...(d.calendario == null ? {} : { calendario: d.calendario }),
     ...(d.papeles == null ? {} : { papeles: d.papeles }),
+    ...(d.porBases === undefined ? {} : { porBases: d.porBases }),
   };
 }
 
@@ -393,6 +403,21 @@ export type Hecho = {
   calendario?: DelCalendario | null;
   /** La tabla de los papeles, o por qué falta. */
   papeles?: DeLosPapeles | null;
+  /** Solo en un viaje de varias bases (15.6). Sin ello, el viaje es de una base, como siempre. */
+  porBases?: DeVariasBases;
+};
+
+/**
+ * Lo de un viaje de varias bases con lo que se monta (15.6): sus bases, con los traslados medidos y los billetes de
+ * llegar y volver; esos billetes, como los lleva el viaje; de qué base es cada alojamiento y cada parada; y los días,
+ * repartidos por la casa base a base.
+ */
+export type DeVariasBases = {
+  porBases: PorBases;
+  transportes: Transporte[];
+  deLaBase: Record<string, string>;
+  paradas: Record<string, string>;
+  reparto: Pick<Reparto, "dias" | "fuera" | "porQue">;
 };
 
 /** Un vuelo como lo enseña la web. El precio que se enseña es el de todos los que viajan, como el del alojamiento. */
@@ -435,6 +460,7 @@ export function montarViajeHecho(h: Hecho): Viaje {
       gana: t.gains,
       pierde: t.loses,
       porQue: t.why,
+      ...(h.porBases === undefined ? {} : { porBases: maneraDeLaFila(r, h) }),
     });
   }
   const palancas: Palanca[] = h.explica.levers.flatMap((dicha) => {
@@ -452,18 +478,19 @@ export function montarViajeHecho(h: Hecho): Viaje {
     ];
   });
   const candidatos = h.busqueda.finalistas.map((ficha) => ({ ficha, mirado: h.mirados[ficha.alojamiento.id] ?? null }));
-  const cribados = cribar(candidatos, {
-    gustos: h.viaje.tastes,
-    paradas: h.paradas.filter((p) => !(h.tuyas ?? []).includes(p.id)).map((p) => p.punto),
-    caminos: h.caminos,
-  });
+  const deLaNota = h.paradas.filter((p) => !(h.tuyas ?? []).includes(p.id));
+  const cribados =
+    h.porBases === undefined
+      ? cribar(candidatos, { gustos: h.viaje.tastes, paradas: deLaNota.map((p) => p.punto), caminos: h.caminos })
+      : cribadosPorBase(h, candidatos, deLaNota);
   const deCadaAlojamiento: NonNullable<Decidido["deCadaAlojamiento"]> = {};
   for (const [i, c] of cribados.entries()) {
     const r = h.tabla.rows.find((x) => x.lodging === c.id);
     // A uno tuyo no lo descarta ninguna criba (16.5): lo que no cumple se dice con lo demás que no cumple.
     const tuyo = candidatos[i].ficha.tuyo;
     deCadaAlojamiento[c.id] = {
-      zona: h.zonas.find((z) => z.id === r?.zone)?.label ?? null,
+      zona:
+        h.zonas.find((z) => z.id === (h.porBases === undefined ? r?.zone : zonaDeVariasBases(h, c.id)))?.label ?? null,
       andando: c.minutos,
       aPie: c.aPie,
       puntos: c.nota.nota,
@@ -474,8 +501,9 @@ export function montarViajeHecho(h: Hecho): Viaje {
     };
   }
   const viajeros = h.viaje.travellers.adults + h.viaje.travellers.children.length;
-  const v = h.transporte;
-  const transportes: Transporte[] = v === null ? [] : [transporteDe("t1", v, viajeros)];
+  const v = h.porBases === undefined ? h.transporte : null;
+  const transportes: Transporte[] =
+    h.porBases !== undefined ? h.porBases.transportes : v === null ? [] : [transporteDe("t1", v, viajeros)];
   const alLado = v === null && h.alLado != null ? transporteDe("t-al-lado", h.alLado, viajeros) : null;
   const media: MediaDelTransporte | null =
     v === null && h.media != null
@@ -501,7 +529,64 @@ export function montarViajeHecho(h: Hecho): Viaje {
     zonasDeLaRuta: h.zonas.map((z) => ({ id: z.id, nombre: z.label })),
     calendario: conSusFrases(h.calendario ?? null, h.explica.dates),
     papeles: h.papeles,
+    ...(h.porBases === undefined ? {} : { porBases: h.porBases.porBases, reparto: h.porBases.reparto }),
   });
+}
+
+/**
+ * Lo de varias bases de una manera, de su fila de la tabla: su alojamiento en cada base, el billete de volver, el modo
+ * de cada traslado y sus partes, con las mismas cuentas que la tabla (`partesDeUnaFila`).
+ */
+function maneraDeLaFila(r: Tabla["rows"][number], h: Hecho): ManeraPorBases {
+  const pb = h.porBases!.porBases;
+  const precioDe = (id: string): number => {
+    const f = h.busqueda.finalistas.find((x) => x.alojamiento.id === id);
+    return f === undefined ? 0 : f.precioCompleto;
+  };
+  const alojamientos = pb.bases.map((b, i) => ({ base: b.id, alojamiento: r.bases?.[i]?.lodging ?? "" }));
+  return {
+    alojamientos,
+    vuelta: billetesDeLasPuntas(pb).volver,
+    traslados: modosDeLosTraslados(pb),
+    partes: partesDeUnaFila(
+      alojamientos.map((x) => ({ base: x.base, total: precioDe(x.alojamiento) })),
+      pb,
+      h.porBases!.transportes,
+      h.tabla.currency,
+    ),
+  };
+}
+
+/** Las cribas de un viaje de varias bases: cada alojamiento con las paradas de su base, como en la tabla. */
+function cribadosPorBase(
+  h: Hecho,
+  candidatos: { ficha: Ficha; mirado: EntregaDeMirar | null }[],
+  paradas: Parada[],
+): ReturnType<typeof cribar> {
+  const dv = h.porBases!;
+  const deCada = dv.porBases.bases.map((b) => ({
+    base: b.id,
+    candidatos: candidatos.filter((c) => dv.deLaBase[c.ficha.alojamiento.id] === b.id),
+  }));
+  const porBase: Record<string, Punto[]> = {};
+  for (const p of paradas) (porBase[dv.paradas[p.id] ?? ""] ??= []).push(p.punto);
+  const hechas = cribarPorBase(deCada, porBase, { gustos: h.viaje.tastes, caminos: h.caminos }).flatMap(
+    (b) => b.cribados,
+  );
+  return candidatos.map((c) => hechas.find((x) => x.id === c.ficha.alojamiento.id)!);
+}
+
+/** La zona de la ruta de un alojamiento de un viaje de varias bases: la de su base que le queda. */
+function zonaDeVariasBases(h: Hecho, id: string): string | null {
+  const f = h.busqueda.finalistas.find((x) => x.alojamiento.id === id);
+  const base = h.porBases?.deLaBase[id];
+  if (f === undefined || base === undefined) return null;
+  return (
+    zonaDe(
+      { lat: f.alojamiento.lat, lon: f.alojamiento.lon },
+      h.zonas.filter((z) => z.base === base),
+    )?.id ?? null
+  );
 }
 
 /**

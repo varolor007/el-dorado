@@ -25,6 +25,13 @@ every difference included, was computed by the house: you copy it.
   change starts from and, if it is the lodging of a way, which one), what changes (other dates, with their
   weekdays; another lodging; another zone), what it saves, and how the minutes to what they will see
   (`minutes_change`) and the score change.
+- `bases.json`, only in a trip that sleeps in several bases: the bases in their order (`bases`: each `name`, its
+  `nights` and its dates), how one goes from each base to the next (`transfers`: the day, the fastest known `mode`,
+  its `minutes` and its `cost` for the group, or `unknown`), and the two tickets, getting there to the first base and
+  getting back from the last (`getting_there`, `getting_back`: from, to, the day and the total for the group, or
+  `none`). Then each way of `ways.json` also has `bases`, one lodging per base in their order (its base, its lodging,
+  its zone, its dates, its total and what it is like), and `parts`, what its `total` is made of: lodging in each
+  base, getting there, getting back and the transfers. A part that is `unknown` is in no total. See EX11.
 - `checks.json`: what was looked at beyond the table, with its status. It may be an empty list.
 - `budget.json`: the whole budget of each way, worked out by the house (`ways`: its total with what is known, how
   many things are not known, what is in another currency, and part by part), and the meals apart, per person and

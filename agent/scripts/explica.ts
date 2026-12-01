@@ -36,6 +36,32 @@ export type ManeraParaExplicar = {
   versus_cheapest: { costs_more: number | string; minutes_less: number | string; score_higher: number | string };
   lever?: string;
   chosen_because?: string;
+  /**
+   * Solo en un viaje de varias bases (15.6): su alojamiento en cada base, en su orden, con lo que se sabe de él; y de
+   * qué se compone su total. `lodging` y lo de arriba son entonces los de la primera base.
+   */
+  bases?: {
+    base_name: string;
+    lodging_label: string;
+    zone_name: string;
+    check_in: string;
+    check_out: string;
+    nights: number;
+    lodging_total: number;
+    score: number | string;
+    minutes_to_sights: number | string;
+    cancellable: boolean | string;
+    is_like: Record<string, { level: string; what: string }>;
+    good: string;
+    bad: string;
+    warnings: string[];
+  }[];
+  parts?: {
+    lodging: { base_name: string; total: number }[];
+    getting_there: number | string;
+    getting_back: number | string;
+    transfers: number | string;
+  };
 };
 
 export type PalancaParaExplicar = {
@@ -93,7 +119,24 @@ export type FechasParaExplicar = {
   windows: VentanaParaExplicar[];
 };
 
+/** Lo de varias bases que el que explica cuenta: las bases, cómo se va de una a otra y los dos billetes (15.6). */
+export type BasesParaExplicar = {
+  bases: { name: string; nights: number; check_in: string; check_out: string }[];
+  transfers: {
+    from: string;
+    to: string;
+    date: string;
+    mode: string;
+    minutes: number | string;
+    cost: number | string;
+  }[];
+  getting_there: { from: string; to: string; date: string; total: number } | "none";
+  getting_back: { from: string; to: string; date: string; total: number } | "none";
+};
+
 export type ParaExplicar = {
+  /** Solo en un viaje de varias bases. */
+  by_bases?: BasesParaExplicar;
   /**
    * `on_foot`: si el viaje se anda desde donde se duerme. Si no, los minutos son en coche o en transporte.
    * `score_out_of`: sobre cuánto va la nota de la casa, para que pueda decirla como lo que es y no como la de los
@@ -168,6 +211,43 @@ function comoEs(mirado: EntregaDeMirar | null): ManeraParaExplicar["is_like"] {
   return salida;
 }
 
+/** Lo de varias bases de una manera, para el que explica: cada base con su alojamiento, y las partes del total. */
+function deVariasBases(
+  r: FilaDelCruce,
+  mirados: Record<string, EntregaDeMirar | null>,
+  zonas: ZonaResuelta[],
+  tabla: Tabla,
+): Pick<ManeraParaExplicar, "bases" | "parts"> {
+  const nombreDe = (id: string): string => tabla.by_bases?.bases.find((b) => b.id === id)?.name ?? id;
+  return {
+    bases: r.bases!.map((b) => {
+      const mirado = mirados[b.lodging] ?? null;
+      return {
+        base_name: b.base_name,
+        lodging_label: b.lodging_label,
+        zone_name: zonas.find((z) => z.id === b.zone)?.label ?? SIN_SABER,
+        check_in: b.check_in,
+        check_out: b.check_out,
+        nights: b.nights,
+        lodging_total: b.lodging_total,
+        score: b.score,
+        minutes_to_sights: b.minutes_to_sights,
+        cancellable: b.cancellable,
+        is_like: comoEs(mirado),
+        good: mirado?.summary_good ?? SIN_SABER,
+        bad: mirado?.summary_bad ?? SIN_SABER,
+        warnings: (mirado?.warnings ?? []).map((a) => a.what),
+      };
+    }),
+    parts: {
+      lodging: r.parts!.lodging.map((x) => ({ base_name: nombreDe(x.base), total: x.total })),
+      getting_there: r.parts!.getting_there,
+      getting_back: r.parts!.getting_back,
+      transfers: r.parts!.transfers,
+    },
+  };
+}
+
 /** Lo que se le da al que explica, a partir de la tabla, de lo que cerró el que cruza y de las fichas de cómo es. */
 export function paraExplicar(
   tabla: Tabla,
@@ -206,6 +286,7 @@ export function paraExplicar(
         minutes_less: barata === null ? SIN_SABER : resta(barata.minutes_to_sights, r.minutes_to_sights),
         score_higher: barata === null ? SIN_SABER : resta(r.score, barata.score),
       },
+      ...(r.bases === undefined || r.parts === undefined ? {} : deVariasBases(r, mirados, zonas, tabla)),
     };
   };
 
@@ -253,9 +334,37 @@ export function paraExplicar(
   });
 
   const noches = diasDe(fechas.entrada, fechas.salida).nights;
+  const pb = tabla.by_bases;
+  const nombreDe = (id: string): string => pb?.bases.find((b) => b.id === id)?.name ?? id;
+  const billete = (x: NonNullable<typeof pb>["getting_there"]): BasesParaExplicar["getting_there"] =>
+    x === null ? "none" : { from: x.from, to: x.to, date: x.date, total: x.total };
+  const porBases: Pick<ParaExplicar, "by_bases"> =
+    pb === undefined
+      ? {}
+      : {
+          by_bases: {
+            bases: pb.bases.map((b) => ({
+              name: b.name,
+              nights: b.nights,
+              check_in: b.check_in,
+              check_out: b.check_out,
+            })),
+            transfers: pb.transfers.map((t) => ({
+              from: nombreDe(t.from),
+              to: nombreDe(t.to),
+              date: t.date,
+              mode: t.mode,
+              minutes: t.minutes,
+              cost: t.cost,
+            })),
+            getting_there: billete(pb.getting_there),
+            getting_back: billete(pb.getting_back),
+          },
+        };
   // Una tabla de antes de que dijera si el viaje se anda es de un viaje que se andaba: no había otros.
   const aPie = tabla.on_foot ?? true;
   return {
+    ...porBases,
     ways: { currency: tabla.currency, nights: noches, on_foot: aPie, score_out_of: NOTA_SOBRE, ways },
     levers,
     checks: cruce.checks,

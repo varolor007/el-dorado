@@ -212,7 +212,10 @@ export type Casado =
       origen: string;
       destino: string;
       sale: string;
-      vuelve: string;
+      /** El día y la hora de la vuelta; null en un vuelo de ida a una punta de un viaje de varias bases (15.6). */
+      vuelve: string | null;
+      /** En un viaje de varias bases, la punta con la que casa: llegar, volver o las dos con una ida y vuelta. */
+      punta?: "llegar" | "volver" | "both";
       aerolinea: string | null;
       numero: string | null;
       precio: number;
@@ -263,5 +266,74 @@ export function casaConElViaje(e: EntregaDeLaCaptura, v: ElViaje): Casado {
     moneda: v.moneda.toUpperCase(),
     escalasIda: e.outbound.stops === NO ? null : e.outbound.stops,
     escalasVuelta: vuelve === null || vuelve.stops === NO ? null : vuelve.stops,
+  };
+}
+
+/** Una punta de un viaje de varias bases: su día, de dónde se sale y a dónde se llega (15.6). */
+export type PuntaDelViaje = { fecha: string; salida: SitioDelViaje[]; llegada: SitioDelViaje[] };
+
+/**
+ * Si un vuelo leído casa con un viaje de varias bases (15.6): con una de sus dos puntas, y no con la ida y vuelta del
+ * viaje. Un vuelo de ida, el día de llegar, de donde sales a un aeropuerto de cerca de la primera base, casa con
+ * llegar; el último día, de uno de cerca de la última base a donde sales, con volver. Una ida y vuelta casa solo si su
+ * ida es la de llegar y su vuelta la de volver. Lo demás, con sus claves, como en un viaje de una base.
+ */
+export function casaConUnaPunta(
+  e: EntregaDeLaCaptura,
+  v: { llegar: PuntaDelViaje; volver: PuntaDelViaje; moneda: string; paraCuantos: number | null },
+): Casado {
+  if (!e.is_flight) return { casa: false, porQue: ["not_a_flight"] };
+  const porQue: NoCasa[] = [];
+  const p = e.price;
+  if (p.amount === NO) porQue.push("no_price");
+  if (p.currency === NO) porQue.push("no_currency");
+  else if (p.currency !== v.moneda.toUpperCase()) porQue.push("other_currency");
+  const pasajeros = p.for_travellers !== NO ? p.for_travellers : v.paraCuantos;
+  if (pasajeros === null) porQue.push("price_for_unknown");
+  const vuelve = e.return === "none" || e.return === NO ? null : e.return;
+  const casaCon = (t: Tramo, x: PuntaDelViaje): "si" | "fecha" | "sitio" => {
+    if (diaDe(t, x.fecha) !== x.fecha) return "fecha";
+    return esDe(t.from, x.salida) && esDe(t.to, x.llegada) ? "si" : "sitio";
+  };
+  let punta: "llegar" | "volver" | "both" | null = null;
+  let tramoDeLlegada: PuntaDelViaje = v.llegar;
+  if (vuelve !== null) {
+    const ida = casaCon(e.outbound, v.llegar);
+    const vuelta = casaCon(vuelve, v.volver);
+    if (ida === "si" && vuelta === "si") punta = "both";
+    else porQue.push(ida === "fecha" || vuelta === "fecha" ? "other_dates" : "other_places");
+  } else if (e.return === NO) porQue.push("no_date");
+  else {
+    const conLlegar = casaCon(e.outbound, v.llegar);
+    const conVolver = casaCon(e.outbound, v.volver);
+    if (conLlegar === "si") punta = "llegar";
+    else if (conVolver === "si") {
+      punta = "volver";
+      tramoDeLlegada = v.volver;
+    } else if (diaDe(e.outbound, v.llegar.fecha) === null && diaDe(e.outbound, v.volver.fecha) === null)
+      porQue.push("no_date");
+    else porQue.push(conLlegar === "fecha" && conVolver === "fecha" ? "other_dates" : "other_places");
+  }
+  if (porQue.length > 0 || punta === null || pasajeros === null || p.amount === NO)
+    return { casa: false, porQue: porQue.length > 0 ? porQue : ["no_date"] };
+  const codigo = (l: Lugar, sitios: SitioDelViaje[]): string =>
+    l.code !== NO
+      ? l.code
+      : (sitios.find((s) => l.name !== NO && ` ${normal(l.name)} `.includes(` ${normal(s.nombre)} `))?.codigo ?? "");
+  const hora = (h: O<string>): string => (h === NO ? "" : `T${h}`);
+  return {
+    casa: true,
+    origen: codigo(e.outbound.from, tramoDeLlegada.salida),
+    destino: codigo(e.outbound.to, tramoDeLlegada.llegada),
+    sale: `${tramoDeLlegada.fecha}${hora(e.outbound.departs)}`,
+    vuelve: vuelve === null ? null : `${v.volver.fecha}${hora(vuelve.departs)}`,
+    aerolinea: e.outbound.airline === NO ? null : e.outbound.airline,
+    numero: e.outbound.flight_number === NO ? null : e.outbound.flight_number,
+    precio: p.amount,
+    pasajeros,
+    moneda: v.moneda.toUpperCase(),
+    escalasIda: e.outbound.stops === NO ? null : e.outbound.stops,
+    escalasVuelta: vuelve === null || vuelve.stops === NO ? null : vuelve.stops,
+    punta,
   };
 }

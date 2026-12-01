@@ -32,6 +32,8 @@ import { CAPTURA } from "../data/tuyo.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import {
   casaConElViaje,
+  casaConUnaPunta,
+  type PuntaDelViaje,
   puertaCaptura,
   type EntregaDeLaCaptura,
   type NoCasa,
@@ -45,6 +47,7 @@ import { tipoDeImagen } from "../tools/fotos.ts";
 import type { Vuelo } from "../tools/fuentes/tipos.ts";
 import { ordenDeApertura, recogerAsiento, type Lanzador, type Tope } from "./asiento.ts";
 import { adelanteDe, darElAdelante } from "./casa.ts";
+import { llegarYVolverDe } from "./llegar_y_volver.ts";
 import { lanzarConOtraLlamada, volverAMontar } from "./llamadas.ts";
 import { guardarJson, leerVersion, type ViajeEnLaMesa } from "./mesa.ts";
 import { montarPuesto, puestosDe, type Pieza, type Puesto } from "./puesto.ts";
@@ -320,6 +323,36 @@ function sitiosDelViaje(run: string, entendido: Entendido): { salida: SitioDelVi
 }
 
 /**
+ * Las dos puntas de un viaje de varias bases, para casar tu vuelo (15.6): llegar, de donde sales a los aeropuertos de
+ * cerca de la primera base, el día que llegas; y volver, de los de cerca de la última a donde sales, el último día.
+ * Los sitios, los que miró llegar y volver, y los nombres de las bases.
+ */
+function puntasDelViaje(
+  run: string,
+  entendido: Entendido,
+  pb: NonNullable<Viaje["porBases"]>,
+): { llegar: PuntaDelViaje; volver: PuntaDelViaje } {
+  const lyv = llegarYVolverDe(run)?.busqueda ?? null;
+  const de = (l: { codigo: string; nombre: string }): SitioDelViaje => ({ codigo: l.codigo, nombre: l.nombre });
+  const origen: SitioDelViaje[] =
+    entendido.origin === null ? [] : [{ codigo: entendido.origin.airport ?? "", nombre: entendido.origin.name }];
+  const primera = pb.bases[0];
+  const ultima = pb.bases[pb.bases.length - 1];
+  return {
+    llegar: {
+      fecha: pb.llegar.fecha,
+      salida: [...(lyv?.llegar.de ?? []).map(de), ...origen],
+      llegada: [...(lyv?.llegar.a ?? []).map(de), { codigo: "", nombre: primera.nombre }],
+    },
+    volver: {
+      fecha: pb.volver.fecha,
+      salida: [...(lyv?.volver.de ?? []).map(de), { codigo: "", nombre: ultima.nombre }],
+      llegada: [...(lyv?.volver.a ?? []).map(de), ...origen],
+    },
+  };
+}
+
+/**
  * Por qué una captura que casa no entró en tu viaje, por claves: el viaje cambió mientras se leía (`trip_changed`), o
  * rehacer no pudo (sus claves, de `FalloAlRehacer`), o la casa se rompió al meterla (`house`). La frase, en la web.
  */
@@ -368,14 +401,23 @@ export function loQuePideLaCaptura(
   const viaje = leida.viaje as Viaje;
   const run = join(v.carpeta, "runs", String(version.run));
   const sitios = sitiosDelViaje(run, entendido);
-  const c = casaConElViaje(entrega, {
-    ida: entendido.dates.check_in,
-    vuelta: entendido.dates.check_out,
-    moneda: entendido.currency,
-    salida: sitios.salida,
-    llegada: sitios.llegada,
-    paraCuantos: pedida.paraCuantos,
-  });
+  // Con varias bases (15.6), tu vuelo casa con una de las dos puntas: llegar a la primera base o volver de la última.
+  const pb = viaje.porBases;
+  const c =
+    pb !== undefined && pb.bases.length > 1
+      ? casaConUnaPunta(entrega, {
+          ...puntasDelViaje(run, entendido, pb),
+          moneda: entendido.currency,
+          paraCuantos: pedida.paraCuantos,
+        })
+      : casaConElViaje(entrega, {
+          ida: entendido.dates.check_in,
+          vuelta: entendido.dates.check_out,
+          moneda: entendido.currency,
+          salida: sitios.salida,
+          llegada: sitios.llegada,
+          paraCuantos: pedida.paraCuantos,
+        });
   if (!c.casa) return { decidido: { casa: false, porQue: c.porQue }, pedido: null };
   const vuelo: Vuelo = {
     fuente: "yours",

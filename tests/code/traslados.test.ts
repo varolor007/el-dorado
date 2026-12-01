@@ -270,9 +270,8 @@ test("si un traslado no cabe en medio día, la ruta vuelve con los tiempos medid
     assert.equal(guardado.puesto, "ruta-v2");
     assert.equal(Object.keys(guardado.medidos).length, 3);
     assert.equal(leerJson(join(run, "ruta-v2.puertas.json")).verde, true);
-    // Y la parada de varias bases sigue donde estaba, hasta el 15.6.
-    assert.equal(estado.parado?.paso, "la ruta");
-    assert.match(estado.parado!.rojos[0].que, /pide 2 bases/);
+    // Y ya no se para tras la ruta (15.6): sigue por los pasos de varias bases.
+    assert.notEqual(estado.parado?.en, "route");
     // Los traslados de la ruta aceptada, para el 15.6, con lo medido.
     const ruta = leerJson(join(run, "ruta.json")) as never;
     const deLaRuta = trasladosDeLaRuta(run, ruta, ENTENDIDO_DE_BASES.dates.check_in);
