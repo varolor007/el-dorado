@@ -3274,6 +3274,31 @@ select.toque {
 .chat__pulsado {
   color: var(--bien);
 }
+/* El sitio de un motor suelto, por el nombre que dio El Dorado: los que salen, y eliges uno. */
+.chat__sitio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.chat__sitios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chat__sitioDe {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  border-radius: 10px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chat__sitioDe[aria-pressed="true"] .suave {
+  color: inherit;
+  opacity: 0.75;
+}
 /* Lo que va a hacer tu botón, campo a campo, y tus palabras como tu cita. */
 .chat__pedido {
   display: flex;

@@ -8,9 +8,15 @@
 //   lo que costó de media un mensaje tuyo (`{ usd, from }`, `usd` null si aún no se sabe) y `alive` los botones tuyos
 //   que aún se pueden pulsar.
 // - `POST /chat/botones/<id>` con `{ ceiling }`: pulsa tu botón. 202 con `{ key, response }`, o un error con su clave.
+//   Con lo que es tuyo decir: para cuántos es el precio de tu vuelo (`price_for`) o, de un motor suelto que el
+//   conductor pidió con el nombre de un sitio, el sitio que eliges con ese nombre (`place`).
 
 import { ACCIONES, MOTORES } from "../../../agent/data/acciones.ts";
 import { CHAT, PANTALLAS_DEL_CHAT } from "../../../agent/data/chat.ts";
+import { CLASES_DE_DESTINO } from "../../../agent/scripts/formas.ts";
+import { sitioDe } from "./empezar.ts";
+import type { Lugar } from "./lugares.ts";
+import { lugarDe, type LugarDeLaConsulta } from "./motores.ts";
 
 /**
  * Las claves de las pantallas, en un solo sitio: es lo que la web le dice al conductor de lo que tienes delante
@@ -452,3 +458,47 @@ export function esperaTuBoton(
       comoEstaElBoton(a.button, ahora, h?.alive ?? null, a.button !== null && pulsados.has(a.button.id)) === "vale",
   );
 }
+
+// ---------- el sitio de un motor suelto, por su nombre (arreglo del bloque 17)
+
+/** Lo que mandas con tu botón, además del techo: para cuántos es el precio de tu vuelo, o el sitio que eliges. */
+export type LoTuyoAlPulsar = { price_for?: number | null; place?: LugarDeLaConsulta };
+
+/**
+ * El nombre del sitio que dio el conductor para un motor suelto, como lo enseña el botón: la web lo busca en el
+ * buscador de lugares y tú eliges el sitio; null si el botón no lo lleva (con un viaje detrás, el sitio es el suyo).
+ */
+export function nombreDelSitio(b: Pick<BotonDelChat, "asked"> | null): string | null {
+  const l = b?.asked.find((x) => x.field === "place_name");
+  return l !== undefined && typeof l.value === "string" && l.value.trim() !== "" ? l.value.trim().slice(0, 80) : null;
+}
+
+/** Cuántos sitios se ofrecen, como mucho, de los que salen con ese nombre. */
+export const SITIOS_QUE_SE_OFRECEN = 5;
+
+const enElMapa = (x: unknown, tope: number): x is number =>
+  typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= tope;
+
+/**
+ * Los sitios que devuelve el buscador con ese nombre, comprobados, que valen para esa acción: dónde dormir, solo un
+ * sitio con su país (la casa lo pide). En el orden del buscador.
+ */
+export function sitiosQueValen(clave: string, crudo: unknown): Lugar[] {
+  if (!Array.isArray(crudo)) return [];
+  const valen = crudo.filter(
+    (l): l is Lugar =>
+      objeto(l) &&
+      texto(l.nombre) &&
+      l.nombre.trim() !== "" &&
+      texto(l.donde) &&
+      (l.pais === null || (texto(l.pais) && /^[A-Z]{2}$/.test(l.pais))) &&
+      (CLASES_DE_DESTINO as readonly unknown[]).includes(l.clase) &&
+      enElMapa(l.lat, 90) &&
+      enElMapa(l.lon, 180) &&
+      (l.caja === null || (Array.isArray(l.caja) && l.caja.length === 4 && l.caja.every((v) => enElMapa(v, 180)))),
+  );
+  return valen.filter((l) => clave !== "search_lodging" || l.pais !== null).slice(0, SITIOS_QUE_SE_OFRECEN);
+}
+
+/** El sitio que eliges, como lo guarda la casa con tu consulta: lo mismo que manda la pantalla del motor. */
+export const sitioParaLaCasa = (l: Lugar): LugarDeLaConsulta => lugarDe(sitioDe(l));

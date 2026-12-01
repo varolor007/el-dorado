@@ -5,12 +5,18 @@
 // hacerlas es `agent/launcher/acciones.ts`, que lee esta lista.
 //
 // Con forma de motor (el PM, 30-nov): cada acción pide lo mínimo que necesita, y no exige un viaje entero si no le
-// hace falta. Abajo van los tres motores que se pueden usar sueltos, con lo mínimo que pide cada uno: los requisitos
-// (hecho), el alojamiento y las actividades (declarados, por construir). Los vuelos no son un motor (3.7). Lo común a
-// los tres, con su receta, en `agent/launcher/motor.ts`.
+// hace falta. Abajo van los tres motores que se pueden usar sueltos, con lo mínimo que pide cada uno, los tres hechos:
+// los requisitos, el alojamiento y las actividades. Los vuelos no son un motor (3.7). Lo común a los tres, con su
+// receta, en `agent/launcher/motor.ts`.
+//
+// El sitio de un motor suelto (arreglo del bloque 17): el conductor no lo pone nunca, ni sus coordenadas ni su caja,
+// porque no sale a internet y lo sacaría de memoria. Da solo su nombre, con las palabras del viajero (`place_name`); el
+// sitio de verdad lo encuentra el buscador de lugares de la web con ese nombre, y lo confirma el viajero con su botón,
+// donde puede elegir otro de los que salgan. Con un viaje detrás, el sitio sale de ese viaje.
 //
 // Sin nada de Node: la web y el conductor la pueden leer igual.
 
+import { TOQUES_DE_BUSCAR } from "./buscar.ts";
 import type { EstadoDelViaje } from "./viaje.ts";
 
 /** La forma de un campo de lo que pide una acción. `any` es un campo que solo mira el código que hace la acción. */
@@ -26,6 +32,13 @@ export type Campo = {
   nulo?: true;
   /** Qué es, en una línea, en inglés. */
   que: string;
+  /**
+   * Si lo pone solo la web, con el viajero delante (el sitio del mapa de un motor suelto): el conductor no lo ve ni lo
+   * pone, y la casa se lo quita.
+   */
+  web?: true;
+  /** Si es una lista cerrada: cada valor, uno de estos (sin mayúsculas ni espacios de más). */
+  lista?: readonly string[];
 };
 
 /**
@@ -147,6 +160,21 @@ const LUGAR: Campo = {
   nulo: true,
   que: "The place picked on the map: { name, country, kind, centre, box }; given by the web",
 };
+
+/**
+ * El nombre del sitio de un motor suelto, como lo pide el conductor: solo su nombre, con las palabras del viajero. El
+ * sitio lo encuentra la web con él, y lo confirma el viajero con su botón (`place`).
+ */
+const NOMBRE_DEL_SITIO: Campo = {
+  campo: "place_name",
+  forma: "text",
+  obligatorio: false,
+  nulo: true,
+  que: "The place by its name only, in the traveller's words; never coordinates: the website finds it, they confirm",
+};
+
+/** Lo más largo que puede ser el nombre de un sitio que pide el conductor: lo mismo que mira el buscador. */
+export const LETRAS_DEL_NOMBRE_DEL_SITIO = 80;
 
 const DE_UN_VIAJE: readonly Comprobacion[] = ["owner", "trip_state", "nothing_running"];
 /** Y si gasta: con qué pensar, su techo y el botón del viajero. */
@@ -838,6 +866,7 @@ export const ACCIONES: readonly Accion[] = [
       },
       { campo: "countries", forma: "list", de: "country", obligatorio: true, que: "The countries, two letters" },
       { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }, as YYYY-MM-DD" },
+      NOMBRE_DEL_SITIO,
       LUGAR,
       TECHO,
     ],
@@ -854,7 +883,7 @@ export const ACCIONES: readonly Accion[] = [
   // ---------- las consultas sueltas de todos los motores (17.1)
   {
     clave: "list_checks",
-    que: "The traveller's checks made with an engine on its own (the papers), newest first, and what one costs",
+    que: "Checks made with each engine on its own (papers, where to sleep, what to see), newest first, and their cost",
     necesita: "account",
     pide: [],
     comprueba: [],
@@ -1049,17 +1078,19 @@ export const ACCIONES: readonly Accion[] = [
     estado: "built",
     ruta: "POST /viajes/<id>/sitios/quitar",
   },
-  // Los dos motores por construir, cada uno con su acción suelta.
+  // ---------- el motor del alojamiento, suelto (17.3)
   {
     clave: "search_lodging",
-    que: "Search lodging somewhere for some dates and some people, with their tastes, without a whole trip",
+    que: "Search lodging for some dates and people, with their tastes, without a trip; the place by its name only",
     necesita: "account",
     pide: [
+      NOMBRE_DEL_SITIO,
       {
         campo: "where",
         forma: "object",
-        obligatorio: true,
-        que: "{ name, country (two letters), centre: { lat, lon }, radius_m } for a point, or with box for an area",
+        obligatorio: false,
+        web: true,
+        que: "{ name, country, centre, radius_m, box }: made by the web from the place the traveller picked",
       },
       { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }, as YYYY-MM-DD" },
       {
@@ -1106,7 +1137,7 @@ export const ACCIONES: readonly Accion[] = [
   // ---------- el motor de las actividades, suelto (17.4)
   {
     clave: "find_activities",
-    que: "What to see somewhere on some dates, without a whole trip: the sights worth it, their tickets, the days",
+    que: "What to see on some dates, without a whole trip; the place from one of their trips or by its name only",
     necesita: "account",
     pide: [
       { campo: "dates", forma: "object", obligatorio: true, que: "{ check_in, check_out }, as YYYY-MM-DD" },
@@ -1121,7 +1152,8 @@ export const ACCIONES: readonly Accion[] = [
         forma: "list",
         de: "text",
         obligatorio: true,
-        que: "What the traveller looks for, in their words; may be empty",
+        lista: [...TOQUES_DE_BUSCAR.en, ...TOQUES_DE_BUSCAR.es],
+        que: "What the traveller looks for: only values of its list, in English or Spanish; may be empty",
       },
       { campo: "pace", forma: "text", obligatorio: true, que: "calm, normal or full" },
       { campo: "language", forma: "text", obligatorio: true, que: "The traveller's language, two letters" },
@@ -1131,8 +1163,9 @@ export const ACCIONES: readonly Accion[] = [
         forma: "text",
         obligatorio: false,
         nulo: true,
-        que: "The id of one of the traveller's trips: the place is its destination, taken by the house",
+        que: "The id of one of their trips: the place is its destination, taken by the house; not with place_name",
       },
+      NOMBRE_DEL_SITIO,
       LUGAR,
       TECHO,
     ],
@@ -1330,6 +1363,6 @@ export function resumenDeLoPedido(
       for (const [k, x] of Object.entries(v as Record<string, unknown>)) pon(`${campo}.${k}`, x, hondo + 1, false);
   };
   for (const c of a.pide)
-    if (!CAMPOS_DEL_VIAJERO.includes(c.campo)) pon(c.campo, pedido[c.campo], 0, a.cita === c.campo);
+    if (!CAMPOS_DEL_VIAJERO.includes(c.campo) && c.web !== true) pon(c.campo, pedido[c.campo], 0, a.cita === c.campo);
   return lineas;
 }

@@ -532,18 +532,20 @@ test("pedida por el conductor, espera el botón del viajero, que dice lo pedido;
   await conCasa(async ({ puerta, mesa, lanzador, quien, sesion }) => {
     const ana = await sesion(CORREO);
     const yo = quien(ana);
+    // El conductor da el sitio por su nombre; sus coordenadas, si las pone, se las quita la casa (arreglo del 17).
     const h = (await puerta.acciones.hacer("search_lodging", yo, {
-      pedido: { ...COMO_EL_VIAJE, place: LUGAR, ceiling: 100 },
+      pedido: { ...COMO_EL_VIAJE, place_name: "Villa Inventada", place: LUGAR, ceiling: 100 },
     })) as Extract<Hecho, { por: "your_button" }>;
     assert.equal(h.por, "your_button");
     assert.equal(lanzador.ordenes.length, 0, "nada se lanza sin tu botón");
     assert.equal(existsSync(join(mesa, "consultas")), false, "ni se busca");
     const campos = h.espera.asked.map((l) => l.field);
-    assert.ok(campos.includes("where.name") && campos.includes("dates.check_in") && campos.includes("who.adults"));
-    assert.ok(!campos.some((c) => c.startsWith("place") || c === "ceiling"));
+    assert.ok(campos.includes("place_name") && campos.includes("dates.check_in") && campos.includes("who.adults"));
+    assert.ok(!campos.some((c) => c.startsWith("where") || c.startsWith("place.") || c === "ceiling"));
     assert.equal(h.espera.impact.spends, true);
     assert.deepEqual((h.espera.impact as any).looks.at_most, FINALISTAS);
-    const hecho = (await puerta.acciones.pulsar(yo, h.espera.button, { techo: null })) as Extract<
+    // Con el sitio que eligió el viajero en la web con ese nombre.
+    const hecho = (await puerta.acciones.pulsar(yo, h.espera.button, { techo: null, lugar: LUGAR })) as Extract<
       Hecho,
       { hecho: true }
     >;
