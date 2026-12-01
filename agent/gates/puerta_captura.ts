@@ -321,10 +321,15 @@ export function casaConUnaPunta(
       ? l.code
       : (sitios.find((s) => l.name !== NO && ` ${normal(l.name)} `.includes(` ${normal(s.nombre)} `))?.codigo ?? "");
   const hora = (h: O<string>): string => (h === NO ? "" : `T${h}`);
+  const origen = codigo(e.outbound.from, tramoDeLlegada.salida);
+  const destino = codigo(e.outbound.to, tramoDeLlegada.llegada);
+  // Un billete sin aeropuerto no se puede volver a mirar al cerrar (15.7): si casa por un nombre que no lleva código
+  // (el de una base, o el de donde sales sin aeropuerto dicho) y la casa no sabe ninguno, no entra.
+  if (origen.trim() === "" || destino.trim() === "") return { casa: false, porQue: ["other_places"] };
   return {
     casa: true,
-    origen: codigo(e.outbound.from, tramoDeLlegada.salida),
-    destino: codigo(e.outbound.to, tramoDeLlegada.llegada),
+    origen,
+    destino,
     sale: `${tramoDeLlegada.fecha}${hora(e.outbound.departs)}`,
     vuelve: vuelve === null ? null : `${v.volver.fecha}${hora(vuelve.departs)}`,
     aerolinea: e.outbound.airline === NO ? null : e.outbound.airline,

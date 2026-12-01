@@ -20,6 +20,7 @@ import { esUnCambioDeRuta, esUnSitioTuyo } from "../scripts/ruta_y_sitios.ts";
 import { ESCUCHADO, type Escuchado } from "./escuchar.ts";
 import { apuntar, guardarJson, nuevoRun, quedarseComoSuVersion, ultimoRun, type ViajeEnLaMesa } from "./mesa.ts";
 import { turnoDeLosPapeles } from "./papeles.ts";
+import { llegarYVolverDe } from "./llegar_y_volver.ts";
 import { porDondeVa } from "./pasos.ts";
 import { puestosDe } from "./puesto.ts";
 
@@ -117,14 +118,16 @@ function heredar(
     if (pieza === "transport") {
       const vuelo = pedidoDelTransporte(antes)?.flight;
       const dia = (x: string | null | undefined): string => (x ?? "").slice(0, 10);
-      if (
-        vuelo === undefined ||
-        vuelo.moneda !== entendido.currency ||
-        dia(vuelo.sale) !== entendido.dates.check_in ||
-        dia(vuelo.vuelve) !== entendido.dates.check_out
-      )
-        continue;
-      heredado.transport = antes;
+      if (vuelo === undefined || vuelo.moneda !== entendido.currency) continue;
+      const { check_in: llega, check_out: vuelve } = entendido.dates;
+      // Con varias bases (15.7), tu vuelo puede ser de ida, a una de las dos puntas: llegar el primer día o volver el
+      // último. Se hereda si su día es el de una de ellas; si casa con la punta de la ruta nueva lo mira el run que lo
+      // pone (`conTuVuelo`), y si no casa, lo dice.
+      const deIda = vuelo.vuelve === null && llegarYVolverDe(desde) !== null;
+      const enSusDias = deIda
+        ? dia(vuelo.sale) === llega || dia(vuelo.sale) === vuelve
+        : dia(vuelo.sale) === llega && dia(vuelo.vuelve) === vuelve;
+      if (enSusDias) heredado.transport = antes;
       continue;
     }
     if (pieza === "own") {
