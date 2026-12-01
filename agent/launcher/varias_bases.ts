@@ -25,7 +25,17 @@ import { basesDeLaRuta } from "../scripts/bases.ts";
 import type { EntregaDeMoverse } from "../scripts/capa_moverse.ts";
 import type { Entendido, EntregaDeMirar, EntregaDeSitios, Ruta, Tabla } from "../scripts/formas.ts";
 import { transporteDe, type DeVariasBases } from "../scripts/monta_viaje.ts";
-import { conLlegarYVolver, ID_DE_IDA_Y_VUELTA, ID_DE_LLEGAR, ID_DE_VOLVER } from "../scripts/llegar_y_volver.ts";
+import {
+  conLlegarYVolver,
+  ID_DE_IDA_Y_VUELTA,
+  ID_DE_LLEGAR,
+  ID_DE_VOLVER,
+  mediaParaTodos,
+  type CualPunta,
+  type LlegarYVolver,
+} from "../scripts/llegar_y_volver.ts";
+import type { LugarDeVuelo } from "../scripts/transporte.ts";
+import type { Vuelo } from "../tools/fuentes/tipos.ts";
 import { pedidoDelTransporte } from "../scripts/otro_transporte.ts";
 import { montarTablaPorBases } from "../scripts/tabla_por_bases.ts";
 import { conLosFerris, elMasRapido } from "../scripts/traslados.ts";
@@ -150,43 +160,79 @@ function copiarDeLaDeAntes(run: string, nombre: string, clases: readonly string[
 
 /**
  * Si este run rehace el viaje por tu vuelo (una captura que casó con una punta, 16.5 y 15.6), tu vuelo va en su punta:
- * de ida, en llegar o en volver; de ida y vuelta, en las dos. Lo de la otra punta sigue, salvo una ida y vuelta, que
- * se cambia entera. Las palancas de llegar y volver se contaron con los billetes de antes: no valen, y se dice. Se
- * pone una vez por run (`tuVueloEn`), con los billetes que haya: los buscados o los copiados de la versión de antes.
+ * de ida, en llegar o en volver; de ida y vuelta, en las dos. Lo de la otra punta sigue; si era una ida y vuelta, que
+ * no sirve con tu ida, va con la ida que se vio para esa punta y, si no se vio ninguna, sin billete, con su media de
+ * alrededor como cuenta (3.7), y se dice (15.7). Las palancas de llegar y volver se contaron con los billetes de antes:
+ * no valen, y se dice. Se pone una vez por run (`tuVueloEn`), con los billetes que haya: los buscados o los copiados
+ * de la versión de antes. Tu vuelo de una versión de antes (lo heredado) entra solo si casa con la punta de la ruta de
+ * ahora, como una captura (`casaConUnaPunta`): de donde sales a un aeropuerto de cerca de su base, o al revés. Si no
+ * casa, no entra, y se dice.
  */
-function conTuVuelo(run: string, viaje: Entendido): string[] {
+export function conTuVuelo(run: string, viaje: Entendido): string[] {
   const vuelo = pedidoDelTransporte(loPedidoDe(run, "transport"))?.flight ?? null;
   const lyv = llegarYVolverDe(run);
   if (vuelo === null || lyv === null || lyv.tuVueloEn === basename(run)) return [];
   const pb = lyv.porBases;
-  const dia = vuelo.sale.slice(0, 10);
+  const dia = (x: string | null): string => (x ?? "").slice(0, 10);
   const punta =
-    vuelo.vuelve !== null ? "both" : dia === pb.llegar.fecha ? "llegar" : dia === pb.volver.fecha ? "volver" : null;
+    vuelo.vuelve !== null
+      ? dia(vuelo.sale) === pb.llegar.fecha && dia(vuelo.vuelve) === pb.volver.fecha
+        ? "both"
+        : null
+      : dia(vuelo.sale) === pb.llegar.fecha
+        ? "llegar"
+        : dia(vuelo.sale) === pb.volver.fecha
+          ? "volver"
+          : null;
   if (punta === null || vuelo.moneda !== viaje.currency.toUpperCase())
     return ["tu vuelo no es de ninguna de las dos puntas del viaje, en su moneda: no entra"];
+  const b = lyv.busqueda;
+  if (b === null || !casaConSuPunta(vuelo, punta, b, viaje))
+    return ["tu vuelo no casa con la punta de la ruta de ahora (sus aeropuertos no son los de su base): no entra"];
   const viajeros = viaje.travellers.adults + viaje.travellers.children.length;
   const id = punta === "both" ? ID_DE_IDA_Y_VUELTA : punta === "llegar" ? ID_DE_LLEGAR : ID_DE_VOLVER;
   const tuyo = transporteDe(id, vuelo, viajeros);
   const antes = lyv.billetes;
   const deIdaYVuelta = antes?.como === "round_trip";
   const otros = (antes?.transportes ?? []).filter((t) => t.id !== id && !(deIdaYVuelta || punta === "both"));
-  const llegar = punta === "volver" ? (deIdaYVuelta ? [] : (antes?.llegar ?? [])) : [id];
-  const volver = punta === "llegar" ? (deIdaYVuelta ? [] : (antes?.volver ?? [])) : [id];
-  const billetes = {
-    transportes: [...otros.filter((t) => llegar.includes(t.id) || volver.includes(t.id)), tuyo],
-    llegar,
-    volver,
-    como: punta === "both" ? ("round_trip" as const) : ("one_ways" as const),
-    media: {
-      llegar: llegar.length > 0 ? null : (antes?.media.llegar ?? null),
-      volver: volver.length > 0 ? null : (antes?.media.volver ?? null),
-    },
-    verificar: antes?.verificar ?? { llegar: null, volver: null },
+  let llegar = punta === "volver" ? (deIdaYVuelta ? [] : (antes?.llegar ?? [])) : [id];
+  let volver = punta === "llegar" ? (deIdaYVuelta ? [] : (antes?.volver ?? [])) : [id];
+  const media = {
+    llegar: llegar.length > 0 ? null : (antes?.media.llegar ?? null),
+    volver: volver.length > 0 ? null : (antes?.media.volver ?? null),
   };
   const dicho = [
     `tu vuelo, de tu captura, va en ${punta === "both" ? "llegar y volver" : punta}`,
     "las palancas de llegar y volver no se cuentan con tu vuelo: se contaron con los billetes de antes",
   ];
+  // La ida y vuelta de antes no sirve con tu ida: la otra punta, con la ida que se vio para ella; si no hay ninguna,
+  // con su media como cuenta, fuera de todo total. Nunca baja el total sin decirlo.
+  if (deIdaYVuelta && punta !== "both") {
+    const otra: CualPunta = punta === "llegar" ? "volver" : "llegar";
+    const suIda = b[otra].elegido;
+    if (suIda !== null) {
+      const t = transporteDe(otra === "llegar" ? ID_DE_LLEGAR : ID_DE_VOLVER, suIda, viajeros);
+      otros.push(t);
+      if (otra === "llegar") llegar = [t.id];
+      else volver = [t.id];
+      dicho.push(`${otra} va con la ida que se vio para ella: la ida y vuelta de antes no sirve con tu vuelo`);
+    } else {
+      media[otra] = mediaParaTodos(b[otra].media, viajeros);
+      const cuenta =
+        media[otra] === null ? "" : `; su media de alrededor, ${media[otra]!.total} ${b.moneda}, es una cuenta`;
+      dicho.push(
+        `${otra} se queda sin billete con precio, y no está en ningún total: la ida y vuelta de antes no sirve con tu vuelo, y no se vio ninguna ida para ${otra}${cuenta}`,
+      );
+    }
+  }
+  const billetes = {
+    transportes: [...otros.filter((t) => llegar.includes(t.id) || volver.includes(t.id)), tuyo],
+    llegar,
+    volver,
+    como: punta === "both" ? ("round_trip" as const) : ("one_ways" as const),
+    media,
+    verificar: antes?.verificar ?? { llegar: null, volver: null },
+  };
   guardarJson(join(run, ARCHIVO_DE_LLEGAR_Y_VOLVER), {
     ...lyv,
     porBases: conLlegarYVolver(pb, billetes),
@@ -196,6 +242,30 @@ function conTuVuelo(run: string, viaje: Entendido): string[] {
     tuVueloEn: basename(run),
   } satisfies DeLlegarYVolver);
   return dicho;
+}
+
+/**
+ * Si tu vuelo casa con su punta en lo que se buscó para ella: sale de donde se sale y llega a un sitio de cerca de su
+ * base (llegar), o al revés (volver); una ida y vuelta, las dos. Por el código de cada sitio o de un aeropuerto suyo;
+ * donde sales, también por el aeropuerto que dijiste.
+ */
+function casaConSuPunta(vuelo: Vuelo, punta: "llegar" | "volver" | "both", b: LlegarYVolver, viaje: Entendido) {
+  const codigos = (l: LugarDeVuelo[]): Set<string> =>
+    new Set(l.flatMap((x) => [x.codigo, ...x.aeropuertos]).map((c) => c.toUpperCase()));
+  const tuSitio = (viaje.origin?.airport ?? "").toUpperCase();
+  const llegar = { de: codigos(b.llegar.de), a: codigos(b.llegar.a) };
+  const volver = { de: codigos(b.volver.de), a: codigos(b.volver.a) };
+  if (tuSitio !== "") {
+    llegar.de.add(tuSitio);
+    volver.a.add(tuSitio);
+  }
+  const de = vuelo.origen.toUpperCase();
+  const a = vuelo.destino.toUpperCase();
+  const enLlegar = de !== "" && a !== "" && llegar.de.has(de) && llegar.a.has(a);
+  const enVolver = (x: string, y: string): boolean => x !== "" && y !== "" && volver.de.has(x) && volver.a.has(y);
+  if (punta === "llegar") return enLlegar;
+  if (punta === "volver") return enVolver(de, a);
+  return enLlegar && enVolver(a, de);
 }
 
 /** Lo que guarda `por_bases.json`: las bases del viaje, ya con sus traslados y sus billetes, y los billetes. */
@@ -258,6 +328,17 @@ export function montarLaTablaPorBases(
     .filter((p) => !p.laPideElCodigo)
     .map((p) => `${p.id}: not priced, it waits for ${p.espera}`);
   notas.push("requests: in a trip of several bases the house cannot price anything more, so there is one round");
+  // Una punta sin billete con precio no suma en ningún total (15.7): se le dice al que cruza y al que explica, con su
+  // media de alrededor si la hay, para que lo diga al viajero.
+  const b = lyv?.billetes ?? null;
+  for (const cual of ["llegar", "volver"] as const)
+    if (b !== null && b[cual].length === 0) {
+      const m = b.media[cual];
+      const media = m === null ? "" : `; the average of the days around it is ${m.total} ${m.moneda}, an estimate`;
+      notas.push(
+        `${cual === "llegar" ? "getting_there" : "getting_back"}: no ticket with a price, so it is in no total${media}`,
+      );
+    }
   const tabla = montarTablaPorBases({
     viaje,
     bases: porBases.bases.map((base) => ({

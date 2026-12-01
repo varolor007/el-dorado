@@ -450,7 +450,8 @@ export function vaConIdaYVuelta(r: LlegarYVolver): boolean {
   return idas === null || iyv <= idas;
 }
 
-const mediaParaTodos = (m: MediaDeAlrededor | null, viajeros: number): MediaDelTransporte | null =>
+/** La media de alrededor de una punta, para el grupo: una cuenta, no un precio. */
+export const mediaParaTodos = (m: MediaDeAlrededor | null, viajeros: number): MediaDelTransporte | null =>
   m === null ? null : { ...m, total: paraElGrupo({ precio: m.porViajero, pasajeros: 1 }, viajeros) };
 
 /** Los billetes de llegar y volver que entran en el viaje, de lo que se buscó. No decide nada más. */
