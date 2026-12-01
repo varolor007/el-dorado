@@ -494,13 +494,60 @@ test("quien prueba enlaces se frena, por cliente y en toda la casa, sin frenar a
       for (let i = 0; i < 3; i++)
         assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: muchos })).estado, 200);
       assert.equal((await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: muchos })).estado, 429);
-      // Toda la casa junta: con su tope lleno, ocupada para todos.
-      for (let i = 0; i < 5; i++) await pide("POST", "/compartido", { cuerpo: { secret: malo } });
-      const llena = await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "uno-nuevo-del-todo" });
+      // Toda la casa junta cuenta solo los fallos: con su tope lleno, quien falla espera, y quien abre, no.
+      for (let i = 0; i < 4; i++)
+        assert.equal(
+          (await pide("POST", "/compartido", { cuerpo: { secret: malo }, cliente: `otro-que-prueba-${i}` })).estado,
+          404,
+        );
+      const llena = await pide("POST", "/compartido", { cuerpo: { secret: malo }, cliente: "uno-nuevo-del-todo" });
       assert.equal(llena.estado, 503);
       assert.equal(llena.cuerpo.error, "busy");
+      assert.ok((llena.cuerpo.wait as number) > 0);
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: bueno }, cliente: "uno-nuevo-del-todo" })).estado,
+        200,
+      );
     },
-    { compartidos: { porCliente: 3, fallosPorCliente: 2, enLaCasa: 11 } },
+    { compartidos: { porCliente: 3, fallosPorCliente: 2, enLaCasa: 6 } },
+  );
+});
+
+test("los aciertos no llenan el tope de la casa, y uno bueno abre aunque esté lleno de fallos", async () => {
+  await conCasa(
+    async ({ mesa, pide, cuenta }) => {
+      const enlace = async (correo: string): Promise<string> => {
+        const c = await cuenta(correo);
+        const v = enElMapa(mesa, c.id);
+        const r = await pide("POST", `/viajes/${v.ficha.id}/compartir`, { sesion: c.sesion });
+        return (r.cuerpo.link as { secret: string }).secret;
+      };
+      const deAna = await enlace("ana@inventado.example");
+      const deBea = await enlace("bea@inventado.example");
+      // Muchas familias abren el suyo muchas veces: más aciertos que el tope de la casa.
+      for (let familia = 0; familia < 4; familia++)
+        for (let i = 0; i < 5; i++)
+          assert.equal(
+            (await pide("POST", "/compartido", { cuerpo: { secret: deAna }, cliente: `familia-de-ana-${familia}` }))
+              .estado,
+            200,
+          );
+      // Otra familia, con el suyo, abre.
+      assert.equal(
+        (await pide("POST", "/compartido", { cuerpo: { secret: deBea }, cliente: "familia-de-bea" })).estado,
+        200,
+      );
+      // Con el tope lleno de fallos, desde muchos sitios, un fallo más espera; uno bueno, no.
+      for (let i = 0; i < 6; i++)
+        await pide("POST", "/compartido", { cuerpo: { secret: "C".repeat(43) }, cliente: `quien-prueba-${i}` });
+      const otroFallo = await pide("POST", "/compartido", { cuerpo: { secret: "D".repeat(43) }, cliente: "nuevo-1" });
+      assert.equal(otroFallo.estado, 503);
+      assert.equal(otroFallo.cuerpo.error, "busy");
+      const abre = await pide("POST", "/compartido", { cuerpo: { secret: deBea }, cliente: "familia-de-bea" });
+      assert.equal(abre.estado, 200);
+      assert.equal((abre.cuerpo.shared as { listo: boolean }).listo, true);
+    },
+    { compartidos: { porCliente: 100, fallosPorCliente: 3, enLaCasa: 6 } },
   );
 });
 

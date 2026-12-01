@@ -707,7 +707,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   //
   // Con la llave de la web, como todo, pero sin mirar ninguna sesión: el enlace no da ninguna, y su secreto solo abre
   // la foto de solo lectura de ese viaje (`viajeCompartido`), nunca otra ruta ni otro viaje. Cada cliente tiene su
-  // freno, y sus fallos uno más corto; toda la casa, el suyo. Un enlace que no existe, uno quitado y uno caducado
+  // freno, y sus fallos uno más corto; toda la casa, el suyo, solo de fallos. Un enlace que no existe, uno quitado y uno caducado
   // contestan lo mismo, sin decir cuál; y nada de la respuesta dice de quién es. No se guarda en ninguna caché
   // compartida ni lo indexa un buscador.
   const frenosDelCompartido = {
@@ -729,19 +729,22 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const fr = frenosDelCompartido;
     if (cliente !== null)
       siEspera("too_many_attempts", fr.porCliente.espera(cliente), fr.fallosPorCliente.espera(cliente));
-    const enLaCasa = fr.enLaCasa.espera(CASA);
-    if (enLaCasa > 0) throw new Fallo(503, "busy", { wait: enLaCasa });
     if (cliente !== null) fr.porCliente.apunta(cliente);
-    fr.enLaCasa.apunta(CASA);
     let cuerpo: unknown = null;
     try {
       cuerpo = await cuerpoDe(req, PESO_DEL_COMPARTIDO);
     } catch {
       // Lo que no se deja leer cuenta como un enlace que no abre.
     }
+    // El tope de toda la casa cuenta solo los fallos, que es de lo que protege: quien prueba secretos desde muchos
+    // sitios. Un secreto que abre se sirve aunque esté lleno: con 256 bits, contestar distinto a uno bueno no da
+    // ninguna pista, y así llenarlo no deja sin servicio a todos los enlaces.
     const abierto = abrirEnlace(objeto(cuerpo) ? cuerpo.secret : undefined, o.mesa, hoy());
     if (abierto === null) {
       if (cliente !== null) fr.fallosPorCliente.apunta(cliente);
+      const enLaCasa = fr.enLaCasa.espera(CASA);
+      if (enLaCasa > 0) throw new Fallo(503, "busy", { wait: enLaCasa });
+      fr.enLaCasa.apunta(CASA);
       throw NO_HAY();
     }
     return { estado: 200, cuerpo: { shared: viajeCompartido(abierto.viaje, abierto.caduca) } };
