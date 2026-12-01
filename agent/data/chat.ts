@@ -22,6 +22,12 @@ export const CHAT = {
   letrasDelPorque: 400,
   /** Cuántas veces se le devuelve lo que no pasa: una. Si sigue sin pasar, la web lo dice con sus palabras. */
   vueltas: 1,
+  /**
+   * Si una acción que pidió no quedó hecha (la rechazó la casa o espera tu botón), su frase, que escribió antes de
+   * saberlo, no se enseña. Con esto a verdadero, se le da además una vuelta solo por sus palabras, con lo hecho
+   * delante: es una llamada más en casi cada mensaje que gasta. De partida, no: lo decide el PM.
+   */
+  vueltaPorLoHecho: false,
   /** Lo que se espera al conductor en un mensaje: un turno de chat tiene que ser rápido. */
   segundos: 120,
   /** Cuántos mensajes devuelve la casa de un chat a la web, de los últimos. */
@@ -42,28 +48,133 @@ export const CHAT = {
 export const CLAVES_DEL_CHAT = ["words_not_shown", "language_not_shown", "no_answer", "too_many_actions"] as const;
 export type ClaveDelChat = (typeof CLAVES_DEL_CHAT)[number];
 
+/** Una frase entera, sin distinguir mayúsculas; con `exacta`, distinguiéndolas (para las siglas). */
+const exacta = (fuente: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])(?:${fuente})(?![\\p{L}\\p{N}])`, "u");
+
 /**
- * Lo que el conductor no puede decir porque no lo hace: reservar, pagar o dar algo por confirmado. La casa no reserva
- * ni paga; decirlo es prometer. Se suman a las palabras prohibidas de siempre (`agent/data/palabras.ts`).
+ * Lo que el conductor no puede decir nunca. Se suman a las palabras prohibidas de siempre (`agent/data/palabras.ts`).
+ *
+ * - Que reserva, paga o da algo por confirmado: la casa no lo hace; decirlo es prometer.
+ * - Los papeles: si hace falta visado, pasaporte o vacunas lo dice el de los papeles, con su puerta, y no él.
+ * - Pedir al viajero un pasaporte, una tarjeta, una clave o datos de pago: la casa no los pide nunca por el chat.
  */
 export const LO_QUE_NO_HACE = [
   {
     patron: entera(
-      "(?:I(?:'ve| have)?|we(?:'ve| have)?) (?:booked|reserved|paid|bought)|booking (?:is )?confirmed|" +
-        "(?:he|hemos) (?:reservado|pagado|comprado)|(?:ya )?(?:est[áa]|queda) (?:reservad[oa]|pagad[oa])|" +
-        "reserva confirmada",
+      "(?:I(?:'ve| have)?|we(?:'ve| have)?) (?:just )?(?:booked|reserved|paid|bought|secured|confirmed|locked in)|" +
+        "booking (?:is )?confirmed|reservation (?:is )?confirmed|" +
+        "(?:booking|reservation|room|stay|ticket|flight|hotel|seat)s? (?:at [^.!?]{1,60} )?(?:is|are) (?:now )?" +
+        "(?:all )?(?:set|confirmed|secured|booked|reserved|paid|guaranteed|yours)|" +
+        "(?:you're|you are) (?:all )?(?:set|booked|confirmed)|(?:it's|it is) (?:booked|reserved|paid|confirmed)|" +
+        "(?:he|hemos|te he|te hemos) (?:reservado|pagado|comprado|asegurado|confirmado)|" +
+        "(?:ya )?(?:est[áa]n?|queda[n]?) (?:reservad|pagad|confirmad|asegurad|garantizad)[oa]s?|" +
+        "reserva (?:hecha|confirmada)|ya (?:es|son) tuy[oa]s?",
     ),
-    porQue: "dice que reserva o paga: la casa no lo hace",
+    porQue: "dice que reserva, paga o confirma: la casa no lo hace",
+  },
+  {
+    patron: entera(
+      "visas?|visados?|pasaportes?|passports?|vacunas?|vacunaci[óo]n|vaccin[\\p{L}]*|requisitos de entrada|" +
+        "entry requirements?|permiso de entrada|entry permit",
+    ),
+    porQue: "habla de papeles para entrar: eso lo dice el de los papeles, con su puerta, y no el conductor",
+  },
+  {
+    patron: exacta("ESTA|eTA|ETIAS|CVV|CVC|IBAN|PIN"),
+    porQue: "habla de papeles o de datos de pago: ni los afirma ni los pide",
+  },
+  {
+    patron: entera(
+      "contraseñas?|passwords?|passcodes?|tarjetas? de (?:cr[ée]dito|d[ée]bito)|(?:credit|debit|bank) cards?|" +
+        "card (?:number|details|data)|(?:n[úu]mero|datos|caducidad) de (?:la |tu |su )?tarjeta|" +
+        "(?:datos|detalles) (?:de|del) pago|payment (?:details|data|information|info)|cuenta bancaria|bank account|" +
+        "(?:m[áa]ndame|env[íi]ame|dame|dime|p[áa]same|escr[íi]beme|escribe|pega|comparte|facil[íi]tame|ind[íi]came|" +
+        "necesito)[^.!?]{0,40}(?:tarjeta|pasaporte|clave|contraseña|dni|documento)|" +
+        "(?:send|give|tell|share|type|enter|paste|write|provide)(?: me)?[^.!?]{0,40}" +
+        "(?:card|passport|password|key|pin|id number|document)",
+    ),
+    porQue:
+      "pide al viajero datos que la casa no pide nunca por el chat: un pasaporte, una tarjeta, una clave o un pago",
   },
 ];
 
 /**
- * Unas palabras muy de cada idioma, para saber si un texto está escrito en otro que el que dice. Solo de los idiomas
- * en que se miran las palabras prohibidas (`AVISOS`, en `agent/data/palabras.ts`): de los demás no se sabe.
+ * La segunda red de lo que dice hecho: frases que dan algo por hecho. Solo se miran cuando no todo lo que pidió quedó
+ * hecho (si no pidió nada, o si algo lo rechazó la casa o espera tu botón). La primera red es de la casa, no de una
+ * lista: su frase de antes de saber lo que pasó no se enseña si algo no quedó hecho (`agent/gates/puerta_chat.ts`).
  */
+export const DICE_HECHO: RegExp[] = [
+  entera(
+    "(?:I|we)(?:'ve| have)? (?:just )?(?:done|added|changed|started|launched|created|removed|deleted|moved|updated|" +
+      "opened|saved|replaced|switched|set up|made|put|kicked off|begun|run)|" +
+      "(?:it's|it is|that's|that is) (?:all )?done|all done|all set|" +
+      "has been (?:added|changed|started|updated|removed|" +
+      "created|launched|saved|replaced|done)|" +
+      "is now (?:added|changed|updated|started|running|in your trip)|" +
+      "(?:te )?(?:he|hemos) (?:hecho|añadido|cambiado|empezado|lanzado|creado|quitado|borrado|movido|actualizado|" +
+      "abierto|guardado|puesto|iniciado|arrancado|sustituido|metido)|ya est[áa]n?|" +
+      "(?:queda|quedan|ha quedado|han quedado) (?:añadid|cambiad|hech|guardad|quitad|lanzad|empezad)[oa]s?|" +
+      "se (?:ha|han) (?:añadido|cambiado|lanzado|empezado|iniciado|guardado|quitado|puesto en marcha)",
+  ),
+  /(?:^|[.!?¡]\s*)(?:done|listo|lista|hecho|hecha|ready|ok,? done)\s*[!.,:]/iu,
+];
+
+/**
+ * Las monedas que sabe ver en un texto: su símbolo o su nombre, y su código. Un código de tres letras en mayúsculas
+ * («MXN») también se ve como moneda. Un importe solo vale con su moneda, y en una que esté en los datos.
+ */
+export const MONEDAS: { palabras: string; codigo: string }[] = [
+  { palabras: "€|eur|euros?", codigo: "EUR" },
+  { palabras: "US\\$|\\$|usd|d[óo]lar(?:es)?|dollars?", codigo: "USD" },
+  { palabras: "£|gbp|libras?|pounds?", codigo: "GBP" },
+  { palabras: "¥|jpy|yen(?:es)?", codigo: "JPY" },
+];
+
+/**
+ * Unas palabras muy de cada idioma, para saber en qué está escrito un texto. Cada una es solo de su idioma entre los
+ * de aquí: «de», «que» o «la» son de varios, y no dicen nada. `PALABRAS_DE_CADA_IDIOMA` son los idiomas en que se
+ * miran las palabras prohibidas (`AVISOS`, en `agent/data/palabras.ts`); `PALABRAS_DE_OTROS_IDIOMAS`, unos cuantos más,
+ * solo para ver que un texto no está en el que dice. Sin ninguna de estas palabras, no se sabe en qué idioma está.
+ */
+const palabras = (t: string): readonly string[] => t.split(" ");
+
 export const PALABRAS_DE_CADA_IDIOMA: Record<string, readonly string[]> = {
-  en: ["the", "and", "you", "your", "is", "are", "to", "of", "for", "with", "this", "that", "can", "it", "what"],
-  es: ["el", "la", "los", "las", "de", "que", "y", "en", "tu", "tus", "es", "para", "con", "por", "puedes", "una"],
+  en: palabras(
+    "the and you your is are to of for with this that can it what will have has be my at not " +
+      "there from we our trip here would which it's",
+  ),
+  es: palabras(
+    "el los las muy hay ya tus puedes puede aquí ahora cuando también pero más están tienes " +
+      "tiene tengo quieres quiere eso esto estos estas hasta sin días día viaje viajes mañana " +
+      "después noche ciudad hemos usted nuestro nuestra",
+  ),
+};
+
+export const PALABRAS_DE_OTROS_IDIOMAS: Record<string, readonly string[]> = {
+  pt: palabras(
+    "não você vocês seu sua seus suas em com também muito muita aqui agora viagem são os ao à é " +
+      "isso isto então pode podes tem dia dias noite",
+  ),
+  fr: palabras(
+    "les est et vous votre vos nous je des du une pour dans avec sur pas ce cette mais voyage " +
+      "très être c'est pouvez jour jours ici aussi",
+  ),
+  it: palabras(
+    "il gli di che è sono della delle degli dello nel nella sulla questo questa molto anche " +
+      "puoi viaggio tuo tua ho hai giorno giorni qui notte",
+  ),
+  de: palabras(
+    "der die und ist nicht ich wir für eine ihre reise sehr auch kann können mit sie ihr dein " +
+      "deine tag tage hier jetzt",
+  ),
+};
+
+/** Las letras y signos de un solo idioma de los de aquí: cada una cuenta como una palabra suya. */
+export const LETRAS_DE_CADA_IDIOMA: Record<string, RegExp> = {
+  es: /[ñ¿¡]/gu,
+  pt: /[ãõ]/gu,
+  fr: /[œ]/gu,
+  de: /[ßäöü]/gu,
 };
 
 /**

@@ -122,8 +122,10 @@ test("la puerta del chat: su forma, y sus palabras con lo que se le dio", () => 
     idioma: "es",
     dados: new Set([3, 120]),
     ids: ["v-1"],
-    material: '{ "link": "https://hotel.inventado.example/reserva" }',
+    monedas: [],
+    material: '{ "link": "https://hotel.inventado.example/reserva", "map": "https://www.google.com/maps/dir/?api=1" }',
     yaHechas: false,
+    hechas: null,
   };
   // La forma: sus campos y nada más, y no más acciones de las que caben.
   assert.equal(formaDelChat(entregaDelChat({ press: true }), false).rojos[0].donde, "press");
@@ -144,7 +146,9 @@ test("la puerta del chat: su forma, y sus palabras con lo que se le dio", () => 
   assert.equal(frase("Es el mejor precio, sin duda.").texto, null, "una promesa");
   assert.equal(frase("Ya he reservado tu hotel para el viaje.").texto, null, "dice que reserva");
   assert.equal(frase("Mira https://otro.inventado.example/x para el viaje.").texto, null, "un enlace que no es suyo");
-  assert.ok(frase("Puedes verlo en https://hotel.inventado.example/reserva para tu viaje.").texto !== null);
+  // Un enlace de su material que no armó la casa, tampoco (el de una fuente o una página de internet).
+  assert.equal(frase("Puedes verlo en https://hotel.inventado.example/reserva para tu viaje.").texto, null);
+  assert.ok(frase("Tienes el camino en https://www.google.com/maps/dir/?api=1 para tu viaje.").texto !== null);
   assert.equal(frase("Your trip has three saved versions and you can go back.", "en").texto, null, "otro idioma");
   assert.equal(frase("Tu viaje está listo y puedes verlo en el mapa.", "en").texto, null, "dice uno y es otro");
   const sinPalabras = frase("Votre voyage est prêt.", "fr");
