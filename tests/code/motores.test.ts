@@ -678,9 +678,17 @@ test("la web: la pantalla del motor dice su clave y su consulta, y su dirección
     }
     for (const por of ["no_button", "ceiling", "house", "cut"]) assert.ok(x.parada[por], `${idioma} ${por}`);
     assert.ok(TEXTOS[idioma].chat.acciones.list_checks);
-    // Lo que ve el viajero lo dice El Dorado: ni la casa ni un asiento.
-    const todo = JSON.stringify(x);
-    assert.doesNotMatch(todo, /\bthe house\b|\bla casa\b|seat|asiento/i);
+    // Lo que ve el viajero lo dice El Dorado: ni la casa ni un asiento. Solo las frases: las claves son de la casa
+    // (`seat_failed`), y no se ven.
+    const frases = (v: unknown): string[] =>
+      typeof v === "string"
+        ? [v]
+        : typeof v === "function"
+          ? [String((v as (...a: unknown[]) => unknown)("1", 1, 1))]
+          : typeof v === "object" && v !== null
+            ? Object.values(v).flatMap(frases)
+            : [];
+    for (const f of frases(x)) assert.doesNotMatch(f, /\bthe house\b|\bla casa\b|seat|asiento/i, f);
   }
 });
 

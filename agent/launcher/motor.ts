@@ -195,6 +195,11 @@ export type MotorSuelto<P = unknown> = {
    * la investigación lo encuentra hecho y no lo vuelve a pagar. Devuelve si lo llevó. Sin esto, no pasa.
    */
   alViaje?: (carpeta: string, pedida: ConsultaPedida<P>, run: string, viaje: Entendido, hoy: Date) => boolean;
+  /**
+   * Lo que se enseña mientras trabaja, para que haya algo que mirar (el PM, 27-nov): las cartas del carrusel, con la
+   * forma de las de un viaje (`cartasQueValen`). Lo común lo da como `cards` solo trabajando. Sin esto, ninguna.
+   */
+  mientras?: (carpeta: string) => unknown;
 };
 
 const DUENO = /^[A-Za-z0-9_-]{1,128}$/;
@@ -523,6 +528,23 @@ export type ConsultaEnLaLista = {
   trips: string[];
 };
 
+/**
+ * Por dónde va una consulta que trabaja, solo con claves de la casa: el asiento que trabaja ahora (null si trae algo
+ * de fuera o va entre un paso y otro), cuántas llamadas han acabado y cuántas puede hacer como mucho
+ * (`llamadasComoMucho`).
+ */
+export type PasoDeCara = { seat: string | null; calls_done: number; calls_at_most: number };
+
+/** Por dónde va, de lo que hay en el disco: sus trabajos, como en un run. */
+function pasoDeCara<P>(motor: MotorSuelto<P>, carpeta: string, pedido: P | null): PasoDeCara {
+  const trabajos = trabajosDe(carpeta);
+  const ahora = trabajos.filter((t) => t.estado === "working" || t.estado === "queued").at(-1);
+  const seat = ahora !== undefined && motor.datos.asientos.includes(ahora.asiento) ? ahora.asiento : null;
+  const comoMucho = Object.values(motor.llamadasComoMucho(pedido)).reduce((a, b) => a + b, 0);
+  const hechas = trabajos.filter((t) => t.estado !== "working" && t.estado !== "queued").length;
+  return { seat, calls_done: hechas, calls_at_most: Math.max(comoMucho, hechas) };
+}
+
 /** Y con su resultado, bajo el campo de lo que deja su motor (`papers`, para los requisitos). */
 export type ConsultaDeCara = ConsultaEnLaLista & Record<string, unknown>;
 
@@ -564,6 +586,13 @@ export function consultaDeCara<P>(
         : null,
     spent: { usd: gasto.usd, known: gasto.sabido },
     trips: Array.isArray(viajes) ? [...new Set(viajes.map((v) => v.viaje))] : [],
+    // Mientras trabaja: por dónde va, y lo que se enseña para mirar si el motor lo tiene.
+    ...(state === "working"
+      ? {
+          step: pasoDeCara(motor, carpeta, pedida.pedido ?? null),
+          cards: motor.mientras === undefined ? [] : motor.mientras(carpeta),
+        }
+      : {}),
     [m.deja]: resultado,
   };
 }
@@ -601,7 +630,8 @@ export function consultasDeLaCuenta(
     for (const n of numerosDe(mesa, dueno, motor.datos)) {
       const c = consultaDeCara(motor, mesa, dueno, n, enMarcha(motor.datos.clave, n));
       if (c === null) continue;
-      const { [motor.datos.deja]: _resultado, ...sinResultado } = c;
+      // En la lista, sin su resultado ni las cartas de su espera: solo por dónde va.
+      const { [motor.datos.deja]: _resultado, cards: _cartas, ...sinResultado } = c;
       todas.push(sinResultado as unknown as ConsultaEnLaLista);
     }
   return todas.sort((a, b) => b.when.localeCompare(a.when) || b.n - a.n);

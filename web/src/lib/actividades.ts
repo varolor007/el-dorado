@@ -86,17 +86,19 @@ export function pedidoDeLasActividades(
 
 /**
  * Las respuestas de un viaje entero con lo que pediste en una consulta: el sitio, las fechas, quiénes, lo que buscas y
- * tu ritmo, con tu moneda. Sin sitio, null.
+ * tu ritmo, en el idioma y la moneda de la consulta: con otro idioma, sus entradas no pasarían al viaje
+ * (`pideLoMismo`, en la casa). El idioma de la web, solo si la consulta no lo dice. Sin sitio, null.
  */
 export function respuestasDeLaConsulta(c: Pick<Consulta, "asked" | "place">, idioma: string): Respuestas | null {
   const a = c.asked as Partial<PedidoDeLaWeb>;
   if (c.place === null || a.dates === undefined || a.travellers === undefined) return null;
   const moneda = typeof a.currency === "string" ? a.currency : null;
+  const suyo = typeof a.language === "string" && /^[A-Za-z]{2}$/.test(a.language) ? a.language.toLowerCase() : idioma;
   const r = respuestasDe(
     sitioDelLugar(c.place),
     { entrada: a.dates.check_in, salida: a.dates.check_out },
     {
-      idioma,
+      idioma: suyo,
       moneda,
     },
   );

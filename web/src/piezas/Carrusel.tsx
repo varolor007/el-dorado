@@ -49,6 +49,19 @@ export function Carrusel({ t, viaje, que, desde }: Props) {
   );
 }
 
+/**
+ * Las cartas, dadas ya: para una espera sin viaje, como la de una consulta suelta, cuyas cartas llegan con ella. Sin
+ * cartas, solo la señal.
+ */
+export function CarruselDeCartas({ t, cartas, que, desde }: Omit<Props, "viaje"> & { cartas: Carta[] }) {
+  return (
+    <div className="carrusel">
+      <SenalDeTrabajo que={que} desde={desde} />
+      {cartas.length > 0 && <Cartas t={t} cartas={cartas} />}
+    </div>
+  );
+}
+
 function Cartas({ t, cartas }: { t: Textos; cartas: Carta[] }) {
   const x = t.carrusel;
   const [n, setN] = useState(0);

@@ -187,6 +187,8 @@ export default function Viajes() {
           </span>
         </Link>
       </div>
+      {/* Que no hay viajes se dice con los viajes, antes de tus consultas, que van aparte. */}
+      {grabado === null && <p className="suave">{t.panel.vacio}</p>}
       {consultas !== undefined && consultas !== null && consultas.checks.length > 0 && (
         <section className="consultas" aria-label={t.motores.tusConsultas}>
           <header className="pagina__cab">
@@ -200,7 +202,6 @@ export default function Viajes() {
           </div>
         </section>
       )}
-      {grabado === null && <p className="suave">{t.panel.vacio}</p>}
       {viaje?.muestra && <p className="credito">{t.viaje.muestra}</p>}
     </main>
   );

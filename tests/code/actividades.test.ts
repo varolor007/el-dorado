@@ -91,7 +91,7 @@ type Casa = {
 
 async function conCasa(
   prueba: (c: Casa) => Promise<void>,
-  o: { fuentes?: () => Fuentes; mentira?: DeMentira } = {},
+  o: { fuentes?: () => Fuentes; mentira?: DeMentira; retener?: Promise<void> } = {},
 ): Promise<void> {
   const mesa = mkdtempSync(join(tmpdir(), "el-dorado-mesa-"));
   const hoy = (): Date => new Date(DESDE);
@@ -104,7 +104,14 @@ async function conCasa(
     hoy,
     cadaMs: 15,
     comprobarEnlace: async () => "ok",
-    lanzadorDeLaCasa: lanzador,
+    // Con `retener`, cada asiento espera a que se suelte: así se ve la consulta mientras trabaja.
+    lanzadorDeLaCasa:
+      o.retener === undefined
+        ? lanzador
+        : ((async (...a: Parameters<typeof lanzador>) => {
+            await o.retener;
+            return lanzador(...a);
+          }) as typeof lanzador),
     correosDeLaCasa: [CORREO],
   });
   await new Promise<void>((r) => puerta.servidor.listen(0, "127.0.0.1", r));
@@ -459,4 +466,77 @@ test("la web: lo que pide, su pantalla, su dirección y sus textos", () => {
       assert.notEqual(x.fallo(clave), x.fallo("otra"), `${idioma} ${clave}`);
     assert.doesNotMatch(JSON.stringify(x.actividades), /\bthe house\b|\bla casa\b|seat|asiento/i);
   }
+});
+
+// ---------- la espera: algo que mirar y por dónde va (arreglos de la revisión del bloque 17)
+
+test("mientras trabaja salen las cartas del carrusel y por dónde va; al acabar, no", async () => {
+  let soltar = (): void => {};
+  const retener = new Promise<void>((r) => (soltar = r));
+  await conCasa(
+    async ({ puerta, pide, sesion }) => {
+      // Si algo falla antes de soltarlos, se sueltan igual: la casa no se queda esperando.
+      setTimeout(() => soltar(), 20_000).unref();
+      const ana = await sesion(CORREO);
+      assert.equal((await pide("POST", "/actividades", ana, { ...COMO_EL_VIAJE, place: LUGAR })).estado, 202);
+      let c: any;
+      for (let i = 0; i < 200; i++) {
+        c = (await pide("GET", "/actividades/1", ana)).cuerpo.check;
+        if (c.step?.seat === "sights-picker") break;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      assert.equal(c.state, "working");
+      assert.ok(c.cards.length > 0, "hay cartas que mirar");
+      assert.ok(c.cards.every((k: any) => k.nombre && (k.foto === null || k.foto.url.startsWith("https://"))));
+      assert.deepEqual(Object.keys(c.step).sort(), ["calls_at_most", "calls_done", "seat"]);
+      assert.equal(c.step.calls_done, 0);
+      assert.ok(c.step.calls_at_most >= 2);
+      // En la lista de tus consultas, sin las cartas.
+      const lista = (await pide("GET", "/consultas", ana)).cuerpo.checks;
+      assert.equal(lista[0].cards, undefined);
+      soltar();
+      await puerta.esperar();
+      const lista2 = (await pide("GET", "/actividades/1", ana)).cuerpo.check;
+      assert.equal(lista2.state, "ready");
+      assert.equal(lista2.cards, undefined, "al acabar, sin cartas");
+      assert.equal(lista2.step, undefined);
+    },
+    { retener },
+  );
+});
+
+test("si el carrusel falla, la consulta sigue sin cartas; y una parada no las enseña", async () => {
+  const sinCarrusel = (): Fuentes => ({
+    ...fuentesInventadas(),
+    fotos: async () => {
+      throw new Error("no contesta");
+    },
+    curiosidades: async () => {
+      throw new Error("no contesta");
+    },
+  });
+  // Las fotos de los días también fallan: sale sin fotos, y lo dice, como antes.
+  await conCasa(
+    async ({ puerta, pide, sesion }) => {
+      const ana = await sesion(CORREO);
+      await pide("POST", "/actividades", ana, { ...COMO_EL_VIAJE, place: LUGAR });
+      await puerta.esperar();
+      const c = (await pide("GET", "/actividades/1", ana)).cuerpo.check;
+      assert.equal(c.state, "ready");
+      assert.ok(c.activities.paradas.length > 0);
+      assert.equal(c.cards, undefined);
+    },
+    { fuentes: sinCarrusel },
+  );
+  await conCasa(
+    async ({ puerta, pide, sesion }) => {
+      const ana = await sesion(CORREO);
+      await pide("POST", "/actividades", ana, { ...COMO_EL_VIAJE, place: LUGAR });
+      await puerta.esperar();
+      const c = (await pide("GET", "/actividades/1", ana)).cuerpo.check;
+      assert.equal(c.state, "stopped");
+      assert.equal(c.cards, undefined);
+    },
+    { mentira: { falla: (asiento) => (asiento === "sights-picker" ? "rompe" : null) } },
+  );
 });

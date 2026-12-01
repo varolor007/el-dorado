@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ALOJAMIENTO_SUELTO } from "../../../agent/data/acciones.ts";
 import { FINALISTAS } from "../../../agent/data/cribas.ts";
 import { MONEDA_DE } from "../../../agent/data/monedas.ts";
-import type { DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
+import { SIN_MIRAR_POR, type DelAlojamiento } from "../../../agent/output/alojamiento_suelto.ts";
 import type { GustoMarcado } from "../../../agent/scripts/alojamiento.ts";
 import type { Respuestas } from "../../../agent/scripts/empezar.ts";
 import { pedidoDelAlojamiento, type PedidoDelAlojamiento } from "../lib/alojamiento_suelto.ts";
@@ -30,7 +30,10 @@ const MOTOR = motorDeLaWeb("lodging")!;
 /** Las monedas que conoce la casa, una vez cada una, por orden. */
 const MONEDAS = [...new Set(MONEDA_DE.values())].sort();
 
-/** Lo que pediste en una búsqueda, en palabras: dónde, cuándo, quiénes y lo que te importa. */
+/**
+ * Lo que pediste en una búsqueda, en palabras: dónde, cuándo, quiénes, con qué pasaporte sale el precio, en qué moneda
+ * y lo que te importa (o que nada en concreto).
+ */
 function LoPedido({ t, idioma, c }: Comun & { c: Consulta }) {
   const x = t.motores.alojamiento;
   const a = c.asked as Partial<PedidoDelAlojamiento>;
@@ -57,16 +60,28 @@ function LoPedido({ t, idioma, c }: Comun & { c: Consulta }) {
           <dd>{x.quienes(a.who.adults, a.who.children.length, a.who.rooms)}</dd>
         </div>
       )}
-      {gustos.length > 0 && (
+      {a.who !== undefined && /^[A-Z]{2}$/.test(a.who.passport) && (
         <div>
-          <dt className="dato">{x.pedido.tastes}</dt>
-          <dd>
-            {gustos
-              .map((g) => `${t.alojamiento.cosas[g.thing] ?? g.thing}: ${t.alojamiento.pesos[g.weight]}`)
-              .join(", ")}
-          </dd>
+          <dt className="dato">{x.pedido.passport}</dt>
+          <dd>{new Intl.DisplayNames(idioma, { type: "region" }).of(a.who.passport) ?? a.who.passport}</dd>
         </div>
       )}
+      {a.who !== undefined && /^[A-Z]{3}$/.test(a.who.currency) && (
+        <div>
+          <dt className="dato">{x.pedido.currency}</dt>
+          <dd>{a.who.currency}</dd>
+        </div>
+      )}
+      <div>
+        <dt className="dato">{x.pedido.tastes}</dt>
+        <dd>
+          {gustos.length === 0
+            ? t.motores.actividades.nadaEnConcreto
+            : gustos
+                .map((g) => `${t.alojamiento.cosas[g.thing] ?? g.thing}: ${t.alojamiento.pesos[g.weight]}`)
+                .join(", ")}
+        </dd>
+      </div>
     </dl>
   );
 }
@@ -168,6 +183,18 @@ function LoQueSale({
             ))}
           </ul>
           {fuera.total > fuera.some.length && <p className="dato">{x.yMas(fuera.total - fuera.some.length)}</p>}
+        </details>
+      )}
+      {(d.priced_not_looked?.total ?? 0) > 0 && (
+        <details className="grupo dormir-suelto__fuera">
+          <summary className="rotulo">{x.sinMirarTotal(d.priced_not_looked.total)}</summary>
+          <ul>
+            {SIN_MIRAR_POR.filter((k) => (d.priced_not_looked.by[k] ?? 0) > 0).map((k) => (
+              <li key={k} className="dato">
+                {x.sinMirarPor(k, d.priced_not_looked.by[k] ?? 0, FINALISTAS)}
+              </li>
+            ))}
+          </ul>
         </details>
       )}
     </>
