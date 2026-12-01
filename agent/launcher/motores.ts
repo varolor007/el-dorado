@@ -8,11 +8,12 @@
 import type { ClaveDeMotor } from "../data/acciones.ts";
 import type { MotorSuelto } from "./motor.ts";
 import { MOTOR_DE_LOS_REQUISITOS } from "./requisitos.ts";
+import { MOTOR_DE_LAS_ACTIVIDADES } from "./actividades.ts";
 
 export const MOTORES_SUELTOS: Readonly<Partial<Record<ClaveDeMotor, MotorSuelto<never>>>> = {
   requirements: MOTOR_DE_LOS_REQUISITOS as unknown as MotorSuelto<never>,
   // lodging: el del alojamiento (17.3), por construir.
-  // activities: el de las actividades (17.4), por construir.
+  activities: MOTOR_DE_LAS_ACTIVIDADES as unknown as MotorSuelto<never>,
 };
 
 /** Los construidos, en el orden de `MOTORES`. */

@@ -222,7 +222,10 @@ test("una consulta suelta de principio a fin, sin viaje: su botón, su tabla, su
     assert.equal(lista.checks[0].state, "ready");
     assert.equal("papers" in lista.checks[0], false);
     assert.equal(lista.running, false);
-    assert.deepEqual(Object.keys(lista.each), ["requirements"]);
+    assert.deepEqual(
+      Object.keys(lista.each),
+      construidos().map((m) => m.datos.clave),
+    );
     assert.equal(lista.each.requirements[0].seat, "papers");
     // La web lo lee con su forma.
     const deLaWeb = consultaQueVale(c);

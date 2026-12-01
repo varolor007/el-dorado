@@ -3539,6 +3539,22 @@ select.toque {
 .consulta__volver {
   align-self: flex-start;
 }
+/* Lo que no merece tu tiempo, y lo que falta, en una consulta de las actividades (17.4). */
+.consulta__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.consulta__lista li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .consultas {
   margin-top: 36px;
 }

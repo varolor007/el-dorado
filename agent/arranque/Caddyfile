@@ -24,9 +24,10 @@
 	# Solo las rutas que la web le pide a la casa (`ADMITIDO`, en `web/src/lib/casa.ts`), y /salud; una prueba mira que
 	# sean las mismas. Las de la casa que la web no usa (la ruta y los sitios, que pide el conductor sin HTTP) quedan
 	# cerradas hasta que la web las use. Los requisitos sueltos y tus consultas, abiertos con su pantalla (17.2).
+	# Las actividades sueltas, abiertas con su pantalla (17.4).
 	@casa {
 		method GET POST PUT DELETE
-		path_regexp casa ^/(salud|vistazo|cuentas|sesiones|cuenta(/clave|/gasto)?|viajes(/[a-z0-9][a-z0-9-]{0,63}(/(entendido|empezar|confirmar|reintentar|eventos|acta|guia(/documento)?|cerrar|cierre|elecciones|piezas|carrusel|impacto|versiones|volver|gustos|alojamiento(/(impacto|pregunta|encontrar|tuyo))?|dia|entradas|transporte(/(elegir|captura|tuyo))?|cambiar|version(/[1-9][0-9]{0,5})?))?)?|chat(/botones/[a-z0-9][a-z0-9-]{0,63})?|requisitos(/[1-9][0-9]{0,5})?|consultas)$
+		path_regexp casa ^/(salud|vistazo|cuentas|sesiones|cuenta(/clave|/gasto)?|viajes(/[a-z0-9][a-z0-9-]{0,63}(/(entendido|empezar|confirmar|reintentar|eventos|acta|guia(/documento)?|cerrar|cierre|elecciones|piezas|carrusel|impacto|versiones|volver|gustos|alojamiento(/(impacto|pregunta|encontrar|tuyo))?|dia|entradas|transporte(/(elegir|captura|tuyo))?|cambiar|version(/[1-9][0-9]{0,5})?))?)?|chat(/botones/[a-z0-9][a-z0-9-]{0,63})?|requisitos(/[1-9][0-9]{0,5})?|actividades(/[1-9][0-9]{0,5})?|consultas)$
 	}
 
 	# La captura de un vuelo que sube el viajero (16.5): la única ruta que lleva una imagen, con su propio tope, el

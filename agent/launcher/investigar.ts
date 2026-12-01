@@ -133,6 +133,7 @@ import {
   avisosDeLosAbiertos,
   conLasDeAntes,
   entradasDeAntes,
+  entradasDeUnaConsulta,
   repartirLasEntradas,
   ENTRADAS,
   losDiasSinEntradas,
@@ -282,7 +283,7 @@ function sinRomperse(puerta: (e: unknown) => Rojo[], entrega: unknown): Rojo[] {
  * Recoge a un asiento: si no ha entregado, se le espera; si su entrega pasa la puerta de todos y la suya, se da por
  * buena; si no, vuelve a su asiento con lo que estaba mal, dos veces como mucho.
  */
-function recoger<T>(
+export function recoger<T>(
   run: string,
   base: string,
   asiento: string,
@@ -354,7 +355,8 @@ const nochesDe = (viaje: Entendido): number => diasDe(viaje.dates.check_in, viaj
 
 type DeLosSitios = { sitios: Sitio[]; resumenes: Record<string, string> };
 
-async function traerSitios(run: string, viaje: Entendido, f: Fuentes): Promise<void> {
+/** Los sitios del destino, de los datos abiertos, con lo que dicen sus artículos: `sitios.json`. También en 17.4. */
+export async function traerSitios(run: string, viaje: Entendido, f: Fuentes): Promise<void> {
   const sitios = await f.sitios(viaje);
   let resumenes = new Map<string, string>();
   const avisos: string[] = [];
@@ -502,7 +504,8 @@ function mediaDe(run: string): MediaDeAlrededor | null {
   return mediaDeAlrededor(transporte, e.moneda, e.entrada, e.salida, MEDIA_DE_ALREDEDOR.minimoDeDias);
 }
 
-function piezasDeLosSitios(run: string, viaje: Entendido): Pieza[] {
+/** Lo que se le da al del día a día: lo entendido, la ruta del run (`ruta.json`), los días y los sitios. */
+export function piezasDeLosSitios(run: string, viaje: Entendido): Pieza[] {
   const { entrega, zonas } = leer<DeLaRuta>(run, "ruta.json");
   const route = {
     shape: entrega.shape,
@@ -581,10 +584,14 @@ function caminosDelRun(run: string): TablaDeCaminos | null {
   return tabla.caminos.length > 0 ? tabla : null;
 }
 
-async function repartirLosDias(run: string, viaje: Entendido, entrega: EntregaDeSitios, f: Fuentes): Promise<Rojo[]> {
+/** Las fotos de los sitios que van a los días: los elegidos y los tuyos. Sin la fuente, sin fotos, y se dice. */
+export async function fotosDeLosDias(
+  run: string,
+  entrega: EntregaDeSitios,
+  f: Pick<Fuentes, "fotos">,
+): Promise<{ fotos: Map<string, Foto>; avisos: string[] }> {
   const { sitios } = leer<DeLosSitios>(run, "sitios.json");
   const elegidos = new Set(entrega.go.map((x) => x.id));
-  // Tus sitios (16.6): los que añadiste y no eligió el del día a día entran también, como paradas tuyas.
   const tuyos = tusSitiosDelRun(run).filter((s) => !elegidos.has(s.id));
   const archivos = [...sitios.filter((s) => elegidos.has(s.id)), ...tuyos].flatMap((s) =>
     s.archivo !== null ? [s.archivo] : [],
@@ -596,6 +603,29 @@ async function repartirLosDias(run: string, viaje: Entendido, entrega: EntregaDe
   } catch (error) {
     avisos.push(`sin fotos de los sitios: ${error instanceof Error ? error.message : String(error)}`);
   }
+  return { fotos, avisos };
+}
+
+async function repartirLosDias(run: string, viaje: Entendido, entrega: EntregaDeSitios, f: Fuentes): Promise<Rojo[]> {
+  const { fotos, avisos } = await fotosDeLosDias(run, entrega, f);
+  return repartirLosDiasConFotos(run, viaje, entrega, fotos, avisos);
+}
+
+/**
+ * Los días, con las fotos ya traídas: las paradas elegidas y las tuyas, repartidas por el ritmo desde el centro del
+ * destino, sin poner un sitio el día que se sabe que cierra, y su puerta 9. Guarda `dias.json`. También en 17.4.
+ */
+export function repartirLosDiasConFotos(
+  run: string,
+  viaje: Entendido,
+  entrega: EntregaDeSitios,
+  fotos: Map<string, Foto>,
+  avisos: string[],
+): Rojo[] {
+  const { sitios } = leer<DeLosSitios>(run, "sitios.json");
+  const elegidos = new Set(entrega.go.map((x) => x.id));
+  // Tus sitios (16.6): los que añadiste y no eligió el del día a día entran también, como paradas tuyas.
+  const tuyos = tusSitiosDelRun(run).filter((s) => !elegidos.has(s.id));
   const paradas = [
     ...paradasDe(entrega, sitios, fotos),
     ...tuyos.map((s) => paradaTuya(s, viaje.language, s.archivo === null ? null : (fotos.get(s.archivo) ?? null))),
@@ -965,11 +995,11 @@ function recontarLosViajeros(run: string, base: Entendido): void {
  * tanda que falla, que tarda más que su tope o que no pasa su puerta tras sus vueltas se queda sin lo suyo; si son
  * todas, la capa falta entera, con su porqué. El viaje se hace igual.
  */
-function deUnaCapa<E, F extends { falta: FaltaDeUnaCapa | null }>(
+export function deUnaCapa<E, F extends { falta: FaltaDeUnaCapa | null }>(
   run: string,
   c: CapaDeIA<E, F>,
   m: Material,
-  f: Fuentes,
+  f: Pick<Fuentes, "contratos">,
 ): string[] {
   const contratos = f.contratos ?? CONTRATOS;
   const conContrato = hayContrato(c.asiento, contratos);
@@ -1029,12 +1059,29 @@ function capasDeDetras(run: string, viaje: Entendido, f: Fuentes): string[] {
 /** El de las entradas, en cuanto se saben los sitios elegidos (14.4), con lo que dicen de ellos los datos abiertos. */
 async function lasEntradas(run: string, viaje: Entendido, elegida: EntregaDeSitios, f: Fuentes): Promise<string[]> {
   if (hay(run, ENTRADAS) && capaDelRun<{ falta: unknown }>(run, ENTRADAS)?.falta !== "no_contract") return [];
+  const abiertos = await traerLosAbiertos(run, losElegidos(run, elegida), f.abiertos);
+  return lasEntradasConLosAbiertos(run, viaje, elegida, abiertos, f);
+}
+
+/** Los sitios elegidos, de los de `sitios.json`, en el orden en que los eligió. */
+export function losElegidos(run: string, elegida: EntregaDeSitios): Sitio[] {
   const { sitios } = leer<DeLosSitios>(run, "sitios.json");
-  const abiertos = await traerLosAbiertos(
-    run,
-    elegida.go.flatMap((x) => sitios.find((s) => s.id === x.id) ?? []),
-    f.abiertos,
-  );
+  return elegida.go.flatMap((x) => sitios.find((s) => s.id === x.id) ?? []);
+}
+
+/**
+ * El de las entradas con lo que dicen los datos abiertos ya traído: lo monta por tandas, lo recoge y guarda
+ * `entradas.json`. Devuelve los puestos que esperan. También en 17.4.
+ */
+export function lasEntradasConLosAbiertos(
+  run: string,
+  viaje: Entendido,
+  elegida: EntregaDeSitios,
+  abiertos: Material["abiertos"],
+  f: Pick<Fuentes, "contratos">,
+): string[] {
+  if (hay(run, ENTRADAS) && capaDelRun<{ falta: unknown }>(run, ENTRADAS)?.falta !== "no_contract") return [];
+  const { sitios } = leer<DeLosSitios>(run, "sitios.json");
   // Si pasan del tope, se miran primero los imprescindibles y los que tienen puerta (14.4).
   const elegidos = ordenParaMirar(elegida.go, sitios, abiertos);
   // En un run que rehace otro con los mismos sitios por mirar (ni otras fechas ni otro destino), las de antes siguen
@@ -1044,6 +1091,16 @@ async function lasEntradas(run: string, viaje: Entendido, elegida: EntregaDeSiti
     r === null || (entradasQueSeMiran(r.cambio) && !r.cambio.includes("tickets"))
       ? null
       : entradasDeAntes(join(run, "..", String(r.de)), viaje);
+  // Las que trae una consulta suelta de las actividades que pedía lo mismo (17.4): de cada sitio que se elige otra vez,
+  // la suya, mirada para estas mismas fechas y este mismo grupo; solo se miran los que no miró.
+  const deUnaConsulta = deAntes === null ? entradasDeUnaConsulta(run) : null;
+  if (deUnaConsulta !== null) {
+    const yaMirados = new Set(deUnaConsulta.map((e) => e.parada));
+    const nuevos = elegidos.filter((s) => !yaMirados.has(s.id)).map((s) => s.id);
+    const { aMirar, fijas } = repartirLasEntradas(elegidos, deUnaConsulta, nuevos, abiertos);
+    const capa = conLasDeAntes(capaDeLasEntradasDe(run), fijas);
+    return deUnaCapa(run, capa, materialDeLasCapas(run, viaje, aMirar, abiertos), f);
+  }
   if (deAntes === null)
     return deUnaCapa(run, capaDeLasEntradasDe(run), materialDeLasCapas(run, viaje, elegidos, abiertos), f);
   const pedidos = esUnPedidoDeEntradas(r?.pedido) ? r.pedido.sights : [];

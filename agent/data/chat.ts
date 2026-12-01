@@ -221,6 +221,10 @@ export const PANTALLAS_DEL_CHAT = {
    * Cada motor suelto tiene la suya, con el nombre de su `pantalla` en `MOTORES` (`agent/data/acciones.ts`).
    */
   requirements: "the papers on their own, without a trip; ref is the number of the check, or none while asking",
+  /** El motor de las actividades, suelto (17.4): sin `ref`, lo que se le pide; con `ref`, su consulta. */
+  activities_search:
+    "what to see on its own, without a trip: the sights worth it, their tickets and the days; ref is the number of " +
+    "the search, or none while asking",
   /** Tu panel: tus viajes y tus consultas sueltas. */
   trips: "the traveller's trips and checks",
   /** Tu clave de IA y lo gastado. */

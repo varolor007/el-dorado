@@ -93,6 +93,9 @@ const ADMITIDO: [RegExp, string[]][] = [
   [/^consultas$/, ["GET"]],
   [/^requisitos$/, ["POST"]],
   [/^requisitos\/[1-9][0-9]{0,5}$/, ["GET"]],
+  // El de las actividades (17.4): pedirla con tu botón y ver cómo va.
+  [/^actividades$/, ["POST"]],
+  [/^actividades\/[1-9][0-9]{0,5}$/, ["GET"]],
 ];
 
 /** Si la web le pasa esa petición a la casa: "ok", o por qué no. */

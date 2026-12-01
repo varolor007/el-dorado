@@ -10,6 +10,7 @@ import { MOTORES, type ClaveDeMotor } from "../../../agent/data/acciones.ts";
 import { CLASES_DE_DESTINO } from "../../../agent/scripts/formas.ts";
 import type { SitioElegido } from "../../../agent/scripts/empezar.ts";
 import type { DeLosPapeles } from "../../../agent/output/viaje.ts";
+import { actividadesQueValen, type DeLasActividades } from "./actividades.ts";
 
 /** Un motor, como lo ve la web: su ruta en la casa, su pantalla y lo que deja, de su fila en `MOTORES`. */
 export type MotorDeLaWeb = { clave: ClaveDeMotor; ruta: string; pantalla: string; deja: string; hecho: boolean };
@@ -73,6 +74,8 @@ export type Consulta = {
   trips: string[];
   /** Lo del de los requisitos: su tabla, con la forma de la de un viaje. */
   papers?: DeLosPapeles | null;
+  /** Lo del de las actividades (17.4): sus días, con la forma de los de un viaje. */
+  activities?: DeLasActividades | null;
 };
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -114,6 +117,7 @@ export function consultaQueVale(x: unknown): Consulta | null {
     spent: { usd: spent.usd as number, known: spent.known !== false },
     trips: Array.isArray(x.trips) ? x.trips.filter((t): t is string => typeof t === "string" && ID.test(t)) : [],
     ...(objeto(x.papers) ? { papers: x.papers as unknown as DeLosPapeles } : {}),
+    ...(objeto(x.activities) ? { activities: actividadesQueValen(x.activities) } : {}),
   };
 }
 
