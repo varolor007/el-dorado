@@ -5,12 +5,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { LETRAS_DE_UN_NOMBRE, MEDIOS, RADIOS } from "../../agent/data/ruta.ts";
+import { BASES_COMO_MUCHO } from "../../agent/data/bases.ts";
+import { LETRAS_DE_UN_NOMBRE, MEDIOS, NOCHES_POR_BASE, RADIOS } from "../../agent/data/ruta.ts";
 import { esNombre, imprescindiblesDeLaRuta, puertaRuta, type MaterialDeRuta } from "../../agent/gates/puerta_ruta.ts";
 import { nombreDeFuera } from "../../agent/gates/textos.ts";
 import { FORMAS_DE_VIAJE, type EntregaDeRuta } from "../../agent/scripts/formas.ts";
 import { diasDe, lugarDe, resolverZonas } from "../../agent/scripts/ruta.ts";
 import { minutosEntre } from "../../agent/tools/distancias.ts";
+import { TEXTOS } from "../../web/src/lib/textos.ts";
 import { ENTENDIDO, entregaDeRuta, LUGARES, SITIOS } from "../cases/inventado/investigacion.ts";
 
 const CONTRATO = resolve(import.meta.dirname, "..", "..", "agent", "contracts", "route-planner");
@@ -53,6 +55,63 @@ test("el contrato nombra las formas, los radios y los medios que el código acep
   for (const medio of MEDIOS) assert.ok(entrega.includes("`" + medio + "`"), medio);
   // Lo que la puerta pide de un nombre, el contrato lo dice: un rojo por una regla que no está escrita no es justo.
   assert.equal(entrega.split(`${LETRAS_DE_UN_NOMBRE} characters at most`).length - 1, 2);
+});
+
+/** Una ruta de tantas bases, de dos noches cada una, con un traslado sabido entre cada dos. */
+function conBases(cuantas: number): { cambia: (e: Entrega) => void; material: MaterialDeRuta } {
+  const cambia = (e: Entrega): void => {
+    const zona = e.bases[0].zones[0];
+    e.shape = "route";
+    e.bases = Array.from({ length: cuantas }, (_, i) => ({
+      id: `b${i + 1}`,
+      name: `Pueblo Inventado ${i + 1}`,
+      nights: NOCHES_POR_BASE,
+      why: "there is something to see",
+      zones: [{ ...zona, id: `z${i + 1}` }],
+    }));
+    e.transfers = e.bases.slice(1).map((b: Entrega, i: number) => ({
+      from: `b${i + 1}`,
+      to: b.id,
+      minutes: 95,
+      by: "train",
+      source: "t1",
+    }));
+    e.entry.base = "b1";
+    e.exit.base = `b${cuantas}`;
+  };
+  return { cambia, material: { ...MATERIAL, noches: cuantas * NOCHES_POR_BASE } };
+}
+
+test("trampa: más bases que el tope, y la ruta vuelve a su asiento para que quite bases", () => {
+  const tope = conBases(BASES_COMO_MUCHO);
+  assert.deepEqual(rojosDe(tope.cambia, tope.material), []);
+  const demas = conBases(BASES_COMO_MUCHO + 1);
+  assert.deepEqual(rojosDe(demas.cambia, demas.material), [
+    `bases: lleva ${BASES_COMO_MUCHO + 1} bases y son ${BASES_COMO_MUCHO} como mucho: quita bases, no aprietes`,
+  ]);
+  // El contrato lo dice, con el mismo número, y el viajero lo ve antes de empezar si quiere ver más de un sitio.
+  assert.match(leer("RULES.md"), new RegExp(`RU2\\. .*${BASES_COMO_MUCHO} bases at most`, "s"));
+  for (const idioma of ["en", "es"] as const)
+    assert.ok(TEXTOS[idioma].empezar.variasBasesCuestan(BASES_COMO_MUCHO).includes(String(BASES_COMO_MUCHO)));
+  const empezar = readFileSync(resolve(import.meta.dirname, "../../web/src/piezas/Empezar.tsx"), "utf8");
+  assert.match(empezar, /variasBasesCuestan\(BASES_COMO_MUCHO\)/);
+});
+
+test("trampa: el nombre de una base o de una zona con un dominio, un teléfono, un correo o marcas de dirección", () => {
+  const malos = ["pueblo-inventado.example", "+34 600 123 456", "ana@inventado.example", "Pueblo\u202eInventado"];
+  for (const malo of malos) {
+    const deLaBase = rojosDe((e) => (e.bases[0].name = malo));
+    assert.equal(deLaBase.length, 1, malo);
+    assert.match(deLaBase[0], /^bases\[0\]: su nombre /, malo);
+    const deLaZona = rojosDe((e) => (e.bases[0].zones[0].name = malo));
+    assert.equal(deLaZona.length, 1, malo);
+    assert.match(deLaZona[0], /^bases\[0\]\.zones\[0\]: su nombre /, malo);
+  }
+  // Un nombre de verdad, con su número corto, sigue pasando.
+  assert.deepEqual(
+    rojosDe((e) => (e.bases[0].name = "Barrio 2 de Mayo")),
+    [],
+  );
 });
 
 test("las normas del asiento de la ruta van de la RU1 a la RU9, y el contrato dice lo que no ve", () => {

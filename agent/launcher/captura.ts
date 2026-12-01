@@ -334,20 +334,31 @@ function puntasDelViaje(
 ): { llegar: PuntaDelViaje; volver: PuntaDelViaje } {
   const lyv = llegarYVolverDe(run)?.busqueda ?? null;
   const de = (l: { codigo: string; nombre: string }): SitioDelViaje => ({ codigo: l.codigo, nombre: l.nombre });
-  const origen: SitioDelViaje[] =
-    entendido.origin === null ? [] : [{ codigo: entendido.origin.airport ?? "", nombre: entendido.origin.name }];
+  // Lo que se dice por su nombre, sin código (una base, o donde sales sin aeropuerto dicho), lleva el aeropuerto que la
+  // casa ya conoce para esa punta: el de su billete o, si solo miró uno, ese. Si no sabe ninguno, va sin código, y una
+  // captura que solo casa por él no entra (15.7): un billete sin aeropuerto no se puede cerrar.
+  const conocido = (elegido: string | undefined, lugares: { codigo: string }[] | undefined): string =>
+    elegido ?? (lugares?.length === 1 ? lugares[0].codigo : "");
+  const origen = (codigo: string): SitioDelViaje[] =>
+    entendido.origin === null ? [] : [{ codigo: entendido.origin.airport || codigo, nombre: entendido.origin.name }];
   const primera = pb.bases[0];
   const ultima = pb.bases[pb.bases.length - 1];
   return {
     llegar: {
       fecha: pb.llegar.fecha,
-      salida: [...(lyv?.llegar.de ?? []).map(de), ...origen],
-      llegada: [...(lyv?.llegar.a ?? []).map(de), { codigo: "", nombre: primera.nombre }],
+      salida: [...(lyv?.llegar.de ?? []).map(de), ...origen(conocido(lyv?.llegar.elegido?.origen, lyv?.llegar.de))],
+      llegada: [
+        ...(lyv?.llegar.a ?? []).map(de),
+        { codigo: conocido(lyv?.llegar.elegido?.destino, lyv?.llegar.a), nombre: primera.nombre },
+      ],
     },
     volver: {
       fecha: pb.volver.fecha,
-      salida: [...(lyv?.volver.de ?? []).map(de), { codigo: "", nombre: ultima.nombre }],
-      llegada: [...(lyv?.volver.a ?? []).map(de), ...origen],
+      salida: [
+        ...(lyv?.volver.de ?? []).map(de),
+        { codigo: conocido(lyv?.volver.elegido?.origen, lyv?.volver.de), nombre: ultima.nombre },
+      ],
+      llegada: [...(lyv?.volver.a ?? []).map(de), ...origen(conocido(lyv?.volver.elegido?.destino, lyv?.volver.a))],
     },
   };
 }

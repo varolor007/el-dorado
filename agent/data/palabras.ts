@@ -77,6 +77,21 @@ export const AVISOS: Record<string, { ia: string; precios: string }> = {
   },
 };
 
+/**
+ * El aviso de la casa cuando la fuente de vuelos no contestó al buscar cómo llegar o volver en un viaje de varias
+ * bases: así el viajero sabe que no es que no haya vuelo. En su idioma; si no, en inglés.
+ */
+export const SIN_CONTESTAR_LOS_VUELOS: Record<string, { llegar: string; volver: string }> = {
+  en: {
+    llegar: "The flight search did not answer when looking for how to get there: its price is not known and not added.",
+    volver: "The flight search did not answer when looking for how to get back: its price is not known and not added.",
+  },
+  es: {
+    llegar: "La búsqueda de vuelos no contestó al buscar cómo llegar: no se sabe su precio y no se suma.",
+    volver: "La búsqueda de vuelos no contestó al buscar cómo volver: no se sabe su precio y no se suma.",
+  },
+};
+
 /** Los dos avisos de siempre, en el idioma del viajero; si en el suyo no están escritos, en inglés: nunca sin ellos. */
 export function avisosDe(idioma: string): { ia: string; precios: string } {
   return Object.hasOwn(AVISOS, idioma) ? AVISOS[idioma] : AVISOS.en;

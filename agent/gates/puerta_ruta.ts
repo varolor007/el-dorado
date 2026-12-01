@@ -8,15 +8,17 @@
 // rápido que se sabe no cabe en medio día, es un rojo, y la ruta vuelve a su asiento con los tiempos medidos en su
 // material. Un traslado del que no se sabe nada no es un rojo: la casa lo dice.
 
-import { MEDIO_DIA_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
+import { BASES_COMO_MUCHO, MEDIO_DIA_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
 import { COSAS } from "../data/gustos.ts";
 import { ANCLAS_POR_ZONA, CERCA_POR_ZONA, MEDIOS, NOCHES_POR_BASE, RADIOS, ZONAS_POR_BASE } from "../data/ruta.ts";
 import { FORMAS_DE_VIAJE, SIN_SABER, type Entendido, type Lugar } from "../scripts/formas.ts";
 import type { Rojo, Veredicto } from "./puerta_busqueda.ts";
-import { esNombre } from "./textos.ts";
+import { esNombre, pegaDeNombreDeFuera } from "./textos.ts";
 
 // Qué es un nombre (corto, en una línea y sin direcciones) se dice en `textos.ts`, para que lo use también quien lee
-// nombres de fuera. Sigue saliendo de aquí, que es donde estaba.
+// nombres de fuera. Sigue saliendo de aquí, que es donde estaba. El de una base y el de una zona pasan además lo que
+// se pide a un nombre de fuera (`pegaDeNombreDeFuera`: sin dominios, correos, teléfonos ni marcas de control), porque
+// los ve el viajero y van a otros asientos.
 export { esNombre };
 
 /**
@@ -80,6 +82,10 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
   let suma = 0;
   if (bases.length === 0) rojo("bases", "no hay ninguna base");
   if (forma === "route" && bases.length < 2) rojo("bases", "una ruta lleva dos bases o más");
+  // Un tope de bases (RU2): lo que se pide a las fuentes se multiplica por ellas. Si son más, la ruta vuelve a su
+  // asiento para que quite bases, como cuando no caben en los días.
+  if (bases.length > BASES_COMO_MUCHO)
+    rojo("bases", `lleva ${bases.length} bases y son ${BASES_COMO_MUCHO} como mucho: quita bases, no aprietes`);
   if ((forma === "single_base" || forma === "base_with_day_trips") && bases.length > 1)
     rojo("bases", "dice que hay una sola base y entrega más de una");
   // Si el viajero dijo que no quiere ver más de un sitio, se duerme en uno: con excursiones, si hacen falta (26-nov).
@@ -91,6 +97,7 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
     if (idsDeBase.includes(cruda.id)) rojo(donde, `la base ${cruda.id} sale dos veces`);
     idsDeBase.push(cruda.id);
     if (!esNombre(cruda.name)) rojo(donde, "no dice dónde se duerme, con un nombre corto");
+    else if (pegaDeNombreDeFuera(cruda.name) !== null) rojo(donde, `su nombre ${pegaDeNombreDeFuera(cruda.name)}`);
     if (!esTexto(cruda.why)) rojo(donde, "no dice por qué se duerme ahí");
     if (!entero(cruda.nights) || cruda.nights < 1) rojo(donde, "sus noches no son un número entero de noches");
     else {
@@ -109,6 +116,7 @@ export function puertaRuta(entrega: unknown, m: MaterialDeRuta): Veredicto {
       if (idsDeZona.includes(z.id)) rojo(aqui, `la zona ${z.id} sale dos veces`);
       idsDeZona.push(z.id);
       if (!esNombre(z.name)) rojo(aqui, "no tiene un nombre corto, de una línea y sin direcciones");
+      else if (pegaDeNombreDeFuera(z.name) !== null) rojo(aqui, `su nombre ${pegaDeNombreDeFuera(z.name)}`);
       if (!esTexto(z.why)) rojo(aqui, "no dice qué hay ahí");
       if (!(typeof z.radius_m === "number" && RADIOS.includes(z.radius_m))) rojo(aqui, "su radio no es de su lista");
       const anclas = lista(z.anchors);

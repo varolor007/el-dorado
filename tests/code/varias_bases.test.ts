@@ -150,8 +150,47 @@ test("una base sin ninguna cama para el viaje y lo dice con su nombre", async ()
     const { estado } = await investigaConBases(run, () => fuentesDeVariasBases({ vacia: "b2" }));
     assert.equal(estado.parado?.paso, "la búsqueda de alojamiento");
     assert.equal(estado.parado!.rojos.length, 1);
-    assert.equal(estado.parado!.rojos[0].donde, "b2");
+    assert.equal(estado.parado!.rojos[0].donde, "alojamiento");
     assert.match(estado.parado!.rojos[0].que, /^Sierra Inventada: /);
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+  }
+});
+
+test("si la fuente de vuelos no contesta al buscar cómo llegar, el viaje y la web lo dicen", async () => {
+  const run = runNuevo(ENTENDIDO_DE_BASES);
+  const fuentes = (): Fuentes => {
+    const f = fuentesDeVariasBases();
+    const vuelos = f.transporte!;
+    return {
+      ...f,
+      transporte: {
+        ...vuelos,
+        async fechas(t) {
+          if (t.origen === "OOO" && t.destino === "AAA") throw new Error("la fuente no contesta");
+          return vuelos.fechas(t);
+        },
+      },
+    };
+  };
+  try {
+    const { estado } = await investigaConBases(run, fuentes);
+    assert.equal(estado.hecho, true, JSON.stringify(estado.parado));
+    const v = leerJson(join(run, "viaje.json")) as Viaje;
+    assert.deepEqual(comprobarViaje(v), []);
+    // Llegar no se sabe; volver sí.
+    for (const m of v.maneras) {
+      assert.equal(m.porBases!.partes.llegar, null);
+      assert.notEqual(m.porBases!.partes.volver, null);
+    }
+    // El que cruza lo lee en sus notas, con su porqué, y el viajero en los avisos del viaje, que enseña la web.
+    const tabla = leerJson(join(run, "tabla-1.json")) as Tabla;
+    assert.ok(tabla.notes.some((n) => /^getting there: the flight source did not answer/.test(n)));
+    assert.ok(!tabla.notes.some((n) => /^getting back: /.test(n)));
+    assert.ok(
+      v.avisos.some((a) => /no contestó/.test(a) && /llegar/.test(a)),
+      v.avisos.join(" | "),
+    );
   } finally {
     rmSync(run, { recursive: true, force: true });
   }
@@ -169,11 +208,12 @@ test("un traslado sin medir no se inventa: su modo es ninguno, no suma, y los d�
         [null, null],
       );
       assert.equal(m.porBases!.partes.traslados, null);
+      assert.deepEqual(m.porBases!.partes.trasladosSinSumar, ["b1>b2", "b2>b3"]);
     }
     const dias = leerJson(join(run, "dias.json"));
     assert.equal(Object.keys(dias.porBase.topes).length, 2);
     const tabla = leerJson(join(run, "tabla-1.json")) as Tabla;
-    assert.ok(tabla.notes.some((n) => /nothing is known; the transfers are in no total/.test(n)));
+    assert.ok(tabla.notes.some((n) => /nothing is known; this transfer is not added to any total/.test(n)));
   } finally {
     rmSync(run, { recursive: true, force: true });
   }
@@ -264,7 +304,7 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
       ["l2", 255, 9.6],
     ]),
   } as Record<string, Busqueda>;
-  const tabla = montarTablaPorBases({
+  const piezas = {
     viaje: ENTENDIDO_DE_BASES,
     bases: pb.bases.map((base) => ({ base, busqueda: busquedas[base.id] })),
     zonas: ruta.zonas,
@@ -275,18 +315,24 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
     palancas: [],
     ronda: 1,
     notas: [],
-  });
+  };
+  const tabla = montarTablaPorBases(piezas);
+  // Una parada que no es de ninguna base no cuenta en las cribas de ninguna: no se pierde en silencio, se dice.
+  assert.ok(!tabla.notes.some((n) => n.startsWith("stops: ")));
+  const conUnaSinBase = montarTablaPorBases({ ...piezas, paradas: { "": [{ lat: 11.3, lon: 21.5 }] } });
+  assert.ok(conUnaSinBase.notes.some((n) => /^stops: 1 stop is of no base/.test(n)));
   const marcada = (m: string) => tabla.rows.find((r) => r.marks.includes(m))!;
   const barata = marcada("cheapest");
   const mejor = marcada("best_value");
   // El más barato de cada base: 300 + 200 + 250 = 750 de dormir, 360 + 340 de billetes, y los traslados, el más
-  // rápido de cada uno (el coche, que en el primero no tiene precio): no suman.
+  // rápido de cada uno (el coche): el del primero no tiene precio y no suma, y el del segundo (70) sí.
   assert.deepEqual(
     barata.bases!.map((b) => b.lodging),
     ["p1", "s1", "l1"],
   );
-  assert.equal(barata.parts!.transfers, "unknown");
-  assert.equal(barata.total, 750 + 360 + 340);
+  assert.equal(barata.parts!.transfers, 70);
+  assert.deepEqual(barata.parts!.transfers_not_added, ["b1>b2"]);
+  assert.equal(barata.total, 750 + 360 + 340 + 70);
   assert.equal(barata.lodging_total, 750);
   assert.equal(barata.transport_total, 700);
   // La mejor por lo que cuesta de cada base.
@@ -294,14 +340,14 @@ test("las tres maneras y sus totales, a mano: la más barata, la mejor por lo qu
     mejor.bases!.map((b) => b.lodging),
     ["p1", "s2", "l2"],
   );
-  assert.equal(mejor.total, 300 + 220 + 255 + 700);
+  assert.equal(mejor.total, 300 + 220 + 255 + 700 + 70);
   // La de una base cambiada: en la primera base, p2 gana 0,8 de nota por 150 de más; es la única que sube la nota.
   const distinta = marcada("one_base_changed");
   assert.deepEqual(
     distinta.bases!.map((b) => b.lodging),
     ["p2", "s2", "l2"],
   );
-  assert.equal(distinta.total, 450 + 220 + 255 + 700);
+  assert.equal(distinta.total, 450 + 220 + 255 + 700 + 70);
   // La nota de cada fila, la media de la de la casa en sus bases por sus noches (tres, dos y dos).
   const [n1, n2, n3] = barata.bases!.map((b) => b.score as number);
   assert.equal(barata.score, Math.round(((n1 * 3 + n2 * 2 + n3 * 2) / 7) * 10) / 10);

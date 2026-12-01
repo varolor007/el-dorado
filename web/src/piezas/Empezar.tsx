@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BASES_COMO_MUCHO } from "../../../agent/data/bases.ts";
 import { MONEDA_DE, monedaDe } from "../../../agent/data/monedas.ts";
 import { VIAJEROS } from "../../../agent/data/viaje.ts";
 import { entendidoDe, type Respuestas } from "../../../agent/scripts/empezar.ts";
@@ -75,6 +76,8 @@ export function Una<T extends string | boolean>(x: {
   opciones: Opcion<T>[];
   valor: T | null;
   alElegir: (v: T) => void;
+  /** Lo que conviene saber de lo elegido, debajo. */
+  nota?: string | null;
 }) {
   return (
     <div className="toques" role="group" aria-label={x.titulo}>
@@ -92,6 +95,7 @@ export function Una<T extends string | boolean>(x: {
           </button>
         ))}
       </div>
+      {x.nota && <small className="suave">{x.nota}</small>}
     </div>
   );
 }
@@ -399,6 +403,7 @@ export function Empezar({ t, idioma, inicial, viaje, cuenta, alEmpezar, alVistaz
                 opciones={siONo}
                 valor={r.moverse.variosSitios}
                 alElegir={(variosSitios) => pon({ moverse: { ...r.moverse, variosSitios } })}
+                nota={r.moverse.variosSitios === true ? x.variasBasesCuestan(BASES_COMO_MUCHO) : null}
               />
               <Una
                 titulo={x.salirDelPais}

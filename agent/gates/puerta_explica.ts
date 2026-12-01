@@ -39,13 +39,14 @@ const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 /** Verdadero si hay algo sin confirmar que el viajero tiene que saber. */
 export function hayAlgoSinSaber(dado: ParaExplicar): boolean {
   // Con varias bases, lo sin confirmar va con su base delante («b2:must:gym»), y una parte del total sin saber (un
-  // billete o los traslados) también se le dice al viajero (15.6).
+  // billete o los traslados) también se le dice al viajero (15.6), como un solo traslado que no suma.
   const deLasManeras = dado.ways.ways.some(
     (w) =>
       w.cancellable === "unknown" ||
       w.unconfirmed.some((x) => x.startsWith("must:") || x.includes(":must:")) ||
       (w.parts !== undefined &&
-        [w.parts.getting_there, w.parts.getting_back, w.parts.transfers].some((x) => x === "unknown")),
+        ([w.parts.getting_there, w.parts.getting_back, w.parts.transfers].some((x) => x === "unknown") ||
+          (w.parts.transfers_not_added ?? []).length > 0)),
   );
   return deLasManeras || dado.checks.some((c) => c.status !== "ok");
 }
