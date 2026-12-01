@@ -2196,6 +2196,11 @@ const en = {
     noSeSabe: (partes: string[]) =>
       `Not known yet, and not added: ${new Intl.ListFormat("en", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo: string | null) => (modo === null ? "with no known way yet" : modo),
+    // Buscar otra vez desde la ficha de un alojamiento, con varias bases (15.7): solo en su base.
+    soloEnLaBase: (nombre: string) => `Only in ${nombre}: the other places stay as they are.`,
+    // Lo que moviste a un día de otra base y no cabe (15.7): se queda donde estaba, y se dice por qué.
+    noSeMueve: (parada: string, dia: number, base: string) =>
+      `${parada} cannot go to day ${dia}: from where you sleep in ${base} it is more than a day there and back. It stays where it was.`,
   },
 };
 
@@ -4228,6 +4233,9 @@ const es: Textos = {
     noSeSabe: (partes) =>
       `Todavía no se sabe, y no se suma: ${new Intl.ListFormat("es", { type: "conjunction" }).format(partes.map((x) => x.toLowerCase()))}.`,
     vaEn: (modo) => (modo === null ? "sin un modo sabido todavía" : modo),
+    soloEnLaBase: (nombre) => `Solo en ${nombre}: los demás sitios se quedan como están.`,
+    noSeMueve: (parada, dia, base) =>
+      `${parada} no puede ir al día ${dia}: desde donde duermes en ${base} es más de un día ir y volver. Se queda donde estaba.`,
   },
 };
 

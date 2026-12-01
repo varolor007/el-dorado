@@ -17,6 +17,7 @@ import {
   type PesoDeGusto,
 } from "../../../agent/scripts/alojamiento.ts";
 import type { Impacto } from "../../../agent/scripts/impacto.ts";
+import { baseDelAlojamiento, baseDelDia, esDeVariasBases, porBasesDe } from "../lib/bases.ts";
 import { pideALaCasa } from "../lib/cuenta.ts";
 import { dinero } from "../lib/formato.ts";
 import type { Textos } from "../lib/textos.ts";
@@ -273,9 +274,15 @@ function BuscarOtraVez({ t, idioma, id, viaje, a, gustos }: Props) {
   const [estrellas, setEstrellas] = useState<number>(0);
   const [tope, setTope] = useState<string>("");
   const cambio = useCambio(id);
-  const centro = zona === "aqui" ? a.punto : zona === "lugares" ? centroDeLoQueVes(viaje) : null;
+  // Con varias bases (15.7), se busca otra vez solo en la base de este alojamiento: «cerca de lo que vas a ver» es
+  // cerca de lo que ves desde ella, y las demás bases se quedan como estaban.
+  const base = esDeVariasBases(viaje) ? baseDelAlojamiento(viaje, a.id) : null;
+  const deLaBase = (v: Viaje): Viaje =>
+    base === null ? v : { ...v, dias: v.dias.filter((d) => baseDelDia(porBasesDe(v).bases, d.fecha) === base.id) };
+  const centro = zona === "aqui" ? a.punto : zona === "lugares" ? centroDeLoQueVes(deLaBase(viaje)) : null;
   const topeDado = Number(tope.replace(",", "."));
   const search = {
+    ...(base === null ? {} : { base: base.id }),
     zone: centro === null ? null : { lat: centro.lat, lon: centro.lon, radius_m: radio },
     minimums: nota === null ? null : { score: nota, reviews: opiniones, stars: estrellas },
     max_price: tope.trim() !== "" && Number.isFinite(topeDado) && topeDado > 0 ? topeDado : null,
@@ -299,6 +306,7 @@ function BuscarOtraVez({ t, idioma, id, viaje, a, gustos }: Props) {
     <div className="grupo">
       <h2 className="titulo">{m.buscar}</h2>
       <p className="suave">{m.buscarSub}</p>
+      {base !== null && <p className="dato">{t.bases.soloEnLaBase(base.nombre)}</p>}
       <span className="rotulo">{m.zona}</span>
       <div className="gustos__pesos">
         {(["asis", "aqui", "lugares"] as const).map((z) => (

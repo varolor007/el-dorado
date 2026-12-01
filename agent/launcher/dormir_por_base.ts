@@ -14,11 +14,16 @@
 //   mirar.json             (al preparar los mirados) los puestos del que mira, como siempre
 //   mirados_por_base.json  (al preparar los mirados) a quién se mira de cada base, por qué y quién se queda sin mirar
 //
+// Al cambiar el alojamiento de una base (15.7): lo pedido desde su ficha (otra zona, otros mínimos u otro tope) se
+// busca solo en esa base, y la búsqueda de las demás se copia de la versión de la que se parte, sin volver a
+// preguntar a la fuente; a quien ya se miró, en cualquier base, se le copia su mirada (`reutilizarMiradas`), y solo
+// se mira a los nuevos que caben en los topes. Los alojamientos tuyos (16.5) entran en su base.
+//
 // Este archivo no llama a ninguna IA. Lo engancha en el recorrido de la investigación el 15.6
 // (`agent/launcher/varias_bases.ts`).
 
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   CANDIDATOS_QUE_BASTAN,
   ESCALERA_DE_MINIMOS,
@@ -30,7 +35,13 @@ import {
 import { puertaBusqueda, type Rojo } from "../gates/puerta_busqueda.ts";
 import type { BaseDelViaje, PorBases } from "../output/viaje.ts";
 import { imprescindiblesDeLaFuente } from "../scripts/alojamiento.ts";
-import { anadirOfertas, buscarDondeHaya, type Busqueda, type ZonaDeBusqueda } from "../scripts/busqueda_alojamiento.ts";
+import {
+  anadirOfertas,
+  buscarDondeHaya,
+  type Busqueda,
+  type Ficha,
+  type ZonaDeBusqueda,
+} from "../scripts/busqueda_alojamiento.ts";
 import {
   juntarLasBusquedas,
   losMirados,
@@ -41,9 +52,13 @@ import {
 import type { Entendido, Ruta } from "../scripts/formas.ts";
 import type { Opciones as OpcionesDeFotos } from "../tools/fotos.ts";
 import type { Estancia } from "../tools/fuentes/tipos.ts";
+import type { LoPedidoDeUnaBase } from "../scripts/alojamiento.ts";
+import { laBaseQueSeBusca, loPedidoDeLaBase, reutilizarMiradas } from "./alojamiento.ts";
 import { estanciaDe, sinAlojamiento, type Fuentes } from "./investigar.ts";
 import { guardarJson } from "./mesa.ts";
 import { prepararMirar, type Preparado } from "./mirar.ts";
+import { rehechoDe } from "./rehacer.ts";
+import { conLosTuyos, tuyosDe } from "./tuyo.ts";
 import { contar } from "./vivo.ts";
 
 /** Lo de fuera que usa la búsqueda por base: la fuente de alojamiento y, si la hay, la de otras ofertas. */
@@ -72,9 +87,14 @@ export function estanciaDeLaBase(viaje: Entendido, base: Pick<BaseDelViaje, "ent
   return { ...estanciaDe(viaje), entrada: base.entrada, salida: base.salida };
 }
 
+/** Lo que se le da a la búsqueda de una base, además de la base: lo pedido para ella y los tuyos que van en ella. */
+export type ConLoTuyo = { pedido?: LoPedidoDeUnaBase | null; tuyos?: Ficha[] };
+
 /**
  * La búsqueda de una base, con sus fechas y sus zonas, y su puerta 4. Lo que ya es finalista de una base de antes
- * (`yaEstan`) no vuelve a salir en esta: un alojamiento va una vez en el viaje, y se dice.
+ * (`yaEstan`) no vuelve a salir en esta: un alojamiento va una vez en el viaje, y se dice. Con lo pedido desde su ficha
+ * (15.7), otra zona, otros mínimos u otro tope, como en un viaje de una base (`buscarConLoPedido`): la zona pedida no
+ * se ensancha ni se bajan los mínimos. Los tuyos de esta base entran tal cual, con su precio de estas fechas.
  */
 export async function buscarEnLaBase(
   viaje: Entendido,
@@ -82,23 +102,40 @@ export async function buscarEnLaBase(
   base: BaseDelViaje,
   f: FuentesDeDormir,
   yaEstan: ReadonlySet<string> = new Set(),
+  con: ConLoTuyo = {},
 ): Promise<BusquedaDeUnaBase> {
   const e = estanciaDeLaBase(viaje, base);
   const zonas = zonasDeLaBase(ruta, base);
+  const p = con.pedido ?? null;
   const busqueda = await buscarDondeHaya(
     f.alojamiento,
     e,
-    zonas,
+    p?.zone == null
+      ? zonas
+      : [{ id: "asked", nombre: "asked", lat: p.zone.lat, lon: p.zone.lon, radio: p.zone.radius_m }],
     {
-      minimos: ESCALERA_DE_MINIMOS,
+      minimos:
+        p?.minimums == null
+          ? ESCALERA_DE_MINIMOS
+          : [{ nota: p.minimums.score, opiniones: p.minimums.reviews, estrellas: p.minimums.stars }],
       bastan: CANDIDATOS_QUE_BASTAN,
-      radios: ESCALERA_DE_RADIO,
+      radios: p?.zone == null ? ESCALERA_DE_RADIO : [1],
       radioMaximo: RADIO_MAXIMO,
       muchosSinPrecio: MUCHOS_SIN_PRECIO,
     },
-    { finalistas: FINALISTAS, imprescindibles: imprescindiblesDeLaFuente(viaje.tastes) },
+    {
+      finalistas: FINALISTAS,
+      imprescindibles: imprescindiblesDeLaFuente(viaje.tastes),
+      ...(p?.max_price == null ? {} : { tope: p.max_price }),
+    },
   );
   const avisos: string[] = [];
+  avisos.push(
+    ...conLosTuyos(
+      busqueda,
+      (con.tuyos ?? []).filter((t) => !yaEstan.has(t.alojamiento.id)),
+    ),
+  );
   const repetidos = busqueda.finalistas.filter((x) => yaEstan.has(x.alojamiento.id));
   if (repetidos.length > 0) {
     busqueda.finalistas = busqueda.finalistas.filter((x) => !yaEstan.has(x.alojamiento.id));
@@ -131,21 +168,58 @@ export async function buscarEnLaBase(
   };
 }
 
-/** Una búsqueda por base, de una en una y en el orden de las bases. */
+/**
+ * Una búsqueda por base, de una en una y en el orden de las bases. Las que se dan en `deAntes` (por su id) no se
+ * buscan: van tal cual, y lo suyo no sale en las demás. Lo pedido y los tuyos de cada base, en `con`.
+ */
 export async function buscarPorBase(
   viaje: Entendido,
   ruta: Ruta,
   porBases: Pick<PorBases, "bases">,
   f: FuentesDeDormir,
+  con: (base: string) => ConLoTuyo = () => ({}),
+  deAntes: ReadonlyMap<string, BusquedaDeUnaBase> = new Map(),
 ): Promise<BusquedaDeUnaBase[]> {
   const hechas: BusquedaDeUnaBase[] = [];
   const yaEstan = new Set<string>();
+  for (const b of deAntes.values()) for (const x of b.busqueda.finalistas) yaEstan.add(x.alojamiento.id);
   for (const base of porBases.bases) {
-    const b = await buscarEnLaBase(viaje, ruta, base, f, yaEstan);
+    const copiada = deAntes.get(base.id);
+    const b = copiada ?? (await buscarEnLaBase(viaje, ruta, base, f, yaEstan, con(base.id)));
     for (const x of b.busqueda.finalistas) yaEstan.add(x.alojamiento.id);
     hechas.push(b);
   }
   return hechas;
+}
+
+/**
+ * Lo de la versión de la que parte este run que sigue valiendo para cada base (15.7): si el run rehace solo por lo
+ * pedido desde la ficha de una base, la búsqueda de cada una de las demás, tal cual, si es de la misma base (sus
+ * fechas y sus zonas). Vacío si el run no rehace así: entonces se busca en todas.
+ */
+export function busquedasQueSiguen(run: string, porBases: Pick<PorBases, "bases">): Map<string, BusquedaDeUnaBase> {
+  const r = rehechoDe(run);
+  const sola = laBaseQueSeBusca(run);
+  const sigue = new Map<string, BusquedaDeUnaBase>();
+  if (r === null || sola === null || !r.cambio.every((c) => c === "lodging")) return sigue;
+  const desde = join(dirname(resolve(run)), String(r.de));
+  if (!existsSync(join(desde, DORMIR_POR_BASE))) return sigue;
+  for (const antes of basesDelRun(desde)) {
+    const base = porBases.bases.find((b) => b.id === antes.base);
+    const misma =
+      base !== undefined &&
+      base.entrada === antes.entrada &&
+      base.salida === antes.salida &&
+      base.zonas.length === antes.zonas.length &&
+      base.zonas.every((z) => antes.zonas.includes(z));
+    if (misma && antes.base !== sola) sigue.set(antes.base, antes);
+  }
+  return sigue;
+}
+
+/** Los tuyos de un run que van en una base (16.5 y 15.7): los que se pusieron en ella. */
+export function tuyosDeLaBase(run: string, base: string): Ficha[] {
+  return tuyosDe(run).filter((f) => f.tuyo?.base === base);
 }
 
 /** Los rojos de la puerta 4 de todas las bases, cada uno con la base de la que es. Vacío si todas pasan. */
@@ -173,8 +247,12 @@ export async function dormirPorBase(
   porBases: Pick<PorBases, "bases">,
   f: FuentesDeDormir,
 ): Promise<DeDormir> {
-  if (!existsSync(join(run, DORMIR_POR_BASE)))
-    guardar(run, DORMIR_POR_BASE, { bases: await buscarPorBase(viaje, ruta, porBases, f) });
+  if (!existsSync(join(run, DORMIR_POR_BASE))) {
+    // Con lo pedido para una base, solo esa se busca otra vez; las demás, como estaban (15.7).
+    const deAntes = busquedasQueSiguen(run, porBases);
+    const con = (base: string): ConLoTuyo => ({ pedido: loPedidoDeLaBase(run, base), tuyos: tuyosDeLaBase(run, base) });
+    guardar(run, DORMIR_POR_BASE, { bases: await buscarPorBase(viaje, ruta, porBases, f, con, deAntes) });
+  }
   const bases = basesDelRun(run);
   return { puerta: rojosDeLasPuertas(bases), sinCama: rojosSinCama(bases) };
 }
@@ -213,7 +291,11 @@ export async function prepararLosMirados(
   }
   const mirados = losMirados(bases);
   const tuyos = busqueda.finalistas.filter((x) => x.tuyo !== undefined).map((x) => x.alojamiento.id);
-  const solo = [...mirados.map((m) => m.alojamiento), ...tuyos];
+  const caben = [...mirados.map((m) => m.alojamiento), ...tuyos];
+  // Si este run rehace el alojamiento (15.7), a quien ya se miró en la versión de antes se le copia su mirada, y no
+  // se le vuelve a mirar ni a pagar: solo se mira a los nuevos que caben en los topes.
+  const reusadas = reutilizarMiradas(run, busqueda, Number.POSITIVE_INFINITY, caben);
+  const solo = reusadas === null ? caben : [...reusadas.reusadas, ...reusadas.nuevas];
   const sinMirar = busqueda.finalistas.map((x) => x.alojamiento.id).filter((id) => !solo.includes(id));
   const estancias: Record<string, Estancia> = {};
   for (const x of busqueda.finalistas) {
@@ -224,5 +306,7 @@ export async function prepararLosMirados(
   guardar(run, MIRADOS_POR_BASE_DEL_RUN, { mirados, sinMirar });
   const avisos = [...p.avisos];
   if (sinMirar.length > 0) avisos.push(`${sinMirar.length} finalistas se quedan sin mirar: no caben en el tope`);
+  if (reusadas !== null && reusadas.reusadas.length > 0)
+    avisos.push(`${reusadas.reusadas.length} ya se miraron en la versión de antes: no se vuelven a mirar`);
   return { ...p, avisos, mirados, sinMirar };
 }

@@ -12,11 +12,12 @@
 // Un viaje de una base no pasa por aquí: sus pasos son los de siempre. Y si llega una sola base, no se pide nada.
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { SITIOS_DE_UNA_CLASE } from "../data/dia_a_dia.ts";
 import { ALREDEDOR_DE_UNA_BASE } from "../data/dias.ts";
 import { puertaDias, type MaterialDeSitios } from "../gates/puerta_dias.ts";
 import type { Rojo } from "../gates/puerta_busqueda.ts";
-import type { BaseDelViaje, Encuadre, Foto } from "../output/viaje.ts";
+import { idDelTraslado, type BaseDelViaje, type Encuadre, type Foto } from "../output/viaje.ts";
 import { basesDeLaRuta } from "../scripts/bases.ts";
 import { paradasDe } from "../scripts/dias.ts";
 import type { Entendido, EntregaDeSitios, Ruta } from "../scripts/formas.ts";
@@ -33,7 +34,7 @@ import {
 } from "../scripts/sitios_por_base.ts";
 import type { Sitio } from "../tools/sitios.ts";
 import { cierraEnElRun } from "./capa_entradas.ts";
-import { materialDelMensaje, mensajeParaElegir, type DeLosSitios } from "./dia_a_dia.ts";
+import { materialDelMensaje, mensajeDelRun, mensajeParaElegir, type DeLosSitios } from "./dia_a_dia.ts";
 import { caminosDelRun, type Fuentes } from "./investigar.ts";
 import { guardarJson } from "./mesa.ts";
 import type { Pieza } from "./puesto.ts";
@@ -55,6 +56,8 @@ export type DiasDeLasBases = {
   delDia: Record<string, string>;
   deQueBase: Record<string, string>;
   topes: Record<string, { paradas: number; minutos: number; entero: number }>;
+  /** Lo que tarda cada traslado, por su id, con lo que se repartieron los días (15.7); null, medio día. */
+  minutos?: Record<string, number | null>;
 };
 
 const leer = <T>(run: string, nombre: string): T => JSON.parse(readFileSync(join(run, nombre), "utf8")) as T;
@@ -118,6 +121,78 @@ export async function traerSitiosPorBase(
     resumenes,
     avisos: [...new Set([...(d.avisos ?? []), ...avisos])],
     porBase: { radio, cajas, deQueBase: juntos.deQueBase, lejos: juntos.lejos },
+  } satisfies DeLosSitiosPorBase);
+  return avisos;
+}
+
+/**
+ * Lo que pediste para un día y no estaba (8.6), en un viaje de varias bases (15.7): los sitios de esas clases
+ * alrededor de cada base, con la misma caja que sus sitios, como hace un viaje de una base en la caja del destino.
+ * Cada base trae como mucho los que trae un viaje de una base; cada sitio va con la base que tiene más cerca, y lo
+ * que queda lejos de todas no se da a elegir. Se pide una vez por run. Sin fuente, o si falla, se sigue con lo que
+ * había, y se dice. Devuelve sus avisos.
+ */
+export async function ampliarLosSitiosPorBase(
+  run: string,
+  viaje: Entendido,
+  f: {
+    sitiosDeClases?: (viaje: Entendido, clases: string[]) => Promise<Sitio[]>;
+    resumenes: (s: Sitio[]) => Promise<Map<string, string>>;
+  },
+): Promise<string[]> {
+  const pedido = mensajeDelRun(run);
+  if (pedido === null || pedido.look_for.length === 0) return [];
+  const d = leer<DeLosSitiosPorBase>(run, "sitios.json");
+  if (d.buscadosEn === basename(run) || d.porBase === undefined) return [];
+  const p = d.porBase;
+  const { ruta, bases } = basesDelRun(run, viaje);
+  const avisos: string[] = [];
+  const traidos: { base: string; sitios: Sitio[] }[] = [];
+  if (f.sitiosDeClases === undefined) avisos.push("sin datos abiertos para buscar lo que pidió el viajero");
+  else
+    for (const { base, caja } of p.cajas) {
+      try {
+        traidos.push({ base, sitios: await f.sitiosDeClases(conLaCaja(viaje, caja), pedido.look_for) });
+      } catch (error) {
+        const nombre = bases.find((b) => b.id === base)?.nombre ?? base;
+        avisos.push(`sin lo que pidió el viajero alrededor de ${nombre}: ${fallo(error)}`);
+      }
+    }
+  const antes = d.anadidos ?? [];
+  const yaDados = new Set(
+    sitiosParaElegirPorBase({ sitios: d.sitios, deQueBase: p.deQueBase, lejos: p.lejos }, bases, new Map(), antes).map(
+      (s) => s.id,
+    ),
+  );
+  const juntos = juntarPorBase(d.sitios, traidos, bases, ruta.zonas, p.radio);
+  // De cada base, como mucho los de un viaje de una base, de los que quedan cerca de alguna y no se daban ya.
+  const tope = SITIOS_DE_UNA_CLASE * pedido.look_for.length;
+  const vistos = new Set<string>();
+  const elegibles = traidos.flatMap((t) =>
+    t.sitios
+      .filter(
+        (x) => !yaDados.has(x.id) && juntos.deQueBase[x.id] !== undefined && !vistos.has(x.id) && vistos.add(x.id),
+      )
+      .slice(0, tope),
+  );
+  const porId = new Set(d.sitios.map((x) => x.id));
+  const nuevos = elegibles.filter((x) => !porId.has(x.id));
+  let resumenes = { ...d.resumenes };
+  try {
+    if (nuevos.length > 0) resumenes = { ...resumenes, ...Object.fromEntries(await f.resumenes(nuevos)) };
+  } catch {
+    avisos.push("sin lo que dicen los artículos de lo que pidió el viajero");
+  }
+  guardarJson(join(run, "sitios.json"), {
+    ...d,
+    sitios: juntos.sitios,
+    resumenes,
+    avisos: [...new Set([...(d.avisos ?? []), ...avisos])],
+    buscados: [...new Set([...(d.buscados ?? []), ...pedido.look_for])],
+    buscadosEn: basename(run),
+    anadidos: [...new Set([...antes, ...elegibles.map((x) => x.id)])],
+    anadidosEn: elegibles.map((x) => x.id),
+    porBase: { ...p, deQueBase: juntos.deQueBase, lejos: juntos.lejos },
   } satisfies DeLosSitiosPorBase);
   return avisos;
 }
@@ -237,7 +312,13 @@ export function repartirLosDiasPorBase(
       enteroDelTraslado: Object.fromEntries(Object.entries(reparto.topes).map(([dia, t]) => [dia, t.entero])),
     },
   });
-  const porBase: DiasDeLasBases = { delDia, deQueBase: reparto.deQueBase, topes: reparto.topes };
+  const minutos = Object.fromEntries(
+    bases.slice(1).map((b, i) => {
+      const id = idDelTraslado(bases[i].id, b.id);
+      return [id, minutosDeLosTraslados[id] ?? null];
+    }),
+  );
+  const porBase: DiasDeLasBases = { delDia, deQueBase: reparto.deQueBase, topes: reparto.topes, minutos };
   guardarJson(join(run, "dias.json"), {
     entrega,
     paradas,

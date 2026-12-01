@@ -8,11 +8,12 @@
 
 import { COSAS } from "../data/gustos.ts";
 import type { Manera, Ritmo, Viaje } from "../output/viaje.ts";
-import { RITMOS } from "../output/viaje.ts";
+import { porBasesDe, RITMOS } from "../output/viaje.ts";
 import { conTusDias, type TusDias } from "./cierre.ts";
 import { PESOS_DE_GUSTO } from "./formas.ts";
 import { cierraEnElViaje } from "./capa_entradas.ts";
 import { fechasDe, repartir } from "./ritmo.ts";
+import { repartirElViaje } from "./ritmo_por_base.ts";
 
 /** Lo que has elegido sobre una versión. Lo que no has tocado va en null o vacío: es lo propuesto. */
 export type Elecciones = {
@@ -154,6 +155,11 @@ export function tocasteLosDias(e: Elecciones): boolean {
  * duermes, con tu ritmo y lo que quitaste, añadiste o moviste, y con la tabla de caminos del viaje.
  */
 export function diasElegidos(v: Viaje, e: Elecciones): TusDias {
+  // Con varias bases, como los reparte la casa, base a base (15.7): lo mismo que ve la web.
+  if (porBasesDe(v).bases.length > 1)
+    return repartirElViaje(v, paceDe(v, e), { quitadas: e.removed, anadidas: e.added, fijadas: e.moved }).dias.map(
+      (d) => ({ fecha: d.fecha, paradas: [...d.paradas] }),
+    );
   const cama = v.alojamientos.find((a) => a.id === alojamientoDe(v, e));
   const base = cama?.punto ?? v.destino.punto;
   const r = repartir(

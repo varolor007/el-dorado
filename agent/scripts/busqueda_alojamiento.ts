@@ -41,7 +41,8 @@ export type Ficha = {
    * Si es uno que añadió el viajero (16.5): lo que pasó, cuándo, y lo que no cumple de lo que pidió. No pasó las cribas
    * de los finalistas: entra porque lo pidió él, y se dice lo que no cumple.
    */
-  tuyo?: { pedido: string; cuando: string; noCumple: NoCumple[] };
+  /** Con varias bases (15.7), `base`: la base en la que entra, la que le tocó por dónde está o la que dijiste. */
+  tuyo?: { pedido: string; cuando: string; noCumple: NoCumple[]; base?: string };
 };
 
 /** Una zona donde se busca: la marca el asiento de la ruta, y su centro lo pone el código. */

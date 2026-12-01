@@ -6,7 +6,7 @@
 import { MINIMOS_QUE_SE_PIDEN, ZONA_QUE_SE_PIDE } from "../data/alojamiento.ts";
 import { COSAS } from "../data/gustos.ts";
 import { INSTALACIONES } from "../data/niveles.ts";
-import type { Manera, Punto, Viaje } from "../output/viaje.ts";
+import { baseDeUnAlojamiento, conOtrasPiezas, type Manera, type Punto, type Viaje } from "../output/viaje.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
 import { PESOS_DE_GUSTO, type Gusto } from "./formas.ts";
 
@@ -24,7 +24,20 @@ export type PedidoDeAlojamiento = {
   max_price: number | null;
   /** Sus gustos de las cosas del alojamiento, si los cambió. */
   tastes: GustoMarcado[] | null;
+  /**
+   * Con varias bases (15.7): la base de la que es lo que se busca otra vez (la zona, los mínimos y el tope), la única
+   * que se busca y se mira otra vez. Sin ella, o en un viaje de una base, lo pedido es del viaje entero.
+   */
+  base?: string | null;
+  /**
+   * Con varias bases: lo pedido en cada base que sigue valiendo, por su id, con lo de `base` dentro. Lo junta la casa
+   * con lo de las versiones de antes (`conLoPedidoDeAntes`), y lo lee la búsqueda de cada base.
+   */
+  porBase?: Record<string, LoPedidoDeUnaBase>;
 };
+
+/** Lo que se pide para una base: otra zona, otros mínimos u otro tope, como en un viaje de una base. */
+export type LoPedidoDeUnaBase = Pick<PedidoDeAlojamiento, "zone" | "minimums" | "max_price">;
 
 /** Lo que no vale de un pedido, por su campo. */
 export class PedidoQueNoVale extends Error {}
@@ -50,11 +63,23 @@ export function comprobarGustos(crudo: unknown): GustoMarcado[] {
  * dentro de sus topes; el tope de gasto, un importe. Tiene que pedir algo. Lo que no vale lanza `PedidoQueNoVale`
  * con su campo, y no llega a ninguna fuente.
  */
-export function comprobarPedido(crudo: unknown, destino: Punto): PedidoDeAlojamiento {
+export function comprobarPedido(
+  crudo: unknown,
+  destino: Punto,
+  bases: readonly { id: string; punto: Punto }[] = [],
+): PedidoDeAlojamiento {
   if (!objeto(crudo)) throw new PedidoQueNoVale("search");
-  const fuera = Object.keys(crudo).filter((k) => !["zone", "minimums", "max_price", "tastes"].includes(k));
+  const fuera = Object.keys(crudo).filter((k) => !["zone", "minimums", "max_price", "tastes", "base"].includes(k));
   if (fuera.length > 0) throw new PedidoQueNoVale(fuera[0]);
   const p: PedidoDeAlojamiento = { zone: null, minimums: null, max_price: null, tastes: null };
+  // Con varias bases (15.7), lo que se busca otra vez es de una base: la que se dice, de las del viaje. Su zona se mide
+  // desde esa base, y no desde el centro del destino. En un viaje de una base no se dice ninguna.
+  const base = crudo.base == null ? null : bases.length > 1 ? bases.find((b) => b.id === crudo.base) : undefined;
+  if (base === undefined) throw new PedidoQueNoVale("base");
+  if (base !== null) {
+    p.base = base.id;
+    destino = base.punto;
+  }
   if (crudo.zone != null) {
     const z = crudo.zone;
     const zq = ZONA_QUE_SE_PIDE;
@@ -86,7 +111,27 @@ export function comprobarPedido(crudo: unknown, destino: Punto): PedidoDeAlojami
   if (crudo.tastes != null) p.tastes = comprobarGustos(crudo.tastes);
   if (p.zone === null && p.minimums === null && p.max_price === null && p.tastes === null)
     throw new PedidoQueNoVale("search");
+  // Con varias bases, buscar otra vez sin decir en qué base no se sabe hacer: se pide la base.
+  if (bases.length > 1 && pideBuscar(p) && p.base == null) throw new PedidoQueNoVale("base");
   return p;
+}
+
+/**
+ * Lo pedido desde la ficha en un viaje de varias bases, con lo de antes (15.7): lo que se pide ahora para su base
+ * pisa lo que se pidió antes para ella, y lo de las demás bases sigue. Los gustos son del viaje entero: los de ahora,
+ * como en un viaje de una base. Sin base (solo tus gustos), lo de cada base sigue tal cual. En un viaje de una base,
+ * lo pedido tal cual.
+ */
+export function conLoPedidoDeAntes(
+  ahora: PedidoDeAlojamiento,
+  antes: PedidoDeAlojamiento | null,
+  variasBases: boolean,
+): PedidoDeAlojamiento {
+  if (!variasBases) return ahora;
+  const porBase: Record<string, LoPedidoDeUnaBase> = { ...(antes?.porBase ?? {}) };
+  if (ahora.base != null)
+    porBase[ahora.base] = { zone: ahora.zone, minimums: ahora.minimums, max_price: ahora.max_price };
+  return { zone: null, minimums: null, max_price: null, tastes: ahora.tastes, base: ahora.base ?? null, porBase };
 }
 
 /** Si el pedido pide buscar otra vez (otra zona, otros mínimos u otro tope), y no solo cruzar otros gustos. */
@@ -140,7 +185,22 @@ export const MARCADO = "(marked on the lodging sheet)";
  * descartado o su precio va en otra moneda (no se pueden sumar).
  */
 export function conTuAlojamiento(v: Viaje, m: Manera, id: string | null): Manera {
-  if (id === null || id === m.alojamiento) return m;
+  if (id === null) return m;
+  // Con varias bases (15.7), el tuyo entra en la base que le toca, la de su búsqueda, y no en la primera: cambian su
+  // parte de dormir y el total, y las demás bases se quedan como estaban.
+  if (m.porBases !== undefined) {
+    const tuyo = v.alojamientos.find((a) => a.id === id);
+    const base = baseDeUnAlojamiento(v, id);
+    if (tuyo === undefined || base === null || tuyo.descartado != null || tuyo.precio.moneda !== m.moneda)
+      throw new Error("bad_lodging");
+    const { alojamientos } = m.porBases;
+    if (!alojamientos.some((x) => x.base === base)) throw new Error("bad_lodging");
+    if (alojamientos.some((x) => x.base === base && x.alojamiento === id)) return m;
+    return conOtrasPiezas(v, m, {
+      alojamientos: alojamientos.map((x) => (x.base === base ? { base, alojamiento: id } : x)),
+    });
+  }
+  if (id === m.alojamiento) return m;
   const suyo = v.alojamientos.find((a) => a.id === m.alojamiento);
   const tuyo = v.alojamientos.find((a) => a.id === id);
   if (suyo === undefined || tuyo === undefined || tuyo.descartado != null) throw new Error("bad_lodging");

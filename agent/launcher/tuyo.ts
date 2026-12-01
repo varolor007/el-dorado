@@ -14,6 +14,11 @@
 // y con él se rehacen la tabla, el que cruza y el que explica. Los tuyos viajan de versión en versión con lo pedido
 // (`own`, en `rehacer.ts`) mientras su precio siga valiendo.
 //
+// Con varias bases (15.7), el tuyo entra en una base: la que digas (`base`) o, si no dices ninguna, la que le toca por
+// dónde está (la de la zona más cercana, como un sitio). Se busca alrededor de esa base, o de cada una si no la dices;
+// se le pone precio para las fechas de su base, se dice lo que no cumple con lo de su base (sus mínimos, sus zonas y
+// lo pedido para ella), y entra en la búsqueda de su base, fuera del tope de miradas, como decidió el 15.4.
+//
 // Este archivo no llama a ninguna IA: busca en la fuente, comprueba y abre el run que rehace. Lo lanza la puerta.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -21,7 +26,7 @@ import { join } from "node:path";
 import { FINALISTAS } from "../data/cribas.ts";
 import { ALOJAMIENTOS_TUYOS, TUYO } from "../data/tuyo.ts";
 import { puertaBusqueda } from "../gates/puerta_busqueda.ts";
-import type { NoCumple, Viaje } from "../output/viaje.ts";
+import { porBasesDe, type BaseDelViaje, type NoCumple, type Viaje } from "../output/viaje.ts";
 import { imprescindiblesDeLaFuente, type PedidoDeAlojamiento } from "../scripts/alojamiento.ts";
 import { fichasDe, type Busqueda, type Ficha } from "../scripts/busqueda_alojamiento.ts";
 import { completo } from "../scripts/finalistas.ts";
@@ -30,6 +35,9 @@ import { impactoDe, type EstimadoPorAsiento, type Impacto } from "../scripts/imp
 import { normalizado } from "../scripts/transporte.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
 import type { Alojamiento, FuenteAlojamiento } from "../tools/fuentes/tipos.ts";
+import type { BusquedaDeUnaBase } from "../scripts/dormir_por_base.ts";
+import { baseMasCercana } from "../scripts/sitios_por_base.ts";
+import { basesDelRun, DORMIR_POR_BASE } from "./dormir_por_base.ts";
 import { guardarJson, leerVersion, type ViajeEnLaMesa } from "./mesa.ts";
 import { loPedidoDe, rehacer } from "./rehacer.ts";
 
@@ -101,7 +109,15 @@ export function loQuePasas(crudo: unknown): { nombre: string; deUnEnlace: boolea
 
 // ---------- la versión que ves
 
-type DeLaVersion = { viaje: Viaje; entendido: Entendido; run: string; busqueda: Busqueda; zonas: ZonaResuelta[] };
+type DeLaVersion = {
+  viaje: Viaje;
+  entendido: Entendido;
+  run: string;
+  busqueda: Busqueda;
+  zonas: ZonaResuelta[];
+  /** Con varias bases (15.7): lo que se encontró en cada base, en su orden; vacío en un viaje de una base. */
+  bases: BusquedaDeUnaBase[];
+};
 
 function deLaVersion(v: ViajeEnLaMesa): DeLaVersion {
   if ((v.ficha.estado !== "on_map" && v.ficha.estado !== "closed") || v.ficha.version === null)
@@ -118,7 +134,22 @@ function deLaVersion(v: ViajeEnLaMesa): DeLaVersion {
     run,
     busqueda: leer<{ busqueda: Busqueda }>(run, "busqueda.json").busqueda,
     zonas,
+    bases: existsSync(join(run, DORMIR_POR_BASE)) ? basesDelRun(run) : [],
   };
+}
+
+/** Las bases del viaje que se ve, con su punto: vacío en un viaje de una base. */
+function basesDe(d: DeLaVersion): BaseDelViaje[] {
+  const { bases } = porBasesDe(d.viaje);
+  return bases.length > 1 && d.bases.length > 1 ? bases : [];
+}
+
+/** La base que dices para el tuyo, de las del viaje; null si no dices ninguna. Lanza `bad_base` si no es del viaje. */
+function laBaseDicha(d: DeLaVersion, dicha: unknown): BaseDelViaje | null {
+  if (dicha === undefined || dicha === null) return null;
+  const base = basesDe(d).find((b) => b.id === dicha);
+  if (base === undefined) throw new FalloDeLoTuyo(400, "bad_base");
+  return base;
 }
 
 /** Los alojamientos tuyos de un run: los de lo pedido en él o los que hereda y siguen valiendo. */
@@ -179,20 +210,29 @@ export async function buscarElTuyo(
   v: ViajeEnLaMesa,
   pasado: unknown,
   fuente: FuenteAlojamiento,
+  base?: unknown,
 ): Promise<{ looked_for: string; from_link: boolean; candidates: CandidatoTuyo[]; encontrados: Alojamiento[] }> {
   const { nombre, deUnEnlace } = loQuePasas(pasado);
-  const { busqueda, viaje } = deLaVersion(v);
+  const d = deLaVersion(v);
+  const { busqueda, viaje } = d;
   if (fuente.porNombre === undefined) throw new FalloDeLoTuyo(503, "no_source");
-  const centro = viaje.destino.punto;
-  const cerca = { pais: busqueda.estancia.pais, lat: centro.lat, lon: centro.lon, radio: TUYO.radio };
-  let todos: Alojamiento[];
-  try {
-    todos = await fuente.porNombre(nombre, cerca);
-  } catch {
-    // Lo que falla en la fuente lleva un trozo de lo que contestó: no se dice.
-    throw new FalloDeLoTuyo(502, "source_failed");
+  // Con varias bases (15.7), cerca de la base que dices o, si no dices ninguna, cerca de cada una, de una en una.
+  const dicha = laBaseDicha(d, base);
+  const centros = dicha !== null ? [dicha.punto] : basesDe(d).length > 0 ? basesDe(d).map((b) => b.punto) : [];
+  if (centros.length === 0) centros.push(viaje.destino.punto);
+  const todos: Alojamiento[] = [];
+  for (const centro of centros) {
+    const cerca = { pais: busqueda.estancia.pais, lat: centro.lat, lon: centro.lon, radio: TUYO.radio };
+    try {
+      for (const a of await fuente.porNombre(nombre, cerca)) if (!todos.some((x) => x.id === a.id)) todos.push(a);
+    } catch {
+      // Lo que falla en la fuente lleva un trozo de lo que contestó: no se dice.
+      throw new FalloDeLoTuyo(502, "source_failed");
+    }
   }
-  const km = (a: Alojamiento): number => Math.round(enLineaRecta({ lat: a.lat, lon: a.lon }, centro) / 100) / 10;
+  // A cuántos kilómetros está del centro más cercano: el del destino, o el de su base.
+  const km = (a: Alojamiento): number =>
+    Math.round(Math.min(...centros.map((c) => enLineaRecta({ lat: a.lat, lon: a.lon }, c))) / 100) / 10;
   const encontrados = todos
     .filter((a) => casaElNombre(nombre, a.nombre) && km(a) * 1000 <= TUYO.radio)
     .sort((a, b) => km(a) - km(b) || a.id.localeCompare(b.id))
@@ -250,13 +290,14 @@ export type TuyoPreparado = { ficha: Ficha; tuyos: Ficha[] };
  */
 export async function prepararElTuyo(
   v: ViajeEnLaMesa,
-  o: { lodging: unknown; choice?: unknown; hoy: Date },
+  o: { lodging: unknown; choice?: unknown; base?: unknown; hoy: Date },
   fuente: FuenteAlojamiento,
 ): Promise<TuyoPreparado> {
   const d = deLaVersion(v);
+  const dicha = laBaseDicha(d, o.base);
   const tuyos = tuyosDe(d.run).filter((f) => d.busqueda.finalistas.some((x) => x.alojamiento.id === f.alojamiento.id));
   if (tuyos.length >= ALOJAMIENTOS_TUYOS.enUnViaje) throw new FalloDeLoTuyo(429, "too_many_own");
-  const hallado = await buscarElTuyo(v, o.lodging, fuente);
+  const hallado = await buscarElTuyo(v, o.lodging, fuente, o.base);
   if (hallado.encontrados.length === 0)
     throw new FalloDeLoTuyo(404, "not_in_source", { looked_for: hallado.looked_for });
   let elegido: Alojamiento | undefined;
@@ -268,7 +309,15 @@ export async function prepararElTuyo(
   else elegido = hallado.encontrados[0];
   if (d.busqueda.finalistas.some((x) => x.alojamiento.id === elegido.id))
     throw new FalloDeLoTuyo(409, "already_in_trip", { lodging: elegido.id });
-  const e = d.busqueda.estancia;
+  // Con varias bases (15.7): su base, la que dices o la de la zona que le queda más cerca; y lo de esa base: sus
+  // fechas, sus mínimos, sus zonas y lo pedido para ella.
+  const suBase =
+    basesDe(d).length === 0
+      ? null
+      : (dicha ?? basesDe(d).find((b) => b.id === baseMasCercana(elegido, basesDe(d), d.zonas).base)!);
+  const deSuBase = suBase === null ? null : d.bases.find((b) => b.base === suBase.id)!;
+  const laBusqueda = deSuBase?.busqueda ?? d.busqueda;
+  const e = laBusqueda.estancia;
   let precio;
   try {
     precio = (await fuente.precios([elegido.id], e)).find((p) => p.id === elegido.id);
@@ -283,17 +332,19 @@ export async function prepararElTuyo(
     throw new FalloDeLoTuyo(502, "source_failed");
   }
   const pedido = loPedidoDe(d.run, "lodging") as PedidoDeAlojamiento | null;
+  const tope = suBase === null ? (pedido?.max_price ?? null) : (pedido?.porBase?.[suBase.id]?.max_price ?? null);
   ficha.tuyo = {
     pedido: hallado.looked_for,
     cuando: o.hoy.toISOString(),
-    noCumple: loQueNoCumple(elegido, completo(precio), d.busqueda, {
+    noCumple: loQueNoCumple(elegido, completo(precio), laBusqueda, {
       tastes: d.entendido.tastes,
-      tope: pedido?.max_price ?? null,
-      zonas: d.zonas,
+      tope,
+      zonas: suBase === null ? d.zonas : d.zonas.filter((z) => suBase.zonas.includes(z.id)),
     }),
+    ...(suBase === null ? {} : { base: suBase.id }),
   };
   // La puerta 4, como a cualquier finalista: su precio es de esta estancia, de su fuente y de cuándo se vio.
-  const puerta = puertaBusqueda({ ...d.busqueda, finalistas: [...d.busqueda.finalistas, ficha] }, FINALISTAS);
+  const puerta = puertaBusqueda({ ...laBusqueda, finalistas: [...laBusqueda.finalistas, ficha] }, FINALISTAS);
   const suyos = puerta.rojos.filter((r) => r.donde === elegido.id);
   if (suyos.length > 0) throw new FalloDeLoTuyo(422, "source_data");
   return { ficha, tuyos };
@@ -305,9 +356,22 @@ export async function prepararElTuyo(
  */
 export function abrirConElTuyo(v: ViajeEnLaMesa, t: TuyoPreparado, cuando: Date): ReturnType<typeof rehacer> {
   const hecho = rehacer(v, { clases: ["own_lodging"], pedido: { own: [...t.tuyos, t.ficha] }, cuando });
-  const guardada = leer<Record<string, unknown> & { busqueda: Busqueda }>(hecho.run, "busqueda.json");
-  if (!guardada.busqueda.finalistas.some((x) => x.alojamiento.id === t.ficha.alojamiento.id))
-    guardada.busqueda.finalistas.push(t.ficha);
+  const guardada = leer<Record<string, unknown> & { busqueda: Busqueda; deLaBase?: Record<string, string> }>(
+    hecho.run,
+    "busqueda.json",
+  );
+  const id = t.ficha.alojamiento.id;
+  if (!guardada.busqueda.finalistas.some((x) => x.alojamiento.id === id)) guardada.busqueda.finalistas.push(t.ficha);
+  // Con varias bases (15.7), también en la búsqueda de su base, que es la que leen la tabla y las miradas.
+  const base = t.ficha.tuyo?.base;
+  if (base !== undefined && existsSync(join(hecho.run, DORMIR_POR_BASE))) {
+    guardada.deLaBase = { ...(guardada.deLaBase ?? {}), [id]: base };
+    const porBase = leer<{ bases: BusquedaDeUnaBase[] }>(hecho.run, DORMIR_POR_BASE);
+    const suya = porBase.bases.find((b) => b.base === base);
+    if (suya !== undefined && !suya.busqueda.finalistas.some((x) => x.alojamiento.id === id))
+      suya.busqueda.finalistas.push(t.ficha);
+    guardarJson(join(hecho.run, DORMIR_POR_BASE), porBase);
+  }
   guardarJson(join(hecho.run, "busqueda.json"), guardada);
   return hecho;
 }

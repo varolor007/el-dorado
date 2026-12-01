@@ -158,10 +158,17 @@ import {
   volverA,
   type ViajeEnLaMesa,
 } from "./mesa.ts";
-import type { Viaje } from "../output/viaje.ts";
+import { porBasesDe, type Viaje } from "../output/viaje.ts";
 import { CAMBIOS_DE_ALOJAMIENTO, PREGUNTA } from "../data/alojamiento.ts";
-import { comprobarGustos, comprobarPedido, conTuAlojamiento, PedidoQueNoVale } from "../scripts/alojamiento.ts";
 import {
+  comprobarGustos,
+  comprobarPedido,
+  conLoPedidoDeAntes,
+  conTuAlojamiento,
+  PedidoQueNoVale,
+} from "../scripts/alojamiento.ts";
+import {
+  pedidoDeLaVersion,
   clasesDelPedido,
   conTusGustos,
   DEL_ALOJAMIENTO,
@@ -1210,7 +1217,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     conLoTuyo.add(id);
     try {
       apuntar(v, "own_lodging_search", {}, hoy());
-      const r = await buscarElTuyo(v, dado.lodging, o.fuentes().alojamiento);
+      const r = await buscarElTuyo(v, dado.lodging, o.fuentes().alojamiento, dado.base);
       return {
         estado: 200,
         cuerpo: {
@@ -1246,7 +1253,7 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     try {
       const t = await prepararElTuyo(
         v,
-        { lodging: dado.lodging, choice: dado.choice, hoy: hoy() },
+        { lodging: dado.lodging, choice: dado.choice, base: dado.base, hoy: hoy() },
         o.fuentes().alojamiento,
       );
       // Mientras se buscaba, el viaje pudo cambiar: el tuyo entra en la versión que se ve ahora, o en ninguna.
@@ -1422,7 +1429,8 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     if (viaje === undefined) throw NO_HAY();
     const dado = objeto(cuerpo) ? cuerpo : {};
     try {
-      return { pedido: comprobarPedido(dado.search, viaje.destino.punto), dado };
+      // Con varias bases (15.7), lo que se busca otra vez es de una base: la que dice la web.
+      return { pedido: comprobarPedido(dado.search, viaje.destino.punto, porBasesDe(viaje).bases), dado };
     } catch (error) {
       if (error instanceof PedidoQueNoVale) throw new Fallo(400, "bad_search", { field: error.message });
       throw error;
@@ -1451,9 +1459,12 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
     const clases = clasesDelPedido(pedido, tusGustosDePartida(v));
     let hecho: ReturnType<typeof rehacer>;
     try {
+      // Con varias bases, lo pedido para esta base se junta con lo pedido antes para las demás (15.7).
+      const deLaVersion = leerVersion(v)?.viaje as Viaje | undefined;
+      const varias = deLaVersion !== undefined && porBasesDe(deLaVersion).bases.length > 1;
       hecho = rehacer(v, {
         clases,
-        pedido: { [DEL_ALOJAMIENTO]: pedido },
+        pedido: { [DEL_ALOJAMIENTO]: conLoPedidoDeAntes(pedido, pedidoDeLaVersion(v), varias) },
         cuando: hoy(),
       });
     } catch (error) {

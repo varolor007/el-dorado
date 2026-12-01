@@ -132,7 +132,20 @@ function heredar(
       continue;
     }
     const a = { ...(antes as Record<string, unknown>) };
-    if (clases.some((c) => TOPE_QUE_NO_SIGUE.includes(c))) a.max_price = null;
+    // Con varias bases (15.7), lo pedido va por base: la base de un cambio es de su run, y no se hereda; el tope de
+    // cada base se cae con lo mismo que el del viaje.
+    if (a.base !== undefined) a.base = null;
+    // Si se rehace la ruta, las bases pueden ser otras: lo pedido para cada una no sigue.
+    if (a.porBase !== undefined && impactoDe(clases).redo.some((x) => x.step === "route")) delete a.porBase;
+    const sinTope = clases.some((c) => TOPE_QUE_NO_SIGUE.includes(c));
+    if (sinTope) a.max_price = null;
+    if (sinTope && typeof a.porBase === "object" && a.porBase !== null)
+      a.porBase = Object.fromEntries(
+        Object.entries(a.porBase as Record<string, Record<string, unknown>>).map(([k, x]) => [
+          k,
+          { ...x, max_price: null },
+        ]),
+      );
     if (clases.includes("lodging_taste")) a.tastes = null;
     if (Object.values(a).some((x) => x !== null && x !== undefined)) heredado.lodging = a;
   }

@@ -26,6 +26,7 @@ import {
 } from "../../../agent/output/viaje.ts";
 import type { ModoDeTraslado } from "../../../agent/data/bases.ts";
 import { basesDeLaRuta, zonasDeLaRutaDe } from "../../../agent/scripts/bases.ts";
+import { repartirElViaje } from "../../../agent/scripts/ritmo_por_base.ts";
 import type { Entendido, EntregaDeRuta, Lugar, Ruta } from "../../../agent/scripts/formas.ts";
 import { lugarDe, resolverZonas } from "../../../agent/scripts/ruta.ts";
 import type { Sitio } from "../../../agent/tools/sitios.ts";
@@ -309,7 +310,17 @@ export function viajeDeBasesInventado(): Viaje {
       "Del segundo traslado no se sabe el precio.",
     ),
   ];
-  return v;
+  // Lo que sabe la casa de cada base al montar el viaje (15.7): de qué base es cada sitio y cada alojamiento, y lo que
+  // tarda cada traslado por lo más rápido que se sabe. Con eso, los días son los que reparte la casa, base a base.
+  // Los sitios se llaman Q1.., Q2.. y Q3.. por su base, y los alojamientos a-b1-.., a-b2-.. y a-b3-...
+  const deLaBase = (id: string): string => `b${/^Q(\d)|^a-b(\d)-/.exec(id)!.slice(1).find((x) => x !== undefined)}`;
+  porBases.deLaCasa = {
+    paradas: Object.fromEntries(v.paradas.map((x) => [x.id, deLaBase(x.id)])),
+    alojamientos: Object.fromEntries(v.alojamientos.map((a) => [a.id, deLaBase(a.id)])),
+    minutos: { "b1>b2": 75, "b2>b3": 95 },
+  };
+  const reparto = repartirElViaje(v, v.ritmo);
+  return { ...v, dias: reparto.dias, fuera: reparto.fuera, porQueFuera: reparto.porQue };
 }
 
 /**

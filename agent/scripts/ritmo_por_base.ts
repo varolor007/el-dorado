@@ -2,19 +2,27 @@
 // desde su centro, con el mismo ritmo de siempre (`repartir`, de `ritmo.ts`). El día del traslado es de la base a la
 // que se llega, con medio día menos: la mitad de lo que cabe en un día de ese ritmo; y si ya se sabe lo que tarda el
 // traslado (lo mide el 15.2), lo que deja libre. La misma entrada da siempre los mismos días.
+//
+// Lo usan la casa, al montar el viaje, y la web y el cierre con tus elecciones (`repartirElViaje`, 15.7), para que tus
+// días salgan igual en los tres sitios. Lo que mueves a mano a un día de otra base se respeta si desde esa base se
+// llega dentro de un día; si no, se queda en su base, y se dice (`noSeMueven`).
 
 import { CABE, DIA_ENTERO } from "../data/dias.ts";
 import {
+  baseDelDia,
   esDiaDeTraslado,
   idDelTraslado,
+  porBasesDe,
   type BaseDelViaje,
   type Parada,
   type Punto,
   type Ritmo,
+  type Viaje,
 } from "../output/viaje.ts";
-import type { TablaDeCaminos } from "../tools/caminos.ts";
+import { caminosDe, type TablaDeCaminos } from "../tools/caminos.ts";
 import { enLineaRecta } from "../tools/distancias.ts";
-import { repartir, type Cambios, type Motivo, type Reparto, type TopeDelDia } from "./ritmo.ts";
+import { cierraEnElViaje } from "./capa_entradas.ts";
+import { alAlcance, repartir, type Cambios, type Motivo, type Reparto, type TopeDelDia } from "./ritmo.ts";
 
 /** Lo que reparte el ritmo en un viaje de varias bases: los días de siempre, y de qué base es cada parada. */
 export type RepartoPorBases = Reparto & {
@@ -22,6 +30,11 @@ export type RepartoPorBases = Reparto & {
   deQueBase: Record<string, string>;
   /** Lo que cabe en cada día del traslado, por su fecha: el día que se llega a cada base menos la primera. */
   topes: Record<string, TopeDelDia>;
+  /**
+   * Lo que moviste a un día de otra base y no se movió, por su id, con la fecha a la que lo movías: desde donde se
+   * duerme ese día no se llega dentro de un día. Se queda en su base, como lo puso la casa, y se dice.
+   */
+  noSeMueven: Record<string, string>;
 };
 
 /**
@@ -86,6 +99,19 @@ export function repartirPorBases(
     const dicha = o.deQueBase?.[p.id];
     deQueBase[p.id] = dicha !== undefined && bases.some((b) => b.id === dicha) ? dicha : laMasCercana(p.punto, bases);
   }
+  // Lo movido a mano a un día de otra base (15.7): pasa a esa base si desde ella se llega dentro de un día, contando
+  // el camino desde donde se duerme en ella; si no, se queda en la suya, y se dice. Nunca se pierde en silencio.
+  const todas = bases.flatMap((b) => b.dias);
+  const c = caminosDe(o.tabla);
+  const noSeMueven: Record<string, string> = {};
+  for (const [id, i] of Object.entries(o.cambios?.fijadas ?? {})) {
+    const p = paradas.find((x) => x.id === id);
+    const fecha = Number.isInteger(i) ? todas[i] : undefined;
+    const alli = fecha === undefined ? undefined : bases.find((b) => b.id === baseDelDia([...bases], fecha));
+    if (p === undefined || alli === undefined || alli.id === deQueBase[id]) continue;
+    if (alAlcance(alli.punto, p, c)) deQueBase[id] = alli.id;
+    else noSeMueven[id] = fecha!;
+  }
   const topes: Record<string, TopeDelDia> = {};
   bases.forEach((b, i) => {
     const dia = b.dias[0];
@@ -119,5 +145,30 @@ export function repartirPorBases(
     Object.assign(porQue, r.porQue);
     antes += b.dias.length;
   }
-  return { dias, fuera, porQue, deQueBase, topes };
+  return { dias, fuera, porQue, deQueBase, topes, noSeMueven };
+}
+
+/**
+ * Los días de un viaje ya montado con tus cambios y tu ritmo, repartidos como los repartió la casa: cada parada en su
+ * base (la que dice `deLaCasa`; en un viaje de antes, la del día en que la puso la casa, o la de centro más cercano),
+ * desde el centro de cada base, con el día del traslado a medias o con lo que deja libre lo que tarda, y sin poner un
+ * sitio el día que se sabe que cierra. Es lo que usan la web y el cierre en un viaje de varias bases.
+ */
+export function repartirElViaje(v: Viaje, ritmo: Ritmo, cambios: Cambios = {}): RepartoPorBases {
+  const { bases, deLaCasa } = porBasesDe(v);
+  let deQueBase: Record<string, string> | undefined = deLaCasa?.paradas;
+  if (deQueBase === undefined) {
+    deQueBase = {};
+    for (const d of v.dias) {
+      const base = baseDelDia(bases, d.fecha);
+      if (base !== null) for (const id of d.paradas) deQueBase[id] = base;
+    }
+  }
+  return repartirPorBases(v.paradas, bases, ritmo, {
+    deQueBase,
+    cambios,
+    tabla: v.caminos,
+    cierra: cierraEnElViaje(v),
+    minutosDeLosTraslados: deLaCasa?.minutos ?? {},
+  });
 }
