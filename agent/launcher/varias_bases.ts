@@ -224,7 +224,8 @@ export function conTuVuelo(run: string, viaje: Entendido): string[] {
       const cuenta =
         media[otra] === null ? "" : `; su media de alrededor, ${media[otra]!.total} ${b.moneda}, es una cuenta`;
       dicho.push(
-        `${otra} se queda sin billete con precio, y no está en ningún total: la ida y vuelta de antes no sirve con tu vuelo, y no se vio ninguna ida para ${otra}${cuenta}`,
+        `${otra} se queda sin billete con precio, y no está en ningún total: ` +
+          `la ida y vuelta de antes no sirve con tu vuelo, y no se vio ninguna ida para ${otra}${cuenta}`,
       );
     }
   }

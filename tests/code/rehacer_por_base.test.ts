@@ -476,7 +476,7 @@ function fuentesConElTuyo(): Fuentes {
   };
 }
 
-test("uno tuyo nunca entra en otra ciudad al cambiar la ruta: va a la base que le toca o se queda fuera, y se dice", async () => {
+test("uno tuyo no entra en otra ciudad al cambiar la ruta: va a la base que le toca o fuera, y se dice", async () => {
   const { mesa, v } = await viajeDeTresBases();
   try {
     const f = fuentesConElTuyo();
