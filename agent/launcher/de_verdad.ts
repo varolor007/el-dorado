@@ -150,8 +150,7 @@ export function resumenDe(r: DeVerdad): string[] {
     );
   for (const v of acta.vueltas_en_rojo)
     lineas.push(`  ${v.puesto} en rojo: ${v.rojos.map((x) => `${x.donde}: ${x.que}`).join("; ")}`);
-  if (acta.conductor !== null) {
-    const c = acta.conductor;
+  for (const c of acta.conductores) {
     const que = {
       working: "sin acabar",
       red: "su entrega no pasó su puerta: el run sigue parado",
@@ -159,9 +158,11 @@ export function resumenDe(r: DeVerdad): string[] {
       retry: `pidió una vuelta más (${c.vuelta_extra}): «${c.hint}»`,
       told: `lo cuenta al viajero: ${c.kind}, ${c.options.join(" o ")}`,
     }[c.estado];
-    lineas.push(`El conductor, en la parada de ${c.para.puesto}: ${que}. Gastó ${dolares(acta.del_conductor.usd)}.`);
+    const cuaderno = c.al_cuaderno === undefined ? "" : ` Al cuaderno: ${c.al_cuaderno}.`;
+    lineas.push(`El conductor (${c.n}), en la parada de ${c.para.puesto}: ${que}.${cuaderno}`);
     for (const rojo of c.rojos) lineas.push(`  ${rojo.donde}: ${rojo.que}`);
   }
+  if (acta.conductores.length > 0) lineas.push(`Lo que gastó el conductor: ${dolares(acta.del_conductor.usd)}.`);
   if (acta.parada !== null) lineas.push(`Clase de parada: ${acta.parada.clase}`);
   lineas.push(`El acta, en ${join(run, ACTA)}`);
   lineas.push(`El run, en ${run}`);

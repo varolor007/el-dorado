@@ -150,16 +150,24 @@ test("un asiento que no entrega: se repite solo ese, y el viaje sale sin volver 
   });
 });
 
-test("en rojo tras sus vueltas y la del conductor: se pide otra, con lo devuelto, sin el conductor", async () => {
+test("en rojo tras sus vueltas y las del conductor: se pide otra, con lo devuelto, sin el conductor", async () => {
   await conRun(async (run) => {
     darElAdelante(run, 5);
     const lanzador = lanzadorConGuion({
-      puesto: (id) => (id.startsWith("ruta") && vuelta(id) <= 4 ? "rojo" : "bien"),
+      puesto: (id) => (id.startsWith("ruta") && vuelta(id) <= 5 ? "rojo" : "bien"),
       conductor: otraVuelta,
     });
     const r = await llevar(run, fuentesInventadas(), lanzador);
     assert.equal(r.parado?.en, "route");
-    assert.deepEqual(lanzador.lanzados, ["ruta-v1", "ruta-v2", "ruta-v3", "conductor-1", "ruta-v4"]);
+    assert.deepEqual(lanzador.lanzados, [
+      "ruta-v1",
+      "ruta-v2",
+      "ruta-v3",
+      "conductor-1",
+      "ruta-v4",
+      "conductor-2",
+      "ruta-v5",
+    ]);
     // La parada nueva no es la que miró el conductor: la web dice lo del código.
     assert.deepEqual(paradaDeCara(run), {
       at: "route",
@@ -169,23 +177,24 @@ test("en rojo tras sus vueltas y la del conductor: se pide otra, con lo devuelto
       looking: false,
       resumes: true,
       bases: null,
+      conductor_tries: 2,
     });
 
     reintentar(run);
-    // Lo devuelto a la quinta: lo que estaba mal en la cuarta y su entrega, como en cualquier vuelta; sin indicación.
-    const devuelto = leerJson(join(run, "puestos", "ruta-v5", "in", "returned.json"));
+    // Lo devuelto a la sexta: lo que estaba mal en la quinta y su entrega, como en cualquier vuelta; sin indicación.
+    const devuelto = leerJson(join(run, "puestos", "ruta-v6", "in", "returned.json"));
     assert.equal(devuelto.delivery.seat, "someone-else");
     assert.ok(devuelto.what_was_wrong.some((x: Objeto) => x.donde === "seat"));
     assert.equal(devuelto.from_the_conductor, undefined);
     const material = (p: string): string[] => readdirSync(join(run, "puestos", p, "in")).sort();
-    assert.deepEqual(material("ruta-v5"), material("ruta-v4"));
+    assert.deepEqual(material("ruta-v6"), material("ruta-v5"));
 
     const otra = await llevar(run, fuentesInventadas(), lanzador);
     assert.equal(otra.hecho, true);
-    // La quinta pasó las mismas puertas que cualquiera, y el conductor sigue siendo uno.
-    assert.equal(leerJson(join(run, "ruta-v5.puertas.json")).verde, true);
-    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("conductor")).length, 1);
-    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("ruta")).length, 5);
+    // La sexta pasó las mismas puertas que cualquiera, y el conductor no se llamó más.
+    assert.equal(leerJson(join(run, "ruta-v6.puertas.json")).verde, true);
+    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("conductor")).length, 2);
+    assert.equal(lanzador.lanzados.filter((p) => p.startsWith("ruta")).length, 6);
   });
 });
 

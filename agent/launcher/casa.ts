@@ -16,7 +16,7 @@ import { ASIENTOS_A_LA_VEZ, PASOS, TOPE_DE_UN_ASIENTO, topeDe, VUELTAS_DE_LA_CAS
 import type { Rojo } from "../gates/puerta_busqueda.ts";
 import { escribirActa } from "./acta.ts";
 import { lanzarAsiento, type Gasto, type Lanzador, type Tope } from "./asiento.ts";
-import { conducir } from "./conductor.ts";
+import { apuntarArreglos, conducir } from "./conductor.ts";
 import { pararRun, sigue, type Estado, type Fuentes } from "./investigar.ts";
 import { guardarJson } from "./mesa.ts";
 import { porDondeVa } from "./pasos.ts";
@@ -205,14 +205,22 @@ function cerrarLosCortados(run: string, ahora: () => Date, o: AlLlevar): void {
 
 /**
  * Lleva la investigación de un run hasta que esté hecha, la pare una puerta, falte el adelante o se llegue al techo
- * de gasto. Si la para un asiento que ya tuvo sus vueltas, o que no entregó, se le llama al conductor, una vez por
- * run. Se puede llamar las veces que haga falta: sigue desde lo que hay en el disco. Al volver, deja el acta del run.
+ * de gasto. Si la para un asiento que ya tuvo sus vueltas, o que no entregó, se le llama al conductor, con sus topes
+ * (16.7). Se puede llamar las veces que haga falta: sigue desde lo que hay en el disco. Al volver, lleva al cuaderno
+ * de arreglos lo que arregló el conductor y deja el acta del run.
  */
 export async function llevar(run: string, f: Fuentes, lanzador: Lanzador, o: AlLlevar = {}): Promise<Llevado> {
   try {
     return await llevarlo(run, f, lanzador, o);
   } finally {
-    if (existsSync(run)) escribirActa(run);
+    if (existsSync(run)) {
+      try {
+        apuntarArreglos(run, (o.ahora ?? ((): Date => new Date()))());
+      } catch {
+        // El cuaderno no para un run: lo que no se pudo apuntar se queda sin apuntar, y se intenta la próxima vez.
+      }
+      escribirActa(run);
+    }
   }
 }
 

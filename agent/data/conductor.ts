@@ -54,11 +54,17 @@ export const SALIDAS_DE_CADA_CLASE: Record<ClaseDeParada, SalidaDelViajero[]> = 
 };
 
 /**
- * Cuántas vueltas de más puede pedir el conductor en un run: una. Y cuántas veces se le llama en un run: una. Lo que
- * gasta cuenta en el techo del run, como cualquier asiento.
+ * Arreglar en el momento (16.7). Se le llama en cada parada de un asiento, y en un mismo paso puede dar hasta dos
+ * vueltas de más (la hoja: «dos veces por paso como mucho»). Cuando en ese paso ya no le queda ninguna, no se le
+ * llama: solo podría contarlo, y eso lo dice el código por claves sin gastar. Lo que gasta cuenta en el techo del
+ * run, como cualquier asiento.
  */
-export const VUELTAS_DEL_CONDUCTOR = 1;
-export const CONDUCTORES_POR_RUN = 1;
+export const VUELTAS_DEL_CONDUCTOR_POR_PASO = 2;
+/**
+ * Cuántas veces se le llama en un run, en todos sus pasos: el tope que cuida de que un fallo que se repite paso tras
+ * paso no se pague sin fin. Es lo más prudente mientras el PM no diga otra cosa.
+ */
+export const LLAMADAS_AL_CONDUCTOR_POR_RUN = 4;
 
 /** Lo más largo de la indicación que le deja al dueño, y de su porqué, que es para quien lleva el run. */
 export const LARGO_DE_LA_INDICACION = 400;
@@ -71,7 +77,10 @@ export const LARGO_DEL_PORQUE = 600;
  */
 export const SE_ENSENA_LA_FRASE_DEL_CONDUCTOR = false;
 
-/** Lo que deja el conductor en el run: a qué parada se le llamó, lo que entregó, si pasó su puerta y lo que se hizo. */
+/**
+ * Lo que deja el conductor en el run: cada vez que se le llamó, en su orden, a qué parada, lo que entregó, si pasó su
+ * puerta y lo que se hizo. Un run de antes del 16.7 lo tiene como un solo objeto, que se lee como la primera.
+ */
 export const CONDUCTOR = "conductor.json";
 /** El acta del run, que se rehace leyendo el disco. */
 export const ACTA = "acta.json";

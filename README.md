@@ -105,6 +105,14 @@ ELDORADO_CLAVE_DE_CLAUDE=<la clave> ELDORADO_MODELO=<el modelo> ELDORADO_PRECIO_
   ELDORADO_PRECIO_SALIDA=<usd por millón> node agent/launcher/de_verdad.ts <entendido.json> <techo en dólares>
 ```
 
+Para leer el cuaderno de arreglos (16.7): la lista para el PM, con los rojos que se arreglan una y otra vez en un mismo
+asiento, o el cuaderno de uno. Solo lee, de la mesa de `ELDORADO_MESA`:
+
+```bash
+node agent/launcher/cuaderno.ts lista       # lo que pide cambiar un contrato o una puerta, con su prueba
+node agent/launcher/cuaderno.ts <asiento>   # el cuaderno de ese asiento, como está
+```
+
 Para probar la fuente de rutas con sitios de verdad, de dos en dos puntos:
 
 ```bash
