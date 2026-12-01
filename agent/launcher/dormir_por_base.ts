@@ -14,7 +14,8 @@
 //   mirar.json             (al preparar los mirados) los puestos del que mira, como siempre
 //   mirados_por_base.json  (al preparar los mirados) a quién se mira de cada base, por qué y quién se queda sin mirar
 //
-// Este archivo no llama a ninguna IA ni está todavía en el recorrido de la investigación: lo engancha el 15.6.
+// Este archivo no llama a ninguna IA. Lo engancha en el recorrido de la investigación el 15.6
+// (`agent/launcher/varias_bases.ts`).
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

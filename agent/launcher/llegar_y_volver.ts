@@ -3,8 +3,8 @@
 // en `llegar_y_volver.json`. La búsqueda y las cuentas son de `agent/scripts/llegar_y_volver.ts`; aquí solo se lee y
 // se guarda. Un viaje de una base no pasa por aquí: sigue con la parrilla de siempre, y no se guarda nada.
 //
-// Todavía no está en el recorrido de la investigación (`investigar.ts`): un viaje de varias bases se para tras la
-// ruta hasta el 15.6, que quita la parada y llama a `llegarYVolverDelRun` justo después de la ruta, con lo que dejó.
+// Está en el recorrido de la investigación desde el 15.6: `agent/launcher/varias_bases.ts` llama a
+// `llegarYVolverDelRun` justo después de la ruta, con lo que dejó.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

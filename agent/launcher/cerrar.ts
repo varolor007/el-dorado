@@ -134,6 +134,9 @@ export function elegir(
   const version = leerVersion(v);
   const viaje = version?.viaje as Viaje | undefined;
   if (version === null || viaje === undefined || v.ficha.version === null) throw new FalloAlCerrar("not_now");
+  // Cerrar un viaje de varias bases, con el precio de hoy de cada alojamiento en sus fechas, es del 15.7: hasta
+  // entonces no se cierra, y se dice como lo que todavía no se puede hacer.
+  if ((viaje.porBases?.bases.length ?? 1) > 1) throw new FalloAlCerrar("not_now");
   if (typeof manera !== "string" || !viaje.maneras.some((m) => m.id === manera)) throw new FalloAlCerrar("bad_way");
   const elegido: Elegido = {
     version: v.ficha.version,

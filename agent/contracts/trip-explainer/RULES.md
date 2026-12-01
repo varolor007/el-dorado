@@ -4,8 +4,8 @@ These rules win over the guide.
 
 - **EX1. Every number is copied from the numbers of the house.** You add none, you round none and you subtract
   none: the differences are already computed. The numbers of the house are the fields of `in/ways.json` and
-  `in/levers.json` that are numbers, the numbers inside a name or a date, how many travel, and the numbers of
-  `in/checks.json` (and, about the whole budget, those of `in/budget.json`: EX10). A number that appears only inside a sentence (`good`, `bad`, `warnings`, the `what` of
+  `in/levers.json` (and of `in/bases.json`, in a trip of several bases) that are numbers, the numbers inside a name
+  or a date, how many travel, and the numbers of `in/checks.json` (and, about the whole budget, those of `in/budget.json`: EX10). A number that appears only inside a sentence (`good`, `bad`, `warnings`, the `what` of
   `is_like`, the traveller's own words) is not yours to repeat: say what the sentence says without its number.
 - **EX2. No adjective without its fact.** And no fact that is not in the material.
 - **EX3. You do not promise.** It is `the cheapest we found`, never `the cheapest`: every time you write it, also
@@ -36,3 +36,7 @@ what you asked for`, and never as the lodging's rating, its reviews or what its 
   lodging and getting there; the whole budget adds tickets, getting around and getting from where you land to
   where you sleep, and meals go apart. A sentence about the whole budget copies its numbers from `in/budget.json`,
   never from anywhere else, and never sums them. What is not known is said as not known.
+- **EX11. A trip of several bases is told base by base.** Each way sleeps in one lodging per base: you never put the
+  lodging of one base in another. Its total is lodging in every base, getting there, getting back and the
+  transfers: a part that is `unknown` (often the transfers by car, which have no price) is not in the total, and you
+  say so in `unknowns`. You do not add up the parts yourself: the total is already there.

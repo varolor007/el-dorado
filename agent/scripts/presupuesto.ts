@@ -439,6 +439,14 @@ export function partesDeLasCapas(
   opciones: OpcionesDeLaCuenta & { manera?: Viaje["maneras"][number] } = {},
 ): ParteDelPresupuesto[] {
   const manera = opciones.manera ?? v.maneras.find((m) => m.moneda === moneda) ?? v.maneras[0];
+  // Con varias bases, llegar a donde se duerme y moverse allí todavía no se cuentan base a base (15.7): no se saben,
+  // y se dice, sin parar nada. Las entradas son las mismas.
+  if (v.porBases !== undefined && v.porBases.bases.length > 1)
+    return [
+      sinSaber("arrival", moneda, 1),
+      sinSaber("getting_around", moneda, v.porBases.bases.length),
+      lasEntradas(v, moneda, capas),
+    ];
   const llegar =
     manera === undefined
       ? sinSaber("arrival", moneda, 1)
@@ -479,6 +487,7 @@ function fuenteDelPrecio(p: { enlace: string | null; visto: string }): FuenteDeU
 
 /** Dormir y llegar de una manera, de los precios que ya trae el viaje: son los que la comparan con las otras. */
 function dormirYLlegar(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupuesto[] {
+  if (m.porBases !== undefined && m.porBases.alojamientos.length > 1) return dormirYLlegarPorBases(v, m);
   const a = v.alojamientos.find((x) => x.id === m.alojamiento);
   const t = m.transporte === null ? undefined : v.transportes.find((x) => x.id === m.transporte);
   const dePrecio = (parte: "lodging" | "transport", p: Viaje["alojamientos"][number]["precio"]): ParteDelPresupuesto =>
@@ -497,6 +506,45 @@ function dormirYLlegar(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupues
     a === undefined ? sinSaber("lodging", m.moneda, 1) : dePrecio("lodging", a.precio),
     t === undefined ? sinSaber("transport", m.moneda, 1) : dePrecio("transport", t.precio),
   ];
+}
+
+/**
+ * Dormir y llegar de una manera de varias bases (15.6), de sus partes: dormir es lo de todas sus bases, y el
+ * transporte, llegar y volver. Lo que no se sabe no suma y se cuenta. Los traslados entre bases los suma el 15.7.
+ */
+function dormirYLlegarPorBases(v: Viaje, m: Viaje["maneras"][number]): ParteDelPresupuesto[] {
+  const p = m.porBases!.partes;
+  const fuentesDe = (ids: (string | null)[], de: "alojamientos" | "transportes"): FuenteDeUnDato[] =>
+    ids.flatMap((id) => {
+      const x = (v[de] as { id: string; precio: Viaje["alojamientos"][number]["precio"] }[]).find((y) => y.id === id);
+      return x === undefined ? [] : fuenteDelPrecio(x.precio);
+    });
+  const dormir: ParteDelPresupuesto = {
+    parte: "lodging",
+    origen: "priced",
+    total: redondo(p.dormir.reduce((s, d) => s + d.total, 0)),
+    moneda: m.moneda,
+    fuentes: fuentesDe(
+      m.porBases!.alojamientos.map((x) => x.alojamiento),
+      "alojamientos",
+    ),
+    faltan: 0,
+    aparte: [],
+  };
+  const faltan = (p.llegar === null ? 1 : 0) + (p.volver === null ? 1 : 0);
+  const transporte: ParteDelPresupuesto =
+    faltan === 2
+      ? sinSaber("transport", m.moneda, 2)
+      : {
+          parte: "transport",
+          origen: "priced",
+          total: redondo((p.llegar ?? 0) + (p.volver ?? 0)),
+          moneda: m.moneda,
+          fuentes: fuentesDe([...new Set([m.transporte, m.porBases!.vuelta])], "transportes"),
+          faltan,
+          aparte: [],
+        };
+  return [dormir, transporte];
 }
 
 /** Suma las partes de una manera: lo que se sabe en su moneda, lo que falta y lo que va en otra moneda, aparte. */

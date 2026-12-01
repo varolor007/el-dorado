@@ -35,6 +35,44 @@ const esObjeto = (v: unknown): v is Objeto => v !== null && typeof v === "object
 const esTexto = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
+/** Lo que se puede citar por su nombre de dentro en una tabla de varias bases. */
+function idsDeLasBases(t: Tabla): string[] {
+  const pb = t.by_bases!;
+  return [
+    ...pb.bases.map((b) => b.id),
+    ...pb.lodgings.map((a) => a.lodging),
+    ...t.rows.flatMap((r) => (r.bases ?? []).flatMap((b) => [b.lodging, b.zone ?? ""])),
+    ...pb.transfers.map((x) => x.id),
+    ...[pb.getting_there?.ticket ?? "", pb.getting_back?.ticket ?? ""],
+  ].filter((x) => x !== "");
+}
+
+/**
+ * Lo que tiene que cumplir una fila de una tabla de varias bases para ser una manera (15.6): un alojamiento por base,
+ * en su orden, cada uno de su base y sin descartar, y un total que es la suma de sus partes, sin lo que no se sabe.
+ */
+export function pegasDeUnaFilaPorBases(r: FilaDelCruce, t: Tabla): string[] {
+  const pb = t.by_bases;
+  if (pb === undefined) return [];
+  const pegas: string[] = [];
+  const suyas = r.bases ?? [];
+  if (suyas.length !== pb.bases.length || suyas.some((b, i) => b.base !== pb.bases[i].id))
+    pegas.push("no lleva un alojamiento por base, en el orden de las bases");
+  for (const b of suyas) {
+    const a = pb.lodgings.find((x) => x.lodging === b.lodging);
+    if (a === undefined) pegas.push(`su alojamiento ${b.lodging} no es de la tabla`);
+    else if (a.base !== b.base) pegas.push(`su alojamiento ${b.lodging} es de la base ${a.base}, y va en la ${b.base}`);
+    else if (a.discarded !== "") pegas.push(`su alojamiento ${b.lodging} está descartado: ${a.discarded}`);
+  }
+  const p = r.parts;
+  if (p === undefined) return [...pegas, "no dice de qué se compone su total"];
+  const sabido = (v: number | string): number => (typeof v === "number" ? v : 0);
+  const suma =
+    p.lodging.reduce((s, x) => s + x.total, 0) + sabido(p.getting_there) + sabido(p.getting_back) + sabido(p.transfers);
+  if (Math.round(suma * 100) / 100 !== r.total) pegas.push("su total no es la suma de sus partes");
+  return pegas;
+}
+
 /** Todos los números que hay en algo: los que son números y los que van dentro de un texto (una fecha, un nombre). */
 export function numerosEn(algo: unknown, hallados: Set<number> = new Set()): Set<number> {
   if (typeof algo === "number" && Number.isFinite(algo)) {
@@ -67,7 +105,10 @@ export function puertaCruce(entrega: unknown, m: MaterialDeCruce): Veredicto {
   const ids = [
     ...t.rows.flatMap((r) => [r.id, r.lodging, r.zone ?? "", r.transport ?? ""]),
     ...t.levers.map((l) => l.id),
+    // Con varias bases, también cada base, cada alojamiento de cada base, su zona, sus billetes y sus traslados.
+    ...(t.by_bases === undefined ? [] : idsDeLasBases(t)),
   ];
+  const porBases = t.by_bases;
   const { dates, travellers } = m.viaje;
   const contados = contadosDelViaje(dates.check_in, dates.check_out, travellers.adults, travellers.children);
   /**
@@ -127,6 +168,7 @@ export function puertaCruce(entrega: unknown, m: MaterialDeCruce): Veredicto {
     const grupo = m.viaje.travellers;
     if (r.adults !== grupo.adults || r.children !== grupo.children.length || r.rooms !== grupo.rooms)
       rojo(donde, "la fila no es del grupo del viaje");
+    if (porBases !== undefined) for (const que of pegasDeUnaFilaPorBases(r, t)) rojo(donde, que);
     return r;
   };
   const usadas: string[] = [];
@@ -145,6 +187,12 @@ export function puertaCruce(entrega: unknown, m: MaterialDeCruce): Veredicto {
       rojo("ways.cheapest", "la más barata no pasa de la nota mínima");
   }
   const distinta = maneras.different;
+  // Con varias bases, la distinta la decide el código (15.6): la fila que marcó con una base cambiada, o ninguna.
+  const cambiada = porBases === undefined ? undefined : t.rows.find((r) => r.marks.includes("one_base_changed"));
+  if (porBases !== undefined && cambiada === undefined && distinta !== "none")
+    rojo("ways.different", "la tabla no marca ninguna fila con una base cambiada: la manera tiene que ser «none»");
+  if (porBases !== undefined && cambiada !== undefined && (!esObjeto(distinta) || distinta.row !== cambiada.id))
+    rojo("ways.different", `tiene que ser la fila ${cambiada.id}, la que marcó el código con una base cambiada`);
   if (distinta !== "none") {
     const r = filaDe("ways.different", distinta);
     if (r !== null && esObjeto(distinta)) {
@@ -154,7 +202,7 @@ export function puertaCruce(entrega: unknown, m: MaterialDeCruce): Veredicto {
         rojo("ways.different", "la manera distinta no pasa de la nota mínima");
       if (!esTexto(distinta.lever) || !PALANCAS_DE_UNA_MANERA.includes(distinta.lever))
         rojo("ways.different", "no lleva una palanca que cambie una fila por otra");
-      else if (distinta.lever === "other_zone") {
+      else if (distinta.lever === "other_zone" && porBases === undefined) {
         const partida = t.rows.find((x) => x.marks.includes("best_value")) ?? t.rows.find((x) => usadas.includes(x.id));
         if (partida !== undefined && partida.zone === r.zone)
           rojo("ways.different", "dice que es otra zona y está en la misma que la de partida");
@@ -204,6 +252,8 @@ export function puertaCruce(entrega: unknown, m: MaterialDeCruce): Veredicto {
 
   // 6. Las rondas: dos como mucho, y peticiones solo en la primera, de las que el código sabe contestar y sin repetir.
   const peticiones = lista(entrega.requests);
+  if (porBases !== undefined && peticiones.length > 0)
+    rojo("requests", "en un viaje de varias bases el código no sabe pedir nada más: no se pide nada");
   if (t.round >= RONDAS && peticiones.length > 0)
     rojo("requests", `pide más en la ronda ${t.round}: son ${RONDAS} como mucho`);
   if (peticiones.length > PETICIONES_POR_RONDA)
