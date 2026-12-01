@@ -707,9 +707,9 @@ export function puertaALaWeb(o: OpcionesDeLaPuerta): Puerta {
   //
   // Con la llave de la web, como todo, pero sin mirar ninguna sesión: el enlace no da ninguna, y su secreto solo abre
   // la foto de solo lectura de ese viaje (`viajeCompartido`), nunca otra ruta ni otro viaje. Cada cliente tiene su
-  // freno, y sus fallos uno más corto; toda la casa, el suyo, solo de fallos. Un enlace que no existe, uno quitado y uno caducado
-  // contestan lo mismo, sin decir cuál; y nada de la respuesta dice de quién es. No se guarda en ninguna caché
-  // compartida ni lo indexa un buscador.
+  // freno, y sus fallos uno más corto; toda la casa, el suyo, solo de fallos. Un enlace que no existe, uno quitado y
+  // uno caducado contestan lo mismo, sin decir cuál; y nada de la respuesta dice de quién es. No se guarda en ninguna
+  // caché compartida ni lo indexa un buscador.
   const frenosDelCompartido = {
     porCliente: ventana(f.compartidos.porCliente, f.compartidos.minutos),
     fallosPorCliente: ventana(f.compartidos.fallosPorCliente, f.compartidos.minutos),

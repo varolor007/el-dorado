@@ -720,7 +720,7 @@ test("sin cliente, quien abre enlaces cuenta como uno solo de la casa, con el mi
   );
 });
 
-test("con los frenos de partida, una familia tras la misma wifi abre su enlace muchas veces; sus fallos, pocos", async () => {
+test("de partida, una familia tras la misma wifi abre su enlace muchas veces, y sus fallos, pocos", async () => {
   await conCasa(async ({ mesa, pide, cuenta }) => {
     const ana = await cuenta("ana@inventado.example");
     const v = enElMapa(mesa, ana.id);
