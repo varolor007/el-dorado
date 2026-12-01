@@ -38,6 +38,25 @@ export const PALANCAS: Palanca[] = [
   espera("train_for_flight", "el tren en vez del vuelo", "the train instead of the flight"),
 ];
 
+/**
+ * La lista fija como vale para un viaje (15.6). En uno de varias bases, entrar por un sitio y salir por otro y cambiar
+ * el orden de la ruta ya los cuenta el código, con los billetes de llegar y volver; y mover las fechas o las noches no
+ * se sabe pedir todavía, porque cambiaría las de todas las bases a la vez: esperan, y se dice. Las mismas ids.
+ */
+export function palancasDelViaje(variasBases: boolean): Palanca[] {
+  if (!variasBases) return PALANCAS;
+  return PALANCAS.map((p) => {
+    if (p.id === "open_jaw" || p.id === "route_order") return { ...p, laPideElCodigo: true, espera: null };
+    if (p.id === "shift_dates" || p.id === "nights")
+      return {
+        ...p,
+        laPideElCodigo: false,
+        espera: "moving the dates of every base at once, in a trip of several bases",
+      };
+    return p;
+  });
+}
+
 /** Las palancas que pueden distinguir a la manera distinta: las que cambian una fila por otra de las mismas fechas. */
 export const PALANCAS_DE_UNA_MANERA = ["other_lodging", "other_zone"];
 

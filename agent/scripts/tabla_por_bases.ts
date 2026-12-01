@@ -1,0 +1,412 @@
+// La tabla del cruce de un viaje de varias bases (15.6): código, sin IA. Cada fila es una manera entera, con un
+// alojamiento por base, y su total por partes: dormir en cada base, llegar, volver y los traslados. El código arma las
+// filas y marca las tres maneras; el que cruza elige entre ellas con su puerta 6, y no puede mezclar un alojamiento de
+// una base con otra, porque las filas ya vienen hechas.
+//
+// Las reglas, todas aquí:
+//
+// - En cada base, sus alojamientos se criban con las paradas de esa base (`cribarPorBase`), y valen los que no
+//   descarta ninguna criba y tienen nota.
+// - La más barata: el más barato de cada base que pasa de la nota mínima (`laMasBarata`, base a base). Como llegar,
+//   volver y los traslados son los mismos en todas las filas, es también la fila de menor total.
+// - La mejor por lo que cuesta: el mejor por lo que cuesta de cada base (`laMejorPorLoQueCuesta`, base a base, con el
+//   gasto del viajero).
+// - Las de una base cambiada: la mejor por lo que cuesta con el alojamiento de una sola base cambiado por otro que
+//   vale de esa misma base. Una fila por cada uno.
+// - La distinta (`one_base_changed`): de las de una base cambiada, la que gana más nota en su base por cada unidad de
+//   dinero de más (si no cuesta más, gana a todas); a igual, la que más nota gana, y después la base que va antes.
+//   Solo cuenta un cambio que sube la nota de su base: si no hay ninguno, no hay manera distinta.
+// - Cada traslado va por el modo más rápido que se sabe; si no se sabe lo que cuesta (el coche y el transporte no
+//   llevan precio), los traslados no suman y se dice en las notas, como deja la forma (`agent/output/bases.ts`).
+// - Las palancas, sobre la mejor por lo que cuesta: otro alojamiento (cada otra fila), otra zona (la más barata de
+//   cada zona de una base que no es la suya), y entrar por un sitio y salir por otro y cambiar el orden de la ruta,
+//   con los billetes que contó llegar y volver (`filaDePalanca`). Mover las fechas no se pide en un viaje de varias.
+
+import { NOTA_MINIMA } from "../data/cribas.ts";
+import {
+  costeDeLosTraslados,
+  totalDeLasPartes,
+  type BaseDelViaje,
+  type ManeraPorBases,
+  type PartesDelTotal,
+  type PorBases,
+  type Transporte,
+} from "../output/viaje.ts";
+import type { TablaDeCaminos } from "../tools/caminos.ts";
+import type { Punto } from "../tools/distancias.ts";
+import type { Busqueda } from "./busqueda_alojamiento.ts";
+import { imprescindiblesSinSaber, laMasBarata, laMejorPorLoQueCuesta, quejasSinConfirmar } from "./cribas.ts";
+import { cribarPorBase } from "./dormir_por_base.ts";
+import {
+  SIN_SABER,
+  type BaseDeLaFila,
+  type Entendido,
+  type EntregaDeMirar,
+  type FilaDelCruce,
+  type FilaDePalanca,
+  type Tabla,
+  type ZonaResuelta,
+} from "./formas.ts";
+import { filaDePalanca, type PalancaDeLlegarYVolver } from "./llegar_y_volver.ts";
+import { zonaDe } from "./tabla.ts";
+import { elMasRapido } from "./traslados.ts";
+
+export type PiezasDeLaTablaPorBases = {
+  viaje: Entendido;
+  /** La búsqueda de cada base, en el orden de las bases. */
+  bases: { base: BaseDelViaje; busqueda: Busqueda }[];
+  zonas: ZonaResuelta[];
+  mirados: Record<string, EntregaDeMirar | null>;
+  /** Las paradas de cada base, por su id. */
+  paradas: Record<string, Punto[]>;
+  caminos?: TablaDeCaminos | null;
+  /** Lo de varias bases del viaje: sus traslados ya medidos y sus billetes de llegar y volver. */
+  porBases: PorBases;
+  /** Los billetes de llegar y volver, como los lleva el viaje. */
+  transportes: Transporte[];
+  /** Las palancas de llegar y volver, contadas por el código (15.3). */
+  palancas: PalancaDeLlegarYVolver[];
+  ronda: number;
+  notas: string[];
+};
+
+const dinero = (v: number): number => Math.round(v * 100) / 100;
+const PARTE: Record<string, string> = {
+  zona: "zone",
+  comoEs: "what_it_is_like",
+  opiniones: "reviews",
+  encaje: "fit_with_the_group",
+  condiciones: "conditions",
+};
+
+/** El modo de cada traslado que cuenta en una manera: el más rápido que se sabe; null si no se sabe ninguno. */
+export function modosDeLosTraslados(pb: Pick<PorBases, "traslados">): ManeraPorBases["traslados"] {
+  return pb.traslados.map((t) => ({ traslado: t.id, modo: elMasRapido(t)?.modo ?? null }));
+}
+
+/** El billete de llegar y el de volver de un viaje de varias bases: el primero de cada punta, o null. */
+export function billetesDeLasPuntas(pb: Pick<PorBases, "llegar" | "volver">): {
+  llegar: string | null;
+  volver: string | null;
+} {
+  return { llegar: pb.llegar.transportes[0] ?? null, volver: pb.volver.transportes[0] ?? null };
+}
+
+/**
+ * Las partes de una manera de varias bases, con lo que cuesta dormir en cada base: las mismas cuentas que
+ * `partesDeLaManera` hace sobre el viaje montado, para que la tabla y el viaje digan lo mismo.
+ */
+export function partesDeUnaFila(
+  dormir: { base: string; total: number }[],
+  pb: PorBases,
+  transportes: Transporte[],
+  moneda: string,
+): PartesDelTotal {
+  const { llegar, volver } = billetesDeLasPuntas(pb);
+  const precio = (id: string | null): number | null =>
+    id === null ? null : (transportes.find((t) => t.id === id)?.precio.total ?? null);
+  return {
+    dormir: dormir.map((d) => ({ base: d.base, total: d.total })),
+    llegar: precio(llegar),
+    volver: volver !== null && volver === llegar && precio(volver) !== null ? 0 : precio(volver),
+    traslados: costeDeLosTraslados(pb.traslados, modosDeLosTraslados(pb), moneda),
+  };
+}
+
+type DeUnaBase = BaseDeLaFila & {
+  unconfirmed: string[];
+  discarded: string;
+  aPie: boolean;
+};
+
+export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
+  const moneda = p.viaje.currency.toUpperCase();
+  const grupo = p.viaje.travellers;
+  const ctx = { gustos: p.viaje.tastes, caminos: p.caminos };
+  const candidatos = p.bases.map((b) => ({
+    base: b.base.id,
+    candidatos: b.busqueda.finalistas.map((ficha) => ({ ficha, mirado: p.mirados[ficha.alojamiento.id] ?? null })),
+  }));
+  const cribados = cribarPorBase(candidatos, p.paradas, ctx);
+
+  // Cada alojamiento de cada base, con lo suyo de la tabla.
+  const deCadaBase: DeUnaBase[][] = p.bases.map(({ base }, i) =>
+    candidatos[i].candidatos.map((c, k) => {
+      const cr = cribados[i].cribados[k];
+      const f = c.ficha;
+      const ctxDeLaBase = { ...ctx, paradas: p.paradas[base.id] ?? [] };
+      return {
+        base: base.id,
+        base_name: base.nombre,
+        lodging: f.alojamiento.id,
+        lodging_label: f.alojamiento.nombre,
+        zone:
+          zonaDe(
+            { lat: f.alojamiento.lat, lon: f.alojamiento.lon },
+            p.zonas.filter((z) => z.base === base.id),
+          )?.id ?? null,
+        check_in: base.entrada,
+        check_out: base.salida,
+        nights: base.noches,
+        lodging_total: cr.total,
+        score: cr.nota.nota ?? SIN_SABER,
+        minutes_to_sights: cr.minutos ?? SIN_SABER,
+        cancellable: f.precio.cancelable ?? SIN_SABER,
+        unconfirmed: [
+          ...cr.nota.sinConfirmar.map((x) => PARTE[x] ?? x),
+          ...imprescindiblesSinSaber(c, ctxDeLaBase).map((cosa) => `must:${cosa}`),
+          ...quejasSinConfirmar(c).map((queja) => `serious:${queja}`),
+        ],
+        discarded: cr.descartado ?? "",
+        aPie: cr.aPie,
+      };
+    }),
+  );
+
+  // Lo que marca el código en cada base: el más barato y el mejor por lo que cuesta.
+  const elegibles = deCadaBase.map((xs) =>
+    xs
+      .filter((x) => x.discarded === "")
+      .map((x) => ({ id: x.lodging, total: x.lodging_total, nota: typeof x.score === "number" ? x.score : null })),
+  );
+  const baratos = elegibles.map((xs) => laMasBarata(xs, NOTA_MINIMA));
+  const mejores = elegibles.map((xs, i) => laMejorPorLoQueCuesta(xs, NOTA_MINIMA, p.viaje.budget) ?? baratos[i]);
+  const notas = [...p.notas];
+  notas.push(
+    "bases: this trip sleeps in several bases; every row is a whole way, with one lodging per base, and its total " +
+      "is lodging in each base, getting there, getting back and the transfers (see `parts`)",
+  );
+
+  // Los traslados: cada uno por su modo más rápido, y si no se sabe lo que cuesta, se dice.
+  const modos = modosDeLosTraslados(p.porBases);
+  const nombre = (id: string): string => p.porBases.bases.find((b) => b.id === id)?.nombre ?? id;
+  const transfers = p.porBases.traslados.map((t, i) => {
+    const m = t.modos.find((x) => x.modo === modos[i].modo) ?? null;
+    if (m === null)
+      notas.push(`transfers: from ${nombre(t.de)} to ${nombre(t.a)} nothing is known; the transfers are in no total`);
+    else if (m.coste === null || m.coste.moneda !== moneda)
+      notas.push(
+        `transfers: from ${nombre(t.de)} to ${nombre(t.a)} the fastest known way is by ${m.modo}, and what it costs ` +
+          "is not known: the transfers are in no total",
+      );
+    return {
+      id: t.id,
+      from: t.de,
+      to: t.a,
+      date: t.fecha,
+      mode: m?.modo ?? SIN_SABER,
+      minutes: m?.minutos ?? SIN_SABER,
+      cost: m?.coste != null && m.coste.moneda === moneda ? m.coste.importe : SIN_SABER,
+    };
+  });
+  const { llegar, volver } = billetesDeLasPuntas(p.porBases);
+  const billete = (id: string | null) => {
+    const t = id === null ? undefined : p.transportes.find((x) => x.id === id);
+    return t === undefined
+      ? null
+      : { ticket: t.id, from: t.de, to: t.a, date: t.sale.slice(0, 10), total: t.precio.total };
+  };
+  if (llegar === null) notas.push("getting there: no saved price for the day of arrival; it is in no total");
+  if (volver === null) notas.push("getting back: no saved price for the day of return; it is in no total");
+
+  // Las filas: la más barata, la mejor por lo que cuesta y las de una base cambiada, sin repetir ninguna.
+  const rows: FilaDelCruce[] = [];
+  const claves = new Map<string, FilaDelCruce>();
+  const valen = baratos.every((x) => x !== null);
+  const filaCon = (ids: string[]): FilaDelCruce => {
+    const clave = ids.join("|");
+    const ya = claves.get(clave);
+    if (ya !== undefined) return ya;
+    const suyas = ids.map((id, i) => deCadaBase[i].find((x) => x.lodging === id)!);
+    const partes = partesDeUnaFila(
+      suyas.map((x) => ({ base: x.base, total: x.lodging_total })),
+      p.porBases,
+      p.transportes,
+      moneda,
+    );
+    const noches = suyas.reduce((s, x) => s + x.nights, 0);
+    const notasDeLasBases = suyas.map((x) => x.score);
+    const score = notasDeLasBases.every((n) => typeof n === "number")
+      ? Math.round((suyas.reduce((s, x) => s + (x.score as number) * x.nights, 0) / noches) * 10) / 10
+      : SIN_SABER;
+    const minutos = suyas.map((x) => x.minutes_to_sights);
+    const cancelables = suyas.map((x) => x.cancellable);
+    const fila: FilaDelCruce = {
+      id: `r${rows.length + 1}`,
+      lodging: suyas[0].lodging,
+      lodging_label: suyas.map((x) => x.lodging_label).join(" + "),
+      zone: suyas[0].zone,
+      transport: llegar,
+      check_in: p.viaje.dates.check_in,
+      check_out: p.viaje.dates.check_out,
+      adults: grupo.adults,
+      children: grupo.children.length,
+      rooms: grupo.rooms,
+      lodging_total: dinero(partes.dormir.reduce((s, d) => s + d.total, 0)),
+      transport_total: partes.llegar === null || partes.volver === null ? null : dinero(partes.llegar + partes.volver),
+      total: totalDeLasPartes(partes),
+      currency: moneda,
+      score,
+      unconfirmed: suyas.flatMap((x) => x.unconfirmed.map((u) => `${x.base}:${u}`)),
+      minutes_to_sights: minutos.every((m) => typeof m === "number") ? Math.max(...(minutos as number[])) : SIN_SABER,
+      cancellable: cancelables.every((c) => c === true)
+        ? true
+        : cancelables.some((c) => c === false)
+          ? false
+          : SIN_SABER,
+      marks: [],
+      discarded: "",
+      bases: suyas.map(({ unconfirmed: _u, discarded: _d, aPie: _a, ...x }) => x),
+      parts: {
+        lodging: partes.dormir,
+        getting_there: partes.llegar ?? SIN_SABER,
+        getting_back: partes.volver ?? SIN_SABER,
+        transfers: partes.traslados ?? SIN_SABER,
+      },
+    };
+    rows.push(fila);
+    claves.set(clave, fila);
+    return fila;
+  };
+
+  let barata: FilaDelCruce | null = null;
+  let mejor: FilaDelCruce | null = null;
+  const cambiadas: { fila: FilaDelCruce; base: number; ganaNota: number; cuestaMas: number }[] = [];
+  if (valen) {
+    barata = filaCon(baratos as string[]);
+    mejor = filaCon(mejores as string[]);
+    barata.marks.push("cheapest");
+    mejor.marks.push("best_value");
+    const deMejor = mejores as string[];
+    deCadaBase.forEach((xs, i) => {
+      const actual = xs.find((x) => x.lodging === deMejor[i])!;
+      for (const x of xs) {
+        if (x.lodging === deMejor[i] || x.discarded !== "") continue;
+        if (!(typeof x.score === "number" && x.score >= NOTA_MINIMA)) continue;
+        const ids = deMejor.map((id, k) => (k === i ? x.lodging : id));
+        const fila = filaCon(ids);
+        const ganaNota = typeof actual.score === "number" ? dinero(x.score - actual.score) : 0;
+        cambiadas.push({ fila, base: i, ganaNota, cuestaMas: dinero(x.lodging_total - actual.lodging_total) });
+      }
+    });
+  } else {
+    const sin = p.bases.filter((_, i) => baratos[i] === null).map((b) => b.base.nombre);
+    notas.push(
+      `bases: in ${sin.join(", ")} no lodging passes the minimum score, so there is no way with one lodging per base`,
+    );
+  }
+
+  // La distinta: la que más nota gana en su base por cada unidad de más, entre las que suben la nota.
+  const porLoQueGana = (c: (typeof cambiadas)[number]): number =>
+    c.cuestaMas <= 0 ? Infinity : c.ganaNota / c.cuestaMas;
+  const distinta = cambiadas
+    .filter((c) => c.ganaNota > 0 && c.fila !== barata && c.fila !== mejor)
+    .sort(
+      (a, b) =>
+        porLoQueGana(b) - porLoQueGana(a) ||
+        b.ganaNota - a.ganaNota ||
+        a.base - b.base ||
+        a.fila.id.localeCompare(b.fila.id),
+    )[0];
+  if (distinta !== undefined) distinta.fila.marks.push("one_base_changed");
+
+  // Las palancas, sobre la mejor por lo que cuesta.
+  const levers: FilaDePalanca[] = [];
+  const palanca = (l: Omit<FilaDePalanca, "id">): void => void levers.push({ id: `l${levers.length + 1}`, ...l });
+  const resta = (a: number | string, b: number | string): number | string =>
+    typeof a === "number" && typeof b === "number" ? Math.round((a - b) * 10) / 10 : SIN_SABER;
+  if (mejor !== null) {
+    const partida = mejor;
+    const cambioDe = (r: FilaDelCruce): Record<string, string | number> => {
+      const c = cambiadas.find((x) => x.fila === r);
+      if (c === undefined) return { row: r.id, lodging_label: r.lodging_label };
+      const x = r.bases![c.base];
+      return { row: r.id, base: x.base, lodging: x.lodging, lodging_label: x.lodging_label };
+    };
+    for (const r of rows.filter((x) => x !== partida))
+      palanca({
+        lever: "other_lodging",
+        base_row: partida.id,
+        change: cambioDe(r),
+        status: "priced",
+        total: r.total,
+        saves: dinero(partida.total - r.total),
+        minutes_change: resta(r.minutes_to_sights, partida.minutes_to_sights),
+        score: r.score,
+        note: "",
+      });
+    // Otra zona: en cada base, la más barata de cada zona que no es la de la mejor por lo que cuesta.
+    const porZona = new Map<string, (typeof cambiadas)[number]>();
+    for (const c of cambiadas) {
+      const x = c.fila.bases![c.base];
+      if (x.zone === null || x.zone === partida.bases![c.base].zone) continue;
+      const clave = `${x.base}|${x.zone}`;
+      const ya = porZona.get(clave);
+      if (ya === undefined || c.fila.total < ya.fila.total) porZona.set(clave, c);
+    }
+    for (const c of [...porZona.values()].sort((a, b) => a.base - b.base || a.fila.id.localeCompare(b.fila.id))) {
+      const x = c.fila.bases![c.base];
+      palanca({
+        lever: "other_zone",
+        base_row: partida.id,
+        change: { row: c.fila.id, base: x.base, zone: x.zone!, lodging: x.lodging, lodging_label: x.lodging_label },
+        status: "priced",
+        total: c.fila.total,
+        saves: dinero(partida.total - c.fila.total),
+        minutes_change: resta(c.fila.minutes_to_sights, partida.minutes_to_sights),
+        score: c.fila.score,
+        note: "",
+      });
+    }
+    // Entrar por un sitio y salir por otro, y cambiar el orden de la ruta: los billetes que contó llegar y volver.
+    for (const x of p.palancas) {
+      const id = `l${levers.length + 1}`;
+      levers.push(filaDePalanca(x, id, { id: partida.id, total: partida.total, score: partida.score }));
+    }
+  }
+
+  const aPie = deCadaBase.flat().every((x) => x.aPie);
+  if (!aPie)
+    notas.push(
+      "getting around: this trip is not walked from where one sleeps in every base; minutes_to_sights are by car or " +
+        "public transport, an estimate from the distance and not a route",
+    );
+  return {
+    currency: moneda,
+    on_foot: aPie,
+    minimum_score: NOTA_MINIMA,
+    round: p.ronda,
+    rows,
+    levers,
+    notes: notas,
+    by_bases: {
+      bases: p.porBases.bases.map((b) => ({
+        id: b.id,
+        name: b.nombre,
+        nights: b.noches,
+        check_in: b.entrada,
+        check_out: b.salida,
+      })),
+      transfers,
+      getting_there: billete(llegar),
+      getting_back: billete(volver),
+      lodgings: deCadaBase.flat().map((x) => ({
+        lodging: x.lodging,
+        base: x.base,
+        lodging_label: x.lodging_label,
+        lodging_total: x.lodging_total,
+        score: x.score,
+        discarded: x.discarded,
+      })),
+    },
+  };
+}
+
+/**
+ * De cada alojamiento de una tabla, su nota y su descarte: en un viaje de una base, de sus filas; en uno de varias, de
+ * la lista de sus bases, que lleva también los descartados. Para cruzar el viaje montado con la tabla del cruce.
+ */
+export function alojamientosDeLaTabla(t: Tabla): { lodging: string; score: number | string; discarded: string }[] {
+  if (t.by_bases !== undefined) return t.by_bases.lodgings;
+  return t.rows.map((r) => ({ lodging: r.lodging, score: r.score, discarded: r.discarded }));
+}

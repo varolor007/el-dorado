@@ -1049,6 +1049,14 @@ Las respuestas del PM a lo que dejó la revisión de la tanda 3 y, después, ese
   gusto de un viaje lleva las palabras del viajero, y el botón lo dice; y el carrusel de la espera, solo en «solo qué
   ver».
 
+- **Las tres maneras con varias bases (15.6), juntas** (1-dic): un viaje de varias bases ya no se para después de la
+  ruta. Lo que decidió su sesión, a la vista del PM: la distinta es, entre las filas con una sola base cambiada, la que
+  más nota sube en su base por cada unidad de dinero de más, y solo si la sube; la nota de una manera es la media de
+  sus bases por sus noches; con varias bases no se piden fechas ni noches movidas, y el cruce va en una sola ronda; el
+  modo de cada traslado se decide una vez, al montar la primera tabla; con tu vuelo puesto en una punta, las palancas
+  de llegar y volver se tiran, y se dice; y un viaje de varias bases no se cierra todavía, hasta el 15.7. Del PM: la
+  regla de la distinta, y mover fechas con varias bases.
+
 ## La lista
 
 Lo nuevo que llega con una tanda en marcha. Se mira al cerrarla.

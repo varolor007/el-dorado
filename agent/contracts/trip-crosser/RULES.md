@@ -22,3 +22,7 @@ These rules win over the guide.
   and getting there; the whole budget adds tickets, getting around and getting from where you land to where you
   sleep. A sentence about the whole budget copies its numbers from `in/budget.json`, never from anywhere else, and
   never sums them. Without `in/budget.json`, you write no number of the whole budget.
+- **CR11. In a trip of several bases, you choose among the rows the house made.** A way is a row: one lodging per
+  base, never a lodging of one base taken for another, and its total copied from the row. `different` is the row
+  marked `one_base_changed`, or `"none"` if no row has that mark. The house cannot price anything more for such a
+  trip: `requests` is an empty list.

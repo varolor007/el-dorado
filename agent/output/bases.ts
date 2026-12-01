@@ -29,8 +29,8 @@
 //   `maneraPorBasesDe`, en sus archivos de siempre.
 // - 15.8, la web: pinta con `porBasesDe` (desde `web/src/lib/bases.ts`), sin leer `porBases` a mano.
 //
-// La parada de la investigación ante un viaje de varias bases (`agent/launcher/investigar.ts`) se quita cuando los
-// demás estén: hasta entonces, un viaje así se para donde se paraba.
+// La parada de la investigación ante un viaje de varias bases ya no está (15.6): un viaje así sigue por sus pasos, en
+// `agent/launcher/varias_bases.ts`, hasta el viaje montado.
 
 import { MODOS_DE_TRASLADO, type ModoDeTraslado } from "../data/bases.ts";
 import { esNombre } from "../gates/textos.ts";

@@ -24,7 +24,7 @@ import {
 import { DEMASIADO_LEJOS } from "../data/dias.ts";
 import { PARADO } from "../data/pasos.ts";
 import { MEDIA_DE_ALREDEDOR } from "../data/tuyo.ts";
-import { DIAS_QUE_SE_MUEVEN, NOCHES_QUE_SE_MUEVEN, PALANCAS, RONDAS } from "../data/palancas.ts";
+import { DIAS_QUE_SE_MUEVEN, NOCHES_QUE_SE_MUEVEN, PALANCAS, palancasDelViaje, RONDAS } from "../data/palancas.ts";
 import { puertaBusqueda, type Rojo } from "../gates/puerta_busqueda.ts";
 import { puertaCalendario } from "../gates/puerta_calendario.ts";
 import { puertaPapeles } from "../gates/puerta_papeles.ts";
@@ -56,6 +56,23 @@ import { cierraEnElViaje, ordenParaMirar } from "../scripts/capa_entradas.ts";
 import { fechasDe, repartir } from "../scripts/ritmo.ts";
 import { diasDe, lugaresParaLaRuta, resolverZonas } from "../scripts/ruta.ts";
 import { montarTabla } from "../scripts/tabla.ts";
+import { alojamientosDeLaTabla } from "../scripts/tabla_por_bases.ts";
+import type { Punto } from "../tools/distancias.ts";
+import {
+  materialDeLosSitiosPorBase,
+  piezasDeLosSitiosPorBase,
+  sitiosQueSeDanPorBase,
+  type DiasDeLasBases,
+} from "./dias_por_base.ts";
+import { prepararLosMirados } from "./dormir_por_base.ts";
+import {
+  deVariasBasesDelRun,
+  esDeVariasBases,
+  hastaLaBusqueda,
+  losDiasPorBase,
+  montarLaTablaPorBases,
+  puntosDeLasBases,
+} from "./varias_bases.ts";
 import {
   buscarTransporte,
   deAlLado,
@@ -525,6 +542,17 @@ export function piezasDeLosSitios(run: string, viaje: Entendido): Pieza[] {
   ];
 }
 
+/** Lo que mira la puerta 9 de lo que elige el del día a día en un viaje de una base. */
+function materialDeLaPuerta9(run: string, viaje: Entendido): Parameters<typeof puertaSitios>[1] {
+  const dados = sitiosQueSeDan(run, viaje);
+  return {
+    sitios: dados.map((s) => s.id),
+    noches: diasDe(viaje.dates.check_in, viaje.dates.check_out).nights,
+    dicho: Object.fromEntries(dados.map((s) => [s.id, `${s.name} ${s.about}`])),
+    mensaje: materialDelMensaje(run),
+  };
+}
+
 /**
  * Lo que entregó el que mira de cada finalista: su primera pasada que pasó las dos puertas, o nada. Se lee lo que se
  * recogió en su momento, con su veredicto: un run que se retoma no vuelve a juzgar lo que ya juzgó, ni con una puerta
@@ -555,6 +583,7 @@ async function pedirLaTablaDeCaminos(
   viaje: Entendido,
   entrega: EntregaDeSitios,
   f: Fuentes,
+  deLasBases: Punto[] = [],
 ): Promise<string[]> {
   const { sitios } = leer<DeLosSitios>(run, "sitios.json");
   const { busqueda } = leer<{ busqueda: Busqueda }>(run, "busqueda.json");
@@ -564,6 +593,8 @@ async function pedirLaTablaDeCaminos(
   const bases = [
     ...busqueda.finalistas.map((x) => ({ lat: x.alojamiento.lat, lon: x.alojamiento.lon })),
     viaje.destination.centre,
+    // Con varias bases, también el punto de cada base: desde ahí se reparten sus días (15.5).
+    ...deLasBases,
   ];
   let hecho: DeLosCaminos;
   if (f.rutas === undefined) hecho = sinFuenteDeRutas("no hay fuente de rutas");
@@ -737,7 +768,7 @@ async function montarLaTabla(run: string, viaje: Entendido, f: Fuentes, ronda: n
 function piezasDelCruce(run: string, viaje: Entendido, ronda: number, presupuesto?: Presupuesto): Pieza[] {
   const { busqueda } = leer<{ busqueda: Busqueda }>(run, "busqueda.json");
   const { zonas } = leer<DeLaRuta>(run, "ruta.json");
-  const palancas = PALANCAS.map((p) => ({
+  const palancas = palancasDelViaje(esDeVariasBases(run)).map((p) => ({
     id: p.id,
     what: p.what,
     priced_by_house: p.laPideElCodigo,
@@ -801,6 +832,7 @@ function paraLaCuenta(run: string, viaje: Entendido, tabla: Tabla): ParaLaCuenta
       calendarioDelRun(run),
     ),
     papeles: paraElViajero(run),
+    ...((pb) => (pb === undefined ? {} : { porBases: pb }))(deVariasBasesDelRun(run, viaje)),
   };
 }
 
@@ -861,19 +893,30 @@ function montarElViaje(run: string, viaje: Entendido, explica: EntregaDeExplicar
   // Los días que se entregan salen del alojamiento donde se duerme, no del centro del destino: pasan la puerta 9
   // otra vez, porque los que la pasaron al repartir no son estos. Tus sitios (16.6) también son de los datos.
   const dados = [...sitiosQueSeDan(run, viaje).map((s) => s.id), ...tusSitiosDelRun(run).map((s) => s.id)];
+  // Con varias bases, los días son los que la casa repartió base a base, y la puerta 9 los mira con sus bases.
+  const deLasBases = hay(run, "dias.json") ? leer<{ porBase?: DiasDeLasBases }>(run, "dias.json").porBase : undefined;
   const deLosDias = puertaDias({
     paradas: hecho.paradas,
     dias: hecho.dias,
     fuera: hecho.fuera,
     porQue: hecho.porQueFuera,
-    sitios: dados,
+    sitios: hecho.porBases === undefined ? dados : [...sitiosQueSeDanPorBase(run, viaje).map((s) => s.id), ...dados],
     caminos: hecho.caminos,
     cierra: cierraEnElViaje(hecho),
+    ...(hecho.porBases === undefined || deLasBases === undefined
+      ? {}
+      : {
+          bases: {
+            delDia: deLasBases.delDia,
+            deQueBase: deLasBases.deQueBase,
+            enteroDelTraslado: Object.fromEntries(Object.entries(deLasBases.topes).map(([d, t]) => [d, t.entero])),
+          },
+        }),
   }).rojos;
   // La nota y el descarte de cada alojamiento son los de la tabla con la que cerró el que cruza: si no casan, lo
   // que se enseña no es lo que se decidió.
   const deLaTabla: Rojo[] = [];
-  for (const fila of tabla.rows) {
+  for (const fila of alojamientosDeLaTabla(tabla)) {
     const a = hecho.alojamientos.find((x) => x.id === fila.lodging);
     if (a === undefined) continue;
     const nota = typeof fila.score === "number" ? fila.score : null;
@@ -1253,26 +1296,20 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
     guardar(run, "ruta.json", { entrega: r.entrega, zonas: resolverZonas(r.entrega, lugares) });
   }
 
-  // Un viaje de varias bases todavía no se puede planear: la casa no sabe lo que dura ir de una a otra ni buscar
-  // en más de una. Se para aquí y se dice, con un solo asiento gastado: no se devuelve la ruta para que la meta
-  // en una base, que sería otro viaje.
-  const deLaRuta = leer<DeLaRuta>(run, "ruta.json").entrega;
-  if (deLaRuta.bases.length > 1)
-    return para("route", "la ruta", [
-      {
-        donde: "bases",
-        que:
-          `este viaje pide ${deLaRuta.bases.length} bases, y El Dorado todavía no sabe medir los traslados entre ` +
-          "bases ni buscar alojamiento en más de una: aún no puede planearlo",
-      },
-    ]);
+  // Un viaje de varias bases (15.6) sigue por sus pasos (`varias_bases.ts`): llegar y volver, los sitios de cada
+  // base, una búsqueda por base, sus mirados con tope y los días por base. Con una base, todo como siempre.
+  const variasBases = esDeVariasBases(run);
 
   // Las capas del destino que corren por detrás desde que hay ruta: no frenan nada hasta que se monta el viaje.
   const deAlli = capasDeDetras(run, viaje, f);
   porDetras.push(...deAlli);
 
-  // 3. La búsqueda de alojamiento en las zonas de la ruta, y su puerta.
-  if (!hay(run, "busqueda.json")) {
+  // 3. La búsqueda de alojamiento en las zonas de la ruta, y su puerta. Con varias bases, una por base.
+  if (variasBases) {
+    const hecho = await hastaLaBusqueda(run, viaje, f);
+    avisos.push(...hecho.avisos);
+    if (hecho.para !== null) return para(hecho.para.en, hecho.para.paso, hecho.para.rojos);
+  } else if (!hay(run, "busqueda.json")) {
     const rojos = await buscar(run, viaje, f);
     if (rojos.length > 0) return para("search", "la búsqueda (puerta 4)", rojos);
   }
@@ -1294,7 +1331,12 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
   if (!hay(run, "dias.json")) {
     const { busqueda } = leer<{ busqueda: Busqueda }>(run, "busqueda.json");
     const pendientes: string[] = [];
-    if (!hay(run, "mirar.json")) {
+    if (!hay(run, "mirar.json") && variasBases) {
+      // Con varias bases, solo los que caben en los dos topes de miradas, cada uno con las fechas de su base (15.4).
+      const p = await prepararLosMirados(run, viaje, { fotos: f.bajarFotos });
+      avisos.push(...p.avisos);
+      pendientes.push(...p.puestos.filter((x) => !entregado(x)).map((x) => x.id));
+    } else if (!hay(run, "mirar.json")) {
       // Si este run rehace el alojamiento (8.2), a quien ya se miró no se le vuelve a mirar, y de los nuevos solo a
       // los que caben; los demás se quedan sin mirar.
       // Si a este run pasó una consulta suelta del alojamiento (17.3), lo que ya miró tampoco se vuelve a mirar.
@@ -1313,17 +1355,15 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
       pendientes.push(...deMirar.filter((p) => !entregado(p) && !acaboSinEntregar(run, p.id)).map((p) => p.id));
     }
     // Un mensaje tuyo que pide algo que no estaba: antes de elegir, el código vuelve a los datos abiertos (8.6).
-    avisos.push(...(await ampliarLosSitios(run, viaje, f)));
-    const dados = sitiosQueSeDan(run, viaje);
-    const dicho = Object.fromEntries(dados.map((s) => [s.id, `${s.name} ${s.about}`]));
-    const noches = diasDe(viaje.dates.check_in, viaje.dates.check_out).nights;
-    const mensaje = materialDelMensaje(run);
+    // Con varias bases, una sola llamada con los sitios de cada base y sus días (15.5).
+    if (!variasBases) avisos.push(...(await ampliarLosSitios(run, viaje, f)));
     const r = recoger<EntregaDeSitios>(
       run,
       "sitios",
       "sights-picker",
-      piezasDeLosSitios(run, viaje),
-      (e) => puertaSitios(e, { sitios: dados.map((s) => s.id), noches, dicho, mensaje }).rojos,
+      variasBases ? piezasDeLosSitiosPorBase(run, viaje) : piezasDeLosSitios(run, viaje),
+      (e) =>
+        puertaSitios(e, variasBases ? materialDeLosSitiosPorBase(run, viaje) : materialDeLaPuerta9(run, viaje)).rojos,
     );
     if ("parado" in r) return para("pick", "los sitios (puerta 9)", r.parado);
     if ("espera" in r) pendientes.push(r.espera);
@@ -1334,18 +1374,24 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
     const mirado = recogerMirar(run);
     for (const a of mirado.alojamientos)
       if (!a.pasadas.some((p) => p.metodo.verde && p.comoEs.verde)) avisos.push(`${a.nombre}: se queda sin mirar`);
-    if (!hay(run, "caminos.json")) avisos.push(...(await pedirLaTablaDeCaminos(run, viaje, r.entrega, f)));
+    if (!hay(run, "caminos.json"))
+      avisos.push(
+        ...(await pedirLaTablaDeCaminos(run, viaje, r.entrega, f, variasBases ? puntosDeLasBases(run, viaje) : [])),
+      );
     avisos.push(...losDiasSinEntradas(capaDelRun<DeLasEntradas>(run, ENTRADAS)));
     avisos.push(...avisosDeLosAbiertos(run));
-    const rojos = await repartirLosDias(run, viaje, r.entrega, f);
+    const rojos = variasBases
+      ? await losDiasPorBase(run, viaje, r.entrega, f, [])
+      : await repartirLosDias(run, viaje, r.entrega, f);
     if (rojos.length > 0) return para("days", "los días (puerta 9)", rojos);
   }
   // Si la mayor parte de lo elegido se queda fuera por lejos, es que ni cogiendo algo se llega desde una sola base
   // dentro de un día: ese viaje pide dormir en más de un sitio, y eso todavía no se sabe planear. Se para y se dice.
   const repartido = leer<DeLosDias & { reparto: { porQue?: Record<string, string> } }>(run, "dias.json");
   // Un run de antes de que el reparto dijera sus porqués no los lleva: entonces no hay ninguno que contar.
+  // Con varias bases no vale: cada sitio ya es de la base que tiene más cerca, y lo que queda lejos de todas no se da.
   const lejos = Object.values(repartido.reparto.porQue ?? {}).filter((m) => m === "far").length;
-  if (repartido.paradas.length > 0 && lejos / repartido.paradas.length > DEMASIADO_LEJOS)
+  if (!variasBases && repartido.paradas.length > 0 && lejos / repartido.paradas.length > DEMASIADO_LEJOS)
     return para("days", "los días", [
       {
         donde: "dias",
@@ -1371,13 +1417,25 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
     if (!hay(run, `cruce-${ronda}.json`)) {
       const tabla = hay(run, `tabla-${ronda}.json`)
         ? leer<Tabla>(run, `tabla-${ronda}.json`)
-        : await montarLaTabla(run, viaje, f, ronda);
+        : variasBases
+          ? montarLaTablaPorBases(run, viaje, miradosDe(run), ronda)
+          : await montarLaTabla(run, viaje, f, ronda);
       // Si ninguna fila puede ser una manera, no hay nada que cruzar ni que explicar: se para aquí y se dice.
       const validas = tabla.rows.filter(
         (x) => x.discarded === "" && typeof x.score === "number" && x.score >= tabla.minimum_score,
       );
       if (validas.length === 0) {
         const descartadas = tabla.rows.filter((x) => x.discarded !== "").length;
+        const sinNinguno = tabla.notes.filter((n) => n.startsWith("bases: in ")).join("; ");
+        if (tabla.by_bases !== undefined)
+          return para("table", "la tabla", [
+            {
+              donde: "rows",
+              que:
+                "en alguna base ningún alojamiento llega a la nota mínima sin que lo descarte una criba: " +
+                `no hay manera con un alojamiento por base (${sinNinguno})`,
+            },
+          ]);
         return para("table", "la tabla", [
           {
             donde: "rows",
@@ -1439,6 +1497,8 @@ async function darLosPasos(run: string, f: Fuentes): Promise<Estado> {
       { ruta: "budget.json", contenido: json(presupuestoParaElAsiento(presupuesto, "way")) },
     ];
     if (dado.dates !== undefined) piezas.push({ ruta: "dates.json", contenido: json(dado.dates) });
+    // Con varias bases, las bases, sus traslados y los dos billetes (15.6).
+    if (dado.by_bases !== undefined) piezas.push({ ruta: "bases.json", contenido: json(dado.by_bases) });
     // Y si el que cruza se quedó con lo de antes, el que explica también, si se le da lo mismo y pasa su puerta.
     conservarLaExplicacion(run, dado, viaje, piezas, presupuesto);
     const r = recoger<EntregaDeExplicar>(

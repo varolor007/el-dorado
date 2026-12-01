@@ -38,14 +38,20 @@ const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /** Verdadero si hay algo sin confirmar que el viajero tiene que saber. */
 export function hayAlgoSinSaber(dado: ParaExplicar): boolean {
+  // Con varias bases, lo sin confirmar va con su base delante («b2:must:gym»), y una parte del total sin saber (un
+  // billete o los traslados) también se le dice al viajero (15.6).
   const deLasManeras = dado.ways.ways.some(
-    (w) => w.cancellable === "unknown" || w.unconfirmed.some((x) => x.startsWith("must:")),
+    (w) =>
+      w.cancellable === "unknown" ||
+      w.unconfirmed.some((x) => x.startsWith("must:") || x.includes(":must:")) ||
+      (w.parts !== undefined &&
+        [w.parts.getting_there, w.parts.getting_back, w.parts.transfers].some((x) => x === "unknown")),
   );
   return deLasManeras || dado.checks.some((c) => c.status !== "ok");
 }
 
 /** Los campos del material cuyo texto es un nombre: un número dentro de un nombre se puede decir. */
-const NOMBRES = ["lodging_label", "zone_name"];
+const NOMBRES = ["lodging_label", "zone_name", "base_name", "name"];
 const ES_FECHA = /^\d{4}-\d{2}-\d{2}/;
 
 /**
@@ -66,6 +72,7 @@ export function numerosDeLaCasa(m: MaterialDeExplicar): Set<number> {
     else if (esObjeto(algo)) for (const [k, x] of Object.entries(algo)) recorre(x, k);
   };
   recorre(m.dado.ways, "");
+  recorre(m.dado.by_bases, "");
   recorre(m.dado.levers, "");
   for (const n of numerosEn(m.dado.checks)) dados.add(n);
   const v = m.viaje;
