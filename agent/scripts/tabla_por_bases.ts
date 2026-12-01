@@ -102,6 +102,43 @@ export function puntasSinContestar(
     .map((p) => p.cual);
 }
 
+/**
+ * El modo de cada traslado en las maneras del viaje montado: el que vio la tabla (`by_bases.transfers`), que es el que
+ * vio el que cruza. Donde la tabla no tenía ninguno sabido y después llegó un ferri con su página (el de moverse corre
+ * por detrás: `conElFerriDeAhora`), el ferri: igual en todas las maneras, así que no cambia cuál gana. Donde ya había
+ * un modo, no cambia. Una tabla de antes, sin sus traslados, da el más rápido que se sabe.
+ */
+export function modosConLaTabla(
+  pb: Pick<PorBases, "traslados">,
+  tabla: Pick<Tabla, "by_bases">,
+): ManeraPorBases["traslados"] {
+  const vistos = tabla.by_bases?.transfers;
+  if (vistos === undefined) return modosDeLosTraslados(pb);
+  return pb.traslados.map((t) => {
+    const visto = vistos.find((x) => x.id === t.id)?.mode;
+    const sabido = t.modos.find((m) => m.modo === visto);
+    if (sabido !== undefined) return { traslado: t.id, modo: sabido.modo };
+    return { traslado: t.id, modo: ferriConPagina(t) ? "ferry" : null };
+  });
+}
+
+/** Si un traslado tiene un ferri con su página y algo sabido de él. */
+const ferriConPagina = (t: PorBases["traslados"][number]): boolean =>
+  t.modos.some((m) => m.modo === "ferry" && m.origen?.enlace != null && (m.minutos !== null || m.coste !== null));
+
+/** Los traslados que van en ferri porque el ferri llegó después de la tabla (`modosConLaTabla`), por su id. */
+export function ferrisDeAhora(pb: Pick<PorBases, "traslados">, tabla: Pick<Tabla, "by_bases">): string[] {
+  const vistos = tabla.by_bases?.transfers;
+  if (vistos === undefined) return [];
+  return modosConLaTabla(pb, tabla)
+    .filter(
+      (x, i) =>
+        x.modo === "ferry" &&
+        !pb.traslados[i].modos.some((m) => m.modo === vistos.find((v) => v.id === x.traslado)?.mode),
+    )
+    .map((x) => x.traslado);
+}
+
 /** El billete de llegar y el de volver de un viaje de varias bases: el primero de cada punta, o null. */
 export function billetesDeLasPuntas(pb: Pick<PorBases, "llegar" | "volver">): {
   llegar: string | null;
@@ -220,6 +257,12 @@ export function montarTablaPorBases(p: PiezasDeLaTablaPorBases): Tabla {
       notas.push(
         `transfers: from ${nombre(t.de)} to ${nombre(t.a)} nothing is known; this transfer is not added to any ` +
           "total, and the transfers that are known are added",
+      );
+    else if (suma === null && m.media != null)
+      notas.push(
+        `transfers: from ${nombre(t.de)} to ${nombre(t.a)} the fastest known way is by ${m.modo}, and there is no ` +
+          "saved price for that day, only an average of nearby days, which is a calculation and not a price: this " +
+          "transfer is not added to any total, and the transfers that are known are added",
       );
     else if (suma === null)
       notas.push(

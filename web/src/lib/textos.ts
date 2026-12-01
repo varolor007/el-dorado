@@ -2201,6 +2201,8 @@ const en = {
       tiempo === null && coste === null
         ? `${conMayuscula(modo)}: not known`
         : `${conMayuscula(modo)}: ${[tiempo, coste === null ? null : `${coste} for all of you`].filter((x) => x !== null).join(", ")}`,
+    // La media de los vuelos de los días de alrededor de un traslado: una cuenta, no un precio, y no se suma.
+    mediaDeAlrededor: (dinero: string) => `about ${dinero} for all of you on nearby days: an average, not added`,
     lineaRecta: "On the map, a straight line from one place to the next: not the road.",
     enLaBase: (nombre: string) => `In ${nombre}`,
     // En cada manera, un alojamiento por base.
@@ -4333,6 +4335,7 @@ const es: Textos = {
       tiempo === null && coste === null
         ? `${conMayuscula(modo)}: no se sabe`
         : `${conMayuscula(modo)}: ${[tiempo, coste === null ? null : `${coste} para todos`].filter((x) => x !== null).join(", ")}`,
+    mediaDeAlrededor: (dinero) => `unos ${dinero} para todos en los días de alrededor: una media, no se suma`,
     lineaRecta: "En el mapa, una línea recta de un sitio al siguiente: no es la carretera.",
     enLaBase: (nombre) => `En ${nombre}`,
     unoPorBase: (n) => `Dónde duermes en cada uno de los ${cuantasEs(n)} sitios`,

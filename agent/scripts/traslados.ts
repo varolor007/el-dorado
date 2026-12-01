@@ -7,7 +7,8 @@
 // Lo que no se inventa: el coche y el transporte público no dicen lo que cuestan (la fuente de rutas no da precios), y
 // el transporte público solo cuenta donde sale de horarios de verdad (el PM, 24-nov). Del avión, lo que firmó el PM
 // para los vuelos: el precio guardado de ese día si lo hay; si no, la media de los días de alrededor, dicha como
-// cuenta y sin enlace (3.7). El Dorado no es buscador de vuelos: se piden pocos pares y una vez por traslado.
+// cuenta y sin enlace (3.7), en `media` y no en `coste`: no suma en ningún total, como la de llegar y volver. El
+// Dorado no es buscador de vuelos: se piden pocos pares y una vez por traslado.
 //
 // Una fuente que no contesta no rompe nada: ese modo queda sin saber y se dice. Lo ya medido no se vuelve a pedir.
 
@@ -232,7 +233,9 @@ async function enAvion(
       return {
         modo: "flight",
         minutos: tiempos.length === 0 ? null : Math.round(media(tiempos)),
-        coste: { importe: dinero(media(dias.map((v) => paraElGrupo(v, viajeros)))), moneda },
+        // Una cuenta, no un precio: va en `media`, y su coste no se sabe, así que no suma en ningún total.
+        coste: null,
+        media: { importe: dinero(media(dias.map((v) => paraElGrupo(v, viajeros)))), moneda },
         origen: {
           fuente: `${vuelos.nombre}, media de ${dias.length} días de alrededor`,
           visto: dias

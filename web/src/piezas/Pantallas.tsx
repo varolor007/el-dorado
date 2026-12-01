@@ -124,11 +124,15 @@ function LasBases({ t, bases }: { t: Textos; bases: BaseDelViaje[] }) {
 
 /** Un modo de ir de una base a otra, dicho con lo que se sabe: lo que tarda y lo que cuesta, o que no se sabe. */
 function modoDicho(t: Textos, idioma: string, m: ModoMedido): string {
-  return t.bases.unModo(
+  const dicho = t.bases.unModo(
     t.bases.modo[m.modo] ?? m.modo,
     m.minutos === null ? null : duracion(m.minutos),
     m.coste === null ? null : dinero(m.coste.importe, m.coste.moneda, idioma),
   );
+  // La media de los días de alrededor, si la hay: dicha como cuenta, y no se suma (la cuenta la deja fuera).
+  return m.coste !== null || m.media == null
+    ? dicho
+    : `${dicho}; ${t.bases.mediaDeAlrededor(dinero(m.media.importe, m.media.moneda, idioma))}`;
 }
 
 /**

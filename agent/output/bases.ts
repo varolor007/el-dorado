@@ -68,8 +68,14 @@ export type BaseDelViaje = {
 export type ModoMedido = {
   modo: ModoDeTraslado;
   minutos: number | null;
+  /** Un precio de verdad, para todo el grupo. Solo esto suma en un total. */
   coste: { importe: number; moneda: string } | null;
   origen: Origen | null;
+  /**
+   * En avión sin precio guardado el día del cambio: la media de los días de alrededor, para todo el grupo. Es una
+   * cuenta y no un precio: no suma en ningún total (el traslado sale entre los no sumados) y se dice como cuenta.
+   */
+  media?: { importe: number; moneda: string } | null;
 };
 
 /** Un traslado: de una base a la siguiente, el día del cambio, con lo que se sabe de cada modo. */
@@ -454,7 +460,10 @@ export function pegasDeLasBases(v: Viaje): Pega[] {
         pega(aqui, "lo que tarda no es un número");
       if (m.coste !== null && !(m.coste.importe >= 0 && /^[A-Z]{3}$/.test(m.coste.moneda)))
         pega(aqui, "lo que cuesta no es un importe con su moneda");
-      const sabe = m.minutos !== null || m.coste !== null;
+      if (m.media != null && !(m.media.importe >= 0 && /^[A-Z]{3}$/.test(m.media.moneda)))
+        pega(aqui, "su media no es un importe con su moneda");
+      if (m.media != null && m.coste !== null) pega(aqui, "lleva un precio y una media: la media es sin precio");
+      const sabe = m.minutos !== null || m.coste !== null || m.media != null;
       const o = m.origen;
       if (sabe && o === null) pega(aqui, "dice lo que tarda o lo que cuesta, y no de dónde sale");
       if (!sabe && o !== null) pega(aqui, "dice de dónde sale, y no sabe nada");

@@ -290,6 +290,9 @@ const modo = (x: unknown): ModoMedido => {
       m.coste === null || m.coste === undefined
         ? null
         : { importe: cero(coste.importe), moneda: texto(coste.moneda, TOPE.codigo) ?? "" },
+    ...(m.media == null
+      ? {}
+      : { media: { importe: cero(o(m.media).importe), moneda: texto(o(m.media).moneda, TOPE.codigo) ?? "" } }),
     origen:
       m.origen === null || m.origen === undefined
         ? null
